@@ -224,6 +224,7 @@ for _, f in ipairs({
 	"Profile.lua",
 	"Schedule.lua",
 	"Signups.lua",
+	"Roles.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
@@ -231,6 +232,7 @@ for _, f in ipairs({
 	"ProfileView.lua",
 	"ScheduleView.lua",
 	"SignupView.lua",
+	"RolesView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -812,8 +814,8 @@ for _, e in ipairs(V.GetAll()) do
 	end
 end
 check(
-	#V.MenuItems(main1) == 2 and #V.MenuItems(alt2) == 3,
-	"row menu offers unlink only for alts"
+	#V.MenuItems(main1) == 5 and #V.MenuItems(alt2) == 6,
+	"row menu offers unlink only for alts, plus the three role actions"
 )
 ns.UI.OpenMenu(V.MenuItems(alt2))
 check(GuildLedgerPopupMenu.shown == true, "popup menu opens")
@@ -2995,6 +2997,294 @@ function RunDesignTests()
 	check(box:GetText() == "", "flat edit boxes start empty")
 end
 RunDesignTests()
+
+-- role fit ---------------------------------------------------------------
+function RunRoleTests()
+	local Pf, Rl = ns.Profile, ns.Roles
+	GuildLedgerDB.profiles = {}
+
+	check(Pf.RoleTag("x") == nil, "RoleTag: nothing set")
+	check(
+		Pf.SetRole("x", "tank") == true and Pf.RoleTag("x") == "tank",
+		"SetRole sets a role tag"
+	)
+	Pf.AddTag("x", "reliable")
+	Pf.SetRole("x", "healer")
+	local tags = GuildLedgerDB.profiles.x.tags
+	check(
+		#tags == 2 and tags[1] == "reliable" and tags[2] == "healer",
+		"SetRole replaces the old role and keeps other tags"
+	)
+	Pf.SetRole("x", nil)
+	check(
+		Pf.RoleTag("x") == nil
+			and GuildLedgerDB.profiles.x.tags[1] == "reliable",
+		"clearing a role keeps other tags"
+	)
+	Pf.RemoveTag("x", "reliable")
+	check(
+		GuildLedgerDB.profiles.x == nil,
+		"a profile with nothing left is removed"
+	)
+	Pf.AddTag("y", "heals")
+	Pf.AddTag("y", "dps shadow")
+	check(Pf.RoleTag("y") == "healer", "RoleTag finds loose wording")
+	Pf.SetRole("y", "tank")
+	check(
+		#GuildLedgerDB.profiles.y.tags == 1 and Pf.RoleTag("y") == "tank",
+		"SetRole removes every old role tag"
+	)
+	for i = 1, 8 do
+		Pf.AddTag("z", "tag" .. i)
+	end
+	check(Pf.SetRole("z", "dps") == false, "SetRole reports a full tag list")
+
+	-- roster annotation, filter, sort
+	local function person(guid, name, class, level, online, hours)
+		return {
+			guid = guid,
+			name = name,
+			classFile = class,
+			level = level,
+			rankIndex = 4,
+			rank = "Initiate",
+			zone = "",
+			note = "",
+			officerNote = "",
+			class = class,
+			online = online or false,
+			hoursOffline = hours,
+		}
+	end
+	local list = {
+		person("A", "Alpha", "WARRIOR", 60, true),
+		person("B", "Bravo", "PRIEST", 60, false, 5),
+		person("C", "Charlie", "ROGUE", 60, false, 24 * 20),
+		person("D", "Delta", "DRUID", 60, true),
+		person("E", "Echo", "MAGE", 25, true),
+		person("F", "Foxtrot", "WARRIOR", 60, true),
+	}
+	GuildLedgerDB.profiles =
+		{ A = { tags = { "tank" } }, F = { tags = { "dps" } } }
+	Pf.Annotate(list)
+	check(
+		list[1].role == "tank" and list[1].roleSource == "tag",
+		"Annotate: a tag sets the role"
+	)
+	check(
+		list[2].role == "healer" and list[2].roleSource == "class",
+		"Annotate: a class guess is marked as a guess"
+	)
+	check(list[4].role == nil, "Annotate: hybrids without a tag stay unknown")
+	check(#ns.Roster.Filter(list, { role = "tank" }) == 1, "Filter: by role")
+	check(
+		#ns.Roster.Filter(list, { role = "unknown" }) == 1,
+		"Filter: unknown role"
+	)
+	check(
+		#ns.Roster.Filter(list, { search = "healer" }) == 1,
+		"search matches the role"
+	)
+	local sortedRoles = ns.Roster.Sort(ns.Roster.Filter(list, {}), "role", true)
+	check(
+		sortedRoles[1].role == "tank"
+			and sortedRoles[2].role == "healer"
+			and sortedRoles[#sortedRoles].role == nil,
+		"Sort: tanks, healers, DPS, then unknown"
+	)
+
+	-- composition
+	local base = {
+		activeDays = 14,
+		minLevel = 0,
+		includeAlts = false,
+		targets = { tank = 2, healer = 1, dps = 3 },
+		alts = { E = "D" },
+		profiles = GuildLedgerDB.profiles,
+	}
+	local m = Rl.Compose(list, base)
+	check(
+		m.counts.tank == 1
+			and m.counts.healer == 1
+			and m.counts.dps == 1
+			and m.counts.unknown == 1,
+		"Compose: counts by role"
+	)
+	check(
+		m.total == 4 and m.skippedAlts == 1,
+		"Compose: inactive members and alts are left out"
+	)
+	check(
+		m.fit[1].short == 1 and m.fit[2].short == 0 and m.fit[3].short == 2,
+		"Compose: shortfall against the target"
+	)
+	check(
+		Rl.ShortText(m.fit) == "Short: 1 tank, 2 DPS",
+		"ShortText names what is missing"
+	)
+	check(Rl.ShortText(Rl.Compose(list, {
+		activeDays = 30,
+		includeAlts = true,
+		alts = {},
+		profiles = GuildLedgerDB.profiles,
+		targets = { tank = 0, healer = 0, dps = 0 },
+	}).fit) == "Covers the target.", "ShortText when nothing is short")
+	check(
+		Rl.ShortText({ { key = "healer", short = 2 } }) == "Short: 2 healers",
+		"ShortText pluralises"
+	)
+	check(
+		m.members.tank[1].name == "Alpha",
+		"Compose: members are listed by role"
+	)
+	base.includeAlts = true
+	check(
+		Rl.Compose(list, base).counts.dps == 2,
+		"Compose: alts can be included"
+	)
+	base.minLevel = 30
+	check(
+		Rl.Compose(list, base).total == 4,
+		"Compose: a minimum level leaves out low characters"
+	)
+	base.minLevel, base.activeDays = 0, 30
+	check(
+		Rl.Compose(list, base).counts.dps == 3,
+		"Compose: a wider activity window adds returning members"
+	)
+
+	-- settings
+	GuildLedgerDB.roles = {
+		size = 10,
+		targets = ns.Instances.DefaultNeeds(10),
+		activeDays = 14,
+		minLevel = 0,
+		list = 1,
+	}
+	local heard = 0
+	Rl.Subscribe(function()
+		heard = heard + 1
+	end)
+	Rl.CycleSize()
+	check(
+		GuildLedgerDB.roles.size == 20
+			and GuildLedgerDB.roles.targets.healer == 5,
+		"CycleSize sets the group size and its default split"
+	)
+	Rl.CycleSize()
+	Rl.CycleSize()
+	check(GuildLedgerDB.roles.size == 5, "CycleSize wraps around")
+	Rl.SetTarget("tank", 150)
+	check(GuildLedgerDB.roles.targets.tank == 99, "SetTarget caps at 99")
+	Rl.SetTarget("tank", -3)
+	check(GuildLedgerDB.roles.targets.tank == 0, "SetTarget floors at 0")
+	Rl.SetTarget("healer", nil)
+	check(
+		GuildLedgerDB.roles.targets.healer == 0,
+		"SetTarget copes with nothing"
+	)
+	Rl.CycleActive()
+	check(GuildLedgerDB.roles.activeDays == 30, "CycleActive")
+	Rl.CycleLevel()
+	check(GuildLedgerDB.roles.minLevel == 20, "CycleLevel")
+	Rl.ToggleAlts()
+	check(GuildLedgerDB.roles.includeAlts == true, "ToggleAlts")
+	Rl.CycleList()
+	check(GuildLedgerDB.roles.list == 2, "CycleList")
+	check(heard >= 9, "settings changes notify listeners")
+
+	-- the tab, from the roster fixture
+	GuildLedgerDB.alts = {}
+	GuildLedgerDB.profiles = {}
+	GuildLedgerDB.roles = {
+		size = 10,
+		targets = ns.Instances.DefaultNeeds(10),
+		activeDays = 14,
+		minLevel = 0,
+		list = 1,
+	}
+	local RV = ns.RolesView
+	RV.Reload()
+	local model = RV.GetModel()
+	check(
+		model.counts.dps == 3
+			and model.counts.unknown == 2
+			and model.counts.tank == 0,
+		"the tab counts the roster"
+	)
+	check(
+		model.fit[1].short == 2 and model.fit[2].short == 3,
+		"the tab shows the shortfall against the 10-man target"
+	)
+	check(
+		#RV.GetRows() == 2 and RV.GetRows()[1].name == "Great Mog",
+		"the default list is who needs a role"
+	)
+	local needsRole = RV.GetRows()[2]
+	RV.AssignRole(needsRole, "tank")
+	RV.Reload()
+	check(
+		Pf.RoleTag(needsRole.guid) == "tank"
+			and RV.GetModel().counts.tank == 1
+			and #RV.GetRows() == 1,
+		"assigning a role moves the member out of the list"
+	)
+	RV.AssignRole(needsRole, "tank")
+	RV.Reload()
+	check(
+		Pf.RoleTag(needsRole.guid) == nil and #RV.GetRows() == 2,
+		"clicking the same role again clears it"
+	)
+	RV.AssignRole(needsRole, "healer")
+	Rl.CycleList()
+	RV.Reload()
+	check(#RV.GetRows() == 0, "the tanks list is empty")
+	Rl.CycleList()
+	RV.Reload()
+	check(
+		#RV.GetRows() == 1 and RV.GetRows()[1].name == needsRole.name,
+		"the healers list shows who was tagged"
+	)
+	Pf.SetRole(needsRole.guid, nil)
+
+	-- roster view role filter and menu
+	V.Reload()
+	local first = V.GetAll()[1]
+	V.SetRole(first, "tank")
+	V.Reload()
+	local sawClear = false
+	for _, item in ipairs(V.MenuItems(first)) do
+		if item.text == "Clear role" then
+			sawClear = true
+		end
+	end
+	check(sawClear, "the row menu offers Clear role once a role is set")
+	V.CycleRole()
+	check(#V.GetShown() == 1, "the role filter starts with tanks")
+	V.CycleRole()
+	V.CycleRole()
+	V.CycleRole()
+	check(#V.GetShown() >= 1, "the role filter reaches members with no role")
+	V.CycleRole()
+	check(
+		#V.GetShown() == #V.GetAll(),
+		"the role filter wraps back to everyone"
+	)
+	V.SetRole(first, nil)
+
+	-- the bars helper
+	local bars = ns.UI.MakeFitBars(UIParent, 200)
+	bars:SetFit(nil)
+	check(bars.shown == false, "role bars hide without a target")
+	bars:SetFit(
+		ns.Signups.RoleFit(
+			{ tank = 2, healer = 2, dps = 2 },
+			{ tank = 1, healer = 2, dps = 0 }
+		)
+	)
+	check(bars.shown == true, "role bars show with a target")
+end
+RunRoleTests()
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

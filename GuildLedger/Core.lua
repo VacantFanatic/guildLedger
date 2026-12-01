@@ -42,6 +42,13 @@ local function initDB()
 	db.alts = db.alts or {}
 	db.altDismissed = db.altDismissed or {}
 	db.profiles = db.profiles or {}
+	db.roles = db.roles or {}
+	db.roles.size = db.roles.size or 10
+	db.roles.targets = db.roles.targets
+		or GL.Instances.DefaultNeeds(db.roles.size)
+	db.roles.activeDays = db.roles.activeDays or 14
+	db.roles.minLevel = db.roles.minLevel or 0
+	db.roles.list = db.roles.list or 1
 	db.schedule = db.schedule or {}
 	db.schedule.reminders = db.schedule.reminders
 		or { d1 = true, h1 = true, m10 = true }

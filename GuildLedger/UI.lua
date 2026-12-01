@@ -712,3 +712,63 @@ end
 function UI.DatePickerMonth()
 	return dp.year, dp.month
 end
+
+------------------------------------------------------------------------
+-- Role bars
+------------------------------------------------------------------------
+
+local FIT_ROW_H, FIT_BAR_H = 18, 8
+
+-- Three bars (tanks, healers, DPS) with direct labels. box:SetFit(rows)
+-- takes Signups.RoleFit rows, or nil to hide the bars.
+function UI.MakeFitBars(parent, barWidth)
+	barWidth = barWidth or 180
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetSize(60 + barWidth + 8 + 60, 3 * FIT_ROW_H)
+	box.parts = {}
+	for i = 1, 3 do
+		local y = -(i - 1) * FIT_ROW_H
+		local w = {}
+		w.label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		w.label:SetPoint("TOPLEFT", 0, y - 2)
+		w.label:SetWidth(56)
+		w.label:SetJustifyH("LEFT")
+		UI.SetColor(w.label, T.textMuted)
+		w.track = box:CreateTexture(nil, "BACKGROUND")
+		w.track:SetPoint("TOPLEFT", 60, y - 4)
+		w.track:SetSize(barWidth, FIT_BAR_H)
+		UI.Fill(w.track, alpha(TW.gray700, 0.8))
+		w.fill = box:CreateTexture(nil, "ARTWORK")
+		w.fill:SetPoint("TOPLEFT", w.track, "TOPLEFT", 0, 0)
+		w.fill:SetSize(1, FIT_BAR_H)
+		w.count = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		w.count:SetPoint("TOPLEFT", 60 + barWidth + 8, y - 2)
+		w.count:SetWidth(60)
+		w.count:SetJustifyH("LEFT")
+		box.parts[i] = w
+	end
+	function box:SetFit(fit)
+		if not fit then
+			self:Hide()
+			self:SetHeight(1)
+			return
+		end
+		self:Show()
+		self:SetHeight(3 * FIT_ROW_H)
+		for i, r in ipairs(fit) do
+			local w = self.parts[i]
+			local colour = r.short == 0 and T.success or T.warning
+			w.label:SetText(r.label)
+			w.count:SetText(string.format("%d/%d", r.have, r.need))
+			UI.SetColor(w.count, colour)
+			UI.Fill(w.fill, colour)
+			if r.fraction > 0 then
+				w.fill:SetWidth(math.max(1, barWidth * r.fraction))
+				w.fill:Show()
+			else
+				w.fill:Hide()
+			end
+		end
+	end
+	return box
+end

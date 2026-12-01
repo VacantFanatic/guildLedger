@@ -20,8 +20,7 @@ local INNER = 340
 local VISIBLE, ROW_H = 10, 20
 local WHEEL_STEP = 3
 local CONFIRM_SECONDS = 5
-local BAR_W, BAR_H, BAR_ROW = 180, 8, 18
-local FIT_H = 3 * BAR_ROW
+local BAR_W = 180
 local TAB_W, TAB_H, TAB_GAP = 82, 44, 4
 
 -- The four tabs: which list, its caption and the colour of its number.
@@ -165,27 +164,7 @@ local function maxOffset()
 end
 
 local function paintFit(model)
-	if not (model and model.fit) then
-		ui.fitBox:Hide()
-		ui.fitBox:SetHeight(1)
-		return
-	end
-	ui.fitBox:Show()
-	ui.fitBox:SetHeight(FIT_H)
-	for i, r in ipairs(model.fit) do
-		local w = ui.fitRows[i]
-		local colour = r.short == 0 and T.success or T.warning
-		w.label:SetText(r.label)
-		w.count:SetText(string.format("%d/%d", r.have, r.need))
-		UI.SetColor(w.count, colour)
-		UI.Fill(w.fill, colour)
-		if r.fraction > 0 then
-			w.fill:SetWidth(math.max(1, BAR_W * r.fraction))
-			w.fill:Show()
-		else
-			w.fill:Hide()
-		end
-	end
+	ui.fitBox:SetFit(model and model.fit)
 end
 
 local function paintTabs(model)
@@ -504,34 +483,9 @@ local function build()
 	ui.desc = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
 
 	-- Role bars
-	ui.fitBox = CreateFrame("Frame", nil, frame)
-	ui.fitBox:SetSize(INNER, FIT_H)
+	ui.fitBox = UI.MakeFitBars(frame, BAR_W)
 	ui.fitBox:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
 	last = ui.fitBox
-	ui.fitRows = {}
-	for i = 1, 3 do
-		local y = -(i - 1) * BAR_ROW
-		local w = {}
-		w.label =
-			ui.fitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		w.label:SetPoint("TOPLEFT", 0, y - 2)
-		w.label:SetWidth(56)
-		w.label:SetJustifyH("LEFT")
-		UI.SetColor(w.label, T.textMuted)
-		w.track = ui.fitBox:CreateTexture(nil, "BACKGROUND")
-		w.track:SetPoint("TOPLEFT", 60, y - 4)
-		w.track:SetSize(BAR_W, BAR_H)
-		UI.Fill(w.track, UI.Alpha(UI.TW.gray700, 0.8))
-		w.fill = ui.fitBox:CreateTexture(nil, "ARTWORK")
-		w.fill:SetPoint("TOPLEFT", w.track, "TOPLEFT", 0, 0)
-		w.fill:SetSize(1, BAR_H)
-		w.count =
-			ui.fitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		w.count:SetPoint("TOPLEFT", 60 + BAR_W + 8, y - 2)
-		w.count:SetWidth(60)
-		w.count:SetJustifyH("LEFT")
-		ui.fitRows[i] = w
-	end
 	ui.fit = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
 
 	-- Your answer

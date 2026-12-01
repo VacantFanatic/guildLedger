@@ -14,6 +14,7 @@ local tabButtons = {}
 local TABS = {
 	{ key = "roster", label = "Roster" },
 	{ key = "alts", label = "Alts" },
+	{ key = "roles", label = "Roles" },
 	{ key = "schedule", label = "Schedule" },
 	{ key = "log", label = "Log" },
 	{ key = "probe", label = "Probe" },
@@ -67,6 +68,7 @@ local function build()
 
 	panels.roster = GL.RosterView.Build(frame)
 	panels.alts = GL.AltsView.Build(frame)
+	panels.roles = GL.RolesView.Build(frame)
 	panels.schedule = GL.ScheduleView.Build(frame)
 	panels.log = GL.LogView.Build(frame)
 	panels.probe = GL.Probe.BuildPanel(frame)

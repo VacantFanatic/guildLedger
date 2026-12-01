@@ -19,13 +19,25 @@ local INDENT = 14
 local DIM = 0.55
 
 local COLUMNS = {
-	{ key = "name", label = "Name", width = 160 },
+	{ key = "name", label = "Name", width = 146 },
 	{ key = "level", label = "Lvl", width = 34, center = true },
-	{ key = "rank", label = "Rank", width = 100 },
-	{ key = "zone", label = "Zone", width = 120 },
-	{ key = "last", label = "Last seen", width = 70 },
-	{ key = "alts", label = "Alts", width = 70, center = true },
+	{ key = "rank", label = "Rank", width = 90 },
+	{ key = "zone", label = "Zone", width = 100 },
+	{ key = "last", label = "Last seen", width = 66 },
+	{ key = "role", label = "Role", width = 52, center = true },
+	{ key = "alts", label = "Alts", width = 60, center = true },
 }
+
+-- Role colours; a role guessed from the class is drawn dimmer.
+local ROLE_COLORS = {
+	tank = T.info,
+	healer = T.success,
+	dps = T.warning,
+}
+local GUESS_DIM = 0.7
+local ROLE_STEPS = { "tank", "healer", "dps", "unknown" }
+local ROLE_LABELS =
+	{ tank = "Tank", healer = "Healer", dps = "DPS", unknown = "none" }
 
 local LAST_COLORS = {
 	online = T.success,
@@ -42,6 +54,7 @@ local state = {
 	onlineOnly = false,
 	rankIndex = nil,
 	inactiveDays = nil,
+	role = nil,
 	offset = 0,
 	all = {},
 	shown = {},
@@ -55,6 +68,7 @@ local function saveState()
 	saved.group = state.group
 	saved.onlineOnly = state.onlineOnly
 	saved.inactiveDays = state.inactiveDays
+	saved.role = state.role
 end
 
 local function loadState()
@@ -67,6 +81,7 @@ local function loadState()
 	state.group = saved.group or false
 	state.onlineOnly = saved.onlineOnly or false
 	state.inactiveDays = saved.inactiveDays
+	state.role = saved.role
 end
 
 ------------------------------------------------------------------------
@@ -116,6 +131,12 @@ local function paintRow(row, e)
 	local text, severity = Roster.LastSeen(e)
 	cells.last:SetText(text)
 	setColor(cells.last, LAST_COLORS[severity or "default"], factor)
+	cells.role:SetText(e.role or "?")
+	setColor(
+		cells.role,
+		ROLE_COLORS[e.role] or T.textFaint,
+		factor * (e.roleSource == "class" and GUESS_DIM or 1)
+	)
 	cells.alts:SetText(altsText(e))
 	setColor(cells.alts, T.info, factor)
 	row:Show()
@@ -189,6 +210,10 @@ local function updateButtons()
 	UI.SetButtonActive(ui.rankBtn, state.rankIndex ~= nil)
 	UI.SetButtonActive(ui.inactiveBtn, state.inactiveDays ~= nil)
 	UI.SetButtonActive(ui.groupBtn, state.group)
+	ui.roleBtn:SetText(
+		"Role: " .. (state.role and ROLE_LABELS[state.role] or "All")
+	)
+	UI.SetButtonActive(ui.roleBtn, state.role ~= nil)
 end
 
 local function updateFooter()
@@ -278,6 +303,29 @@ function View.ToggleOnlineOnly()
 	refresh()
 end
 
+function View.CycleRole()
+	local nextRole
+	if state.role == nil then
+		nextRole = ROLE_STEPS[1]
+	else
+		for i, r in ipairs(ROLE_STEPS) do
+			if r == state.role then
+				nextRole = ROLE_STEPS[i + 1]
+			end
+		end
+	end
+	state.role = nextRole
+	state.offset = 0
+	saveState()
+	refresh()
+end
+
+-- Sets (or with nil clears) a member's role tag. Roster and sign-ups
+-- refresh through the profile listeners.
+function View.SetRole(e, role)
+	Profile.SetRole(e.guid, role)
+end
+
 function View.ToggleGroup()
 	state.group = not state.group
 	state.offset = 0
@@ -348,6 +396,22 @@ function View.MenuItems(e)
 			text = "Unlink from " .. e.mainName,
 			onClick = function()
 				Alts.Unlink(e.guid)
+			end,
+		}
+	end
+	for _, role in ipairs({ "tank", "healer", "dps" }) do
+		items[#items + 1] = {
+			text = "Set role: " .. ROLE_LABELS[role],
+			onClick = function()
+				View.SetRole(e, role)
+			end,
+		}
+	end
+	if Profile.RoleTag(e.guid) then
+		items[#items + 1] = {
+			text = "Clear role",
+			onClick = function()
+				View.SetRole(e, nil)
 			end,
 		}
 	end
@@ -515,14 +579,16 @@ function View.Build(parent)
 	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, 0)
 
 	-- Row 2: filters
-	ui.onlineBtn = UI.MakeButton(panel, 120, View.ToggleOnlineOnly)
+	ui.onlineBtn = UI.MakeButton(panel, 112, View.ToggleOnlineOnly)
 	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -30)
-	ui.rankBtn = UI.MakeButton(panel, 150, View.CycleRank)
+	ui.rankBtn = UI.MakeButton(panel, 130, View.CycleRank)
 	ui.rankBtn:SetPoint("LEFT", ui.onlineBtn, "RIGHT", 6, 0)
-	ui.inactiveBtn = UI.MakeButton(panel, 120, View.CycleInactive)
+	ui.inactiveBtn = UI.MakeButton(panel, 112, View.CycleInactive)
 	ui.inactiveBtn:SetPoint("LEFT", ui.rankBtn, "RIGHT", 6, 0)
-	ui.groupBtn = UI.MakeButton(panel, 120, View.ToggleGroup)
+	ui.groupBtn = UI.MakeButton(panel, 112, View.ToggleGroup)
 	ui.groupBtn:SetPoint("LEFT", ui.inactiveBtn, "RIGHT", 6, 0)
+	ui.roleBtn = UI.MakeButton(panel, 100, View.CycleRole)
+	ui.roleBtn:SetPoint("LEFT", ui.groupBtn, "RIGHT", 6, 0)
 
 	-- Table
 	buildHeaders(panel, -62)

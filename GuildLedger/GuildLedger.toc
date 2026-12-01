@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: GuildLedger
-## Notes: Guild management for WoW: Forever (roster, alts, change log, profiles, scheduler, sign-ups, launcher, probe)
+## Notes: Guild management for WoW: Forever (roster, alts, change log, profiles, scheduler, sign-ups, role fit, launcher, probe)
 ## Author: Personal
-## Version: 0.1.2
+## Version: 0.2.0
 ## SavedVariables: GuildLedgerDB
 
 Core.lua
@@ -14,6 +14,7 @@ Changelog.lua
 Profile.lua
 Schedule.lua
 Signups.lua
+Roles.lua
 Launcher.lua
 RosterView.lua
 AltsView.lua
@@ -21,5 +22,6 @@ LogView.lua
 ProfileView.lua
 ScheduleView.lua
 SignupView.lua
+RolesView.lua
 Window.lua
 Probe.lua

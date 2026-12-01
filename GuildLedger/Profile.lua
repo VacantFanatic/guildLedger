@@ -110,12 +110,62 @@ function Profile.SetNote(guid, text)
 	fire()
 end
 
+-- Which role a tag names, if any ("tank", "healer" or "dps").
+local function roleOfTag(tag)
+	if tag:find("tank", 1, true) then
+		return "tank"
+	end
+	if tag:find("heal", 1, true) then
+		return "healer"
+	end
+	if tag:find("dps", 1, true) or tag:find("damage", 1, true) then
+		return "dps"
+	end
+	return nil
+end
+
+-- The role set by your tags for this member, or nil.
+function Profile.RoleTag(guid)
+	for _, tag in ipairs(Profile.Get(guid).tags or {}) do
+		local role = roleOfTag(tag)
+		if role then
+			return role
+		end
+	end
+	return nil
+end
+
+-- Sets (or with nil, clears) the member's role. The role lives in the tags
+-- ("tank", "healer", "dps"), so search and sign-ups see it too. Returns true,
+-- or false and a reason from AddTag.
+function Profile.SetRole(guid, role)
+	local p = profiles()[guid]
+	if p and p.tags then
+		for i = #p.tags, 1, -1 do
+			if roleOfTag(p.tags[i]) then
+				table.remove(p.tags, i)
+			end
+		end
+		if #p.tags == 0 then
+			p.tags = nil
+		end
+	end
+	if role then
+		return Profile.AddTag(guid, role)
+	end
+	prune(guid)
+	fire()
+	return true
+end
+
 -- Sets tagText and localNote on roster entries so search can use them.
 function Profile.Annotate(list)
 	for _, e in ipairs(list) do
 		local p = profiles()[e.guid]
 		e.tagText = (p and p.tags) and table.concat(p.tags, " ") or ""
 		e.localNote = (p and p.note) or ""
+		-- role: your tag first, then a guess from the class
+		e.role, e.roleSource = GL.Signups.RoleOf(e.classFile, e.tagText, nil)
 	end
 end
 

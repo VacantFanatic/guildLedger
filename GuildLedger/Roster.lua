@@ -112,6 +112,7 @@ local function haystack(e)
 			e.note,
 			e.officerNote,
 			e.tagText or "",
+			e.role or "",
 			e.localNote or "",
 		}, " ")
 		:lower()
@@ -129,6 +130,9 @@ function Roster.Filter(list, opts)
 			keep = false
 		end
 		if keep and opts.rankIndex and e.rankIndex ~= opts.rankIndex then
+			keep = false
+		end
+		if keep and opts.role and (e.role or "unknown") ~= opts.role then
 			keep = false
 		end
 		if keep and opts.inactiveDays then
@@ -167,6 +171,10 @@ local SORT_VALUES = {
 		return (e.zone or ""):lower()
 	end,
 	last = lastValue,
+	role = function(e)
+		local order = { tank = 1, healer = 2, dps = 3 }
+		return order[e.role] or 4
+	end,
 	-- alts sort below mains; mains sort by how many alts they have
 	alts = function(e)
 		if e.mainName then
