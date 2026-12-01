@@ -63,6 +63,9 @@ local function initDB()
 	db.schedule.fired = db.schedule.fired or {}
 	db.schedule.meta = db.schedule.meta or {}
 	db.schedule.pending = db.schedule.pending or {}
+	db.polls = db.polls or {}
+	db.polls.items = db.polls.items or {}
+	db.polls.officerRank = db.polls.officerRank or 1
 	db.log = db.log or {}
 	db.log.entries = db.log.entries or {}
 	db.log.seq = db.log.seq or 0

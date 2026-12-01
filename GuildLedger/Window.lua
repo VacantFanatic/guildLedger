@@ -17,6 +17,7 @@ local TABS = {
 	{ key = "roles", label = "Roles" },
 	{ key = "raids", label = "Raids" },
 	{ key = "schedule", label = "Schedule" },
+	{ key = "polls", label = "Polls" },
 	{ key = "log", label = "Log" },
 	{ key = "probe", label = "Probe" },
 }
@@ -75,6 +76,7 @@ local function build()
 	panels.roles = GL.RolesView.Build(frame)
 	panels.raids = GL.AttendanceView.Build(frame)
 	panels.schedule = GL.ScheduleView.Build(frame)
+	panels.polls = GL.PollsView.Build(frame)
 	panels.log = GL.LogView.Build(frame)
 	panels.probe = GL.Probe.BuildPanel(frame)
 
