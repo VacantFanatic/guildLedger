@@ -10,11 +10,21 @@ local ScheduleView = {}
 GL.ScheduleView = ScheduleView
 
 local DAY = 86400
-local VISIBLE = 12
-local ROW_H = 24
+local VISIBLE = 10
+local ROW_H = 28
 local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 local DEFAULT_HOUR, DEFAULT_MINUTE = 20, 0
+
+-- Column positions: when, event, type, role needs, sign-ups.
+local COL = {
+	when = { x = 12, w = 130 },
+	title = { x = 148, w = 180 },
+	kind = { x = 334, w = 64 },
+	needs = { x = 404, w = 100 },
+	signups = { x = 510, w = 94 },
+}
+local TYPE_COLOURS = { Raid = T.info, Dungeon = T.accent }
 
 local state =
 	{ offset = 0, rows = {}, events = {}, calOffset = 0, calKnown = false }
@@ -28,6 +38,15 @@ local ui = { rows = {} }
 function ScheduleView.BuildRows(events, offset)
 	local rows = {}
 	for _, ev in ipairs(events) do
+		local cells = {
+			when = Schedule.DateText(ev.wall)
+				.. "  "
+				.. Schedule.TimeText(ev.wall, offset),
+			title = ev.title,
+			kind = Instances.TypeName(ev.type),
+			needs = "",
+			signups = "",
+		}
 		local text = string.format(
 			"%s  %s   %s   [%s]",
 			Schedule.DateText(ev.wall),
@@ -37,6 +56,12 @@ function ScheduleView.BuildRows(events, offset)
 		)
 		local meta = Schedule.Meta(ev.id)
 		if meta and meta.needs then
+			cells.needs = string.format(
+				"T%d H%d D%d",
+				meta.needs.tank or 0,
+				meta.needs.healer or 0,
+				meta.needs.dps or 0
+			)
 			text = text
 				.. string.format(
 					"   T%d H%d D%d",
@@ -47,9 +72,10 @@ function ScheduleView.BuildRows(events, offset)
 		end
 		local summary = Schedule.SignupSummary(ev.id)
 		if summary then
+			cells.signups = summary
 			text = text .. "   (" .. summary .. ")"
 		end
-		rows[#rows + 1] = { event = ev, text = text }
+		rows[#rows + 1] = { event = ev, text = text, cells = cells }
 	end
 	return rows
 end
@@ -74,7 +100,17 @@ local function paint()
 		local r = state.rows[state.offset + i]
 		if r then
 			row.model = r
-			row.text:SetText(r.text)
+			row.when:SetText(r.cells.when)
+			row.title:SetText(r.cells.title)
+			row.kind:SetText(r.cells.kind)
+			UI.SetColor(row.kind, TYPE_COLOURS[r.cells.kind] or T.textMuted)
+			UI.Fill(row.bar, TYPE_COLOURS[r.cells.kind] or T.textMuted)
+			row.needs:SetText(r.cells.needs)
+			row.signups:SetText(r.cells.signups)
+			UI.SetColor(
+				row.signups,
+				r.cells.signups ~= "" and T.success or T.textFaint
+			)
 			row:Show()
 		else
 			row.model = nil
@@ -467,6 +503,16 @@ local function showRowTooltip(row)
 	GameTooltip:Show()
 end
 
+local function cell(row, col, template, colour)
+	local fs = row:CreateFontString(nil, "OVERLAY", template)
+	fs:SetPoint("LEFT", col.x, 0)
+	fs:SetWidth(col.w)
+	fs:SetJustifyH("LEFT")
+	fs:SetWordWrap(false)
+	UI.SetColor(fs, colour)
+	return fs
+end
+
 local function buildRow(parent, index)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(PANEL_WIDTH, ROW_H)
@@ -477,13 +523,24 @@ local function buildRow(parent, index)
 		stripe:SetAllPoints()
 		stripe:SetColorTexture(1, 1, 1, 0.04)
 	end
-	row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.text:SetPoint("LEFT", 4, 0)
-	row.text:SetWidth(PANEL_WIDTH - 8)
-	row.text:SetJustifyH("LEFT")
-	row.text:SetWordWrap(false)
-	row:SetScript("OnEnter", showRowTooltip)
-	row:SetScript("OnLeave", function()
+	row.hover = row:CreateTexture(nil, "BORDER")
+	row.hover:SetAllPoints()
+	row.hover:SetColorTexture(1, 1, 1, 0.07)
+	row.hover:Hide()
+	row.bar = row:CreateTexture(nil, "ARTWORK")
+	row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
+	row.bar:SetSize(3, ROW_H - 12)
+	row.when = cell(row, COL.when, "GameFontHighlightSmall", T.textMuted)
+	row.title = cell(row, COL.title, "GameFontHighlight", T.text)
+	row.kind = cell(row, COL.kind, "GameFontNormalSmall", T.textMuted)
+	row.needs = cell(row, COL.needs, "GameFontHighlightSmall", T.textMuted)
+	row.signups = cell(row, COL.signups, "GameFontHighlightSmall", T.textFaint)
+	row:SetScript("OnEnter", function(self)
+		self.hover:Show()
+		showRowTooltip(self)
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.hover:Hide()
 		GameTooltip:Hide()
 	end)
 	row:SetScript("OnMouseUp", function(self)
@@ -575,15 +632,32 @@ function ScheduleView.Build(parent)
 	ui.clearBtn:SetText("Discard")
 	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 
+	for _, h in ipairs({
+		{ COL.when, "When" },
+		{ COL.title, "Event" },
+		{ COL.kind, "Type" },
+		{ COL.needs, "Needs" },
+		{ COL.signups, "Sign-ups" },
+	}) do
+		local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		fs:SetPoint("TOPLEFT", panel, "TOPLEFT", h[1].x, -78)
+		fs:SetText(h[2])
+		UI.SetColor(fs, T.textMuted)
+	end
+	local rule = panel:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -94)
+	rule:SetSize(PANEL_WIDTH, 1)
+	UI.Fill(rule, T.border)
+
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -88)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -96)
 	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -104)
+	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -112)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
 	UI.SetColor(ui.empty, T.textMuted)
