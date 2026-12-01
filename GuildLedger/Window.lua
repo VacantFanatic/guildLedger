@@ -1,10 +1,10 @@
--- Main window: tab bar plus panels (Roster, Probe).
+-- Main window: tab bar plus panels (Roster, Alts, Probe).
 local _, GL = ...
 
 local Window = {}
 GL.Window = Window
 
-local WIDTH, HEIGHT = 580, 480
+local WIDTH, HEIGHT = 640, 480
 local DEFAULT_TAB = "roster"
 local frame
 local panels = {}
@@ -12,6 +12,7 @@ local tabButtons = {}
 
 local TABS = {
 	{ key = "roster", label = "Roster" },
+	{ key = "alts", label = "Alts" },
 	{ key = "probe", label = "Probe" },
 }
 
@@ -62,7 +63,7 @@ local function build()
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	frame.title:SetPoint("TOPLEFT", 18, -16)
-	frame.title:SetText("GuildLedger")
+	frame.title:SetText("GuildLedger " .. (GL.version or ""))
 
 	frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	frame.close:SetPoint("TOPRIGHT", -4, -4)
@@ -85,6 +86,7 @@ local function build()
 	end
 
 	panels.roster = GL.RosterView.Build(frame)
+	panels.alts = GL.AltsView.Build(frame)
 	panels.probe = GL.Probe.BuildPanel(frame)
 
 	-- Escape closes the window.

@@ -9,7 +9,7 @@ local _, GL = ...
 local Probe = {}
 GL.Probe = Probe
 
-local MAX_LINES = 14
+local MAX_LINES = 8
 local lines = {}
 
 local function pack(...)
@@ -341,7 +341,10 @@ local function entryName(entry, fallback)
 		return entry.displayName or entry.title or entry.name or fallback
 	end
 	if entry ~= nil then
-		return tostring(entry)
+		-- The type list holds global constant names such as
+		-- "CALENDAR_TYPE_RAID"; the global holds the readable text.
+		local s = tostring(entry)
+		return (type(_G[s]) == "string" and _G[s]) or s
 	end
 	return fallback
 end
@@ -355,6 +358,63 @@ local function keysOf(entry)
 		table.sort(keys)
 	end
 	return keys
+end
+
+-- Used when the game returns no instance lists (as on WoW: Forever 1.60.1).
+-- Entries have no texture index, so no texture id is set on the event.
+local STATIC_INSTANCES = {
+	{
+		name = "Raid",
+		value = 0,
+		titles = {
+			"Molten Core",
+			"Onyxia's Lair",
+			"Blackwing Lair",
+			"Zul'Gurub",
+			"Ruins of Ahn'Qiraj",
+			"Temple of Ahn'Qiraj",
+			"Naxxramas",
+		},
+	},
+	{
+		name = "Dungeon",
+		value = 1,
+		titles = {
+			"Ragefire Chasm",
+			"The Deadmines",
+			"Wailing Caverns",
+			"Shadowfang Keep",
+			"Blackfathom Deeps",
+			"The Stockade",
+			"Gnomeregan",
+			"Razorfen Kraul",
+			"Scarlet Monastery",
+			"Razorfen Downs",
+			"Uldaman",
+			"Zul'Farrak",
+			"Maraudon",
+			"The Temple of Atal'Hakkar",
+			"Blackrock Depths",
+			"Lower Blackrock Spire",
+			"Upper Blackrock Spire",
+			"Dire Maul",
+			"Stratholme",
+			"Scholomance",
+		},
+	},
+}
+
+local function staticCatalog()
+	local out = {}
+	for _, group in ipairs(STATIC_INSTANCES) do
+		local textures = {}
+		for i, title in ipairs(group.titles) do
+			textures[i] = { title = title }
+		end
+		out[#out + 1] =
+			{ name = group.name, value = group.value, textures = textures }
+	end
+	return out
 end
 
 local function collectTextures(typeValue)
@@ -373,10 +433,9 @@ local function collectTextures(typeValue)
 	return out
 end
 
-local function loadCatalog()
-	catalog.types = {}
-	catalog.typeIdx, catalog.texIdx = 1, 1
-	local saved = { types = {} }
+-- Asks the game for event types and, per type, its instance list.
+local function readNativeCatalog()
+	local found, saved = {}, { types = {} }
 	local res = safe(C_Calendar.EventGetTypes)
 	saved.error = res.error
 	local list = res[1]
@@ -389,8 +448,9 @@ local function loadCatalog()
 			for j = 1, math.min(MAX_SAVED_TITLES, #tex.items) do
 				titles[j] = tex.items[j].title
 			end
+			local name = entryName(e, "type " .. i)
 			saved.types[i] = {
-				name = entryName(e, "type " .. i),
+				name = name,
 				value = value,
 				textureCount = #tex.items,
 				textureKeys = tex.firstKeys,
@@ -398,17 +458,60 @@ local function loadCatalog()
 				titles = titles,
 			}
 			if #tex.items > 0 then
-				catalog.types[#catalog.types + 1] = {
-					name = entryName(e, "type " .. i),
-					value = value,
-					textures = tex.items,
-				}
+				found[#found + 1] =
+					{ name = name, value = value, textures = tex.items }
 			end
 		end
 	end
-	probe2().calendarCatalog = saved
+	return found, saved
+end
+
+local function totalInstances(found)
+	local n = 0
+	for _, t in ipairs(found) do
+		n = n + #t.textures
+	end
+	return n
+end
+
+local function discardDraft()
+	if type(C_Calendar.CloseEvent) == "function" then
+		safe(C_Calendar.CloseEvent)
+	end
+end
+
+local function loadCatalog()
+	local found, saved = readNativeCatalog()
+	local attempts = { { draft = false, instances = totalInstances(found) } }
+	-- The lists may only exist while an event is being created. Starting a
+	-- draft saves nothing; it is discarded right after reading.
+	if
+		totalInstances(found) == 0
+		and type(C_Calendar.CreateGuildSignUpEvent) == "function"
+	then
+		local started = safe(C_Calendar.CreateGuildSignUpEvent)
+		local found2, saved2 = readNativeCatalog()
+		discardDraft()
+		attempts[2] = {
+			draft = true,
+			error = started.error,
+			instances = totalInstances(found2),
+		}
+		if totalInstances(found2) > 0 then
+			found, saved = found2, saved2
+		end
+	end
+	saved.attempts = attempts
+	saved.source = "game"
+	if totalInstances(found) == 0 then
+		found = staticCatalog()
+		saved.source = "built-in list"
+	end
+	catalog.types = found
+	catalog.typeIdx, catalog.texIdx = 1, 1
 	catalog.loaded = true
-	return #catalog.types
+	probe2().calendarCatalog = saved
+	return saved
 end
 
 local function currentType()
@@ -454,8 +557,24 @@ function Probe.LoadInstances()
 		log("EventGetTypes/EventGetTextures not available.")
 		return
 	end
-	local n = loadCatalog()
-	log(n .. " event types with instances loaded")
+	local saved = loadCatalog()
+	local parts = {}
+	for _, t in ipairs(saved.types) do
+		parts[#parts + 1] = t.name .. "=" .. t.textureCount
+	end
+	GL.Print(
+		"calendar lists: "
+			.. (#parts > 0 and table.concat(parts, ", ") or "no types")
+	)
+	local last = saved.attempts[#saved.attempts]
+	log(
+		string.format(
+			"Game returned %d instances (draft tried: %s). Using %s.",
+			last.instances,
+			tostring(#saved.attempts > 1),
+			saved.source
+		)
+	)
 	if Probe.refreshPicker then
 		Probe.refreshPicker()
 	end
@@ -496,7 +615,15 @@ function Probe.CreateTestEvent()
 	end
 	step("CreateGuildSignUpEvent", C_Calendar.CreateGuildSignUpEvent)
 	step("EventSetType", C_Calendar.EventSetType, eventType.value)
-	step("EventSetTextureID", C_Calendar.EventSetTextureID, texture.index)
+	if texture.index ~= nil then
+		step("EventSetTextureID", C_Calendar.EventSetTextureID, texture.index)
+	elseif type(C_Calendar.EventSetDescription) == "function" then
+		step(
+			"EventSetDescription",
+			C_Calendar.EventSetDescription,
+			eventType.name .. ": " .. texture.title
+		)
+	end
 	step("EventSetTitle", C_Calendar.EventSetTitle, texture.title)
 	step(
 		"EventSetDate",
@@ -536,6 +663,20 @@ end
 -- UI panel
 ------------------------------------------------------------------------
 
+-- Runs a button handler so a failure is shown instead of swallowed.
+local function guarded(label, fn, quiet)
+	return function(...)
+		if not quiet then
+			log(label .. " clicked")
+		end
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			log("ERROR in " .. label .. ": " .. tostring(err))
+			GL.Print("|cffff4040error in " .. label .. ":|r " .. tostring(err))
+		end
+	end
+end
+
 local function makeButton(parent, label, width, onClick)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	b:SetSize(width, 24)
@@ -561,11 +702,26 @@ function Probe.BuildPanel(parent)
 			.. "SavedVariables file."
 	)
 
-	local b1 = makeButton(panel, "Run probe v2", 120, Probe.RunV2)
+	local b1 = makeButton(
+		panel,
+		"Run probe v2",
+		120,
+		guarded("Run probe v2", Probe.RunV2)
+	)
 	b1:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-	local b2 = makeButton(panel, "Open calendar", 120, Probe.OpenCalendar)
+	local b2 = makeButton(
+		panel,
+		"Open calendar",
+		120,
+		guarded("Open calendar", Probe.OpenCalendar)
+	)
 	b2:SetPoint("LEFT", b1, "RIGHT", 6, 0)
-	local b3 = makeButton(panel, "Load instances", 120, Probe.LoadInstances)
+	local b3 = makeButton(
+		panel,
+		"Load instances",
+		120,
+		guarded("Load instances", Probe.LoadInstances)
+	)
 	b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
 
 	local function pickerRow(label, anchor, onStep)
@@ -586,12 +742,20 @@ function Probe.BuildPanel(parent)
 		return prev, text
 	end
 
-	local typeBtn, typeText = pickerRow("Type: -", b1, Probe.StepType)
-	local instBtn, instText =
-		pickerRow("Instance: -", typeBtn, Probe.StepInstance)
+	local typeBtn, typeText =
+		pickerRow("Type: -", b1, guarded("Type step", Probe.StepType, true))
+	local instBtn, instText = pickerRow(
+		"Instance: -",
+		typeBtn,
+		guarded("Instance step", Probe.StepInstance, true)
+	)
 
-	local create =
-		makeButton(panel, "Create test event", 150, Probe.CreateTestEvent)
+	local create = makeButton(
+		panel,
+		"Create test event",
+		150,
+		guarded("Create test event", Probe.CreateTestEvent)
+	)
 	create:SetPoint("TOPLEFT", instBtn, "BOTTOMLEFT", 0, -8)
 	local reload = makeButton(panel, "Reload UI", 100, ReloadUI)
 	reload:SetPoint("LEFT", create, "RIGHT", 6, 0)
@@ -610,13 +774,14 @@ function Probe.BuildPanel(parent)
 	end
 	Probe.refreshPicker()
 
-	local b4 = create
+	-- Pinned to the bottom edge of the panel so it can never be off-screen.
 	local output =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	output:SetPoint("TOPLEFT", b4, "BOTTOMLEFT", 0, -10)
-	output:SetWidth(420)
+	output:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
+	output:SetWidth(560)
+	output:SetHeight(110)
 	output:SetJustifyH("LEFT")
-	output:SetJustifyV("TOP")
+	output:SetJustifyV("BOTTOM")
 	output:SetText(table.concat(lines, "\n"))
 	Probe.output = output
 	return panel

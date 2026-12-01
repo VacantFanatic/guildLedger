@@ -69,6 +69,12 @@ function Frame:GetText()
 	return self.text or ""
 end
 RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.5, b = 0.04 } }
+function Frame:GetEffectiveScale()
+	return 1
+end
+GetCursorPosition = function()
+	return 100, 100
+end
 function Frame:CreateFontString()
 	local f = setmetatable({ scripts = {}, events = {} }, Frame)
 	f.SetText = function(self, t)
@@ -207,9 +213,12 @@ end
 local ns = {}
 for _, f in ipairs({
 	"Core.lua",
+	"UI.lua",
+	"Alts.lua",
 	"Roster.lua",
 	"Launcher.lua",
 	"RosterView.lua",
+	"AltsView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -604,6 +613,298 @@ check(
 	"view header click toggles sort direction"
 )
 check(GuildLedgerDB.ui.roster.sortKey == "level", "view saves sort preference")
+
+-- alt linking -----------------------------------------------------------
+local A = ns.Alts
+local function mk(guid, name, note, officer)
+	return {
+		guid = guid,
+		name = name,
+		note = note or "",
+		officerNote = officer or "",
+		level = 10,
+		class = "Druid",
+		rank = "Initiate",
+		rankIndex = 4,
+		zone = "",
+		online = false,
+		hoursOffline = 5,
+	}
+end
+GuildLedgerDB.alts = {}
+GuildLedgerDB.altDismissed = {}
+local cailas = mk("C", "Cailas Sorrowfield")
+local larien = mk("L", "Larien Fallwind", "Cailas Alt")
+local mog = mk("M", "Great Mog")
+local people = { cailas, larien, mog }
+
+local sug = A.Suggest(people)
+check(
+	#sug == 1
+		and sug[1].alt.guid == "L"
+		and sug[1].main.guid == "C"
+		and sug[1].confidence == "medium",
+	"Suggest: 'Cailas Alt' resolves by unique first name"
+)
+larien.note = "Alt of Cailas Sorrowfield"
+check(
+	A.Suggest(people)[1].confidence == "high",
+	"Suggest: full name is high confidence"
+)
+larien.note = "alt-friendly raider"
+check(#A.Suggest(people) == 0, "Suggest: no false positive on 'alt-friendly'")
+larien.note = "Cailas alts"
+check(
+	#A.Suggest(people) == 0,
+	"Suggest: letters touching the phrase do not match"
+)
+larien.note = ""
+larien.officerNote = "main: Cailas"
+check(#A.Suggest(people) == 1, "Suggest: officer note is scanned")
+larien.officerNote = ""
+larien.note = "Cailas's alt"
+check(#A.Suggest(people) == 1, "Suggest: possessive form")
+local cailas2 = mk("C2", "Cailas Brightwater")
+local ambiguous = { cailas, cailas2, larien, mog }
+larien.note = "Cailas Alt"
+check(#A.Suggest(ambiguous) == 0, "Suggest: ambiguous first name gives nothing")
+larien.note = "alt of Cailas Brightwater"
+local amb = A.Suggest(ambiguous)
+check(
+	#amb == 1 and amb[1].main.guid == "C2" and amb[1].confidence == "high",
+	"Suggest: full name resolves the ambiguity"
+)
+larien.note = "Cailas Alt"
+A.Dismiss("L", "C")
+check(#A.Suggest(people) == 0, "Suggest: dismissed pair stays hidden")
+GuildLedgerDB.altDismissed = {}
+check(#A.Suggest(people) == 1, "Suggest: reappears when dismissals cleared")
+A.Link("L", "C")
+check(#A.Suggest(people) == 0, "Suggest: nothing for an existing link")
+
+GuildLedgerDB.alts = {}
+check(A.Link("L", "C") == true and A.MainOf("L") == "C", "Link stores the main")
+local ok, why = A.Link("C", "L")
+check(ok == false and why == "cycle", "Link refuses a cycle")
+ok, why = A.Link("L", "L")
+check(ok == false and why == "self", "Link refuses self")
+A.Link("M", "L")
+check(A.MainOf("M") == "C", "Linking to an alt retargets to its main")
+local xav = mk("X", "Xavier Zed")
+local yara = mk("Y", "Yara Quill")
+local moved
+ok, moved = A.Link("C", "X")
+check(ok and moved == 2, "A main that becomes an alt moves its alts")
+check(
+	A.MainOf("L") == "X" and A.MainOf("M") == "X" and A.MainOf("C") == "X",
+	"all alts now point at the new main"
+)
+check(A.Unlink("M") == true and A.MainOf("M") == nil, "Unlink removes the link")
+check(A.Unlink("M") == false, "Unlink of an unlinked member is a no-op")
+local fired = 0
+A.Subscribe(function()
+	fired = fired + 1
+end)
+A.Link("M", "X")
+check(fired == 1, "listeners are told about link changes")
+
+local all4 = { cailas, larien, mog, xav, yara }
+A.Annotate(all4)
+check(
+	xav.altCount == 3 and larien.mainName == "Xavier Zed",
+	"Annotate counts alts and names mains"
+)
+check(xav.altNames[1] == "Cailas Sorrowfield", "Annotate sorts alt names")
+local function byName(list)
+	table.sort(list, function(a, b)
+		return a.name < b.name
+	end)
+end
+local grouped = A.GroupByMain(all4, { larien }, byName)
+check(
+	#grouped == 2 and grouped[1].guid == "X" and grouped[1].contextOnly == true,
+	"Group: a main is pulled in for a matching alt"
+)
+check(
+	grouped[2].guid == "L" and grouped[2].depth == 1,
+	"Group: alt sits under its main"
+)
+grouped = A.GroupByMain(all4, all4, byName)
+check(
+	#grouped == 5 and grouped[1].guid == "X" and grouped[5].guid == "Y",
+	"Group: mains sort, unlinked members stay top level"
+)
+check(
+	grouped[2].name == "Cailas Sorrowfield" and grouped[2].depth == 1,
+	"Group: alts sort by name under the main"
+)
+
+GuildLedgerDB.alts = {}
+local model = ns.AltsView.BuildModel({ cailas, larien, mog })
+check(
+	model[1].kind == "header" and model[2].kind == "suggestion",
+	"AltsView model starts with suggestions"
+)
+check(
+	model[2].text
+		== "Larien Fallwind  is an alt of  Cailas Sorrowfield   (first name match)",
+	"AltsView suggestion text"
+)
+check(
+	model[3].kind == "header" and model[4].kind == "note",
+	"AltsView model ends with an empty links section"
+)
+
+GuildLedgerDB.alts = { M = "X" }
+ns.AltsView.OpenPicker(larien, all4)
+check(
+	#ns.AltsView.PickerCandidates("") == 3,
+	"Picker excludes self and existing alts"
+)
+check(
+	#ns.AltsView.PickerCandidates("cai") == 1,
+	"Picker search narrows candidates"
+)
+
+-- roster view with groups
+GuildLedgerDB.alts = {}
+V.Reload()
+A.Link("P2", "P1")
+V.Reload()
+V.ToggleGroup()
+local rows = V.GetShown()
+local at
+for i, e in ipairs(rows) do
+	if e.guid == "P1" then
+		at = i
+	end
+end
+check(
+	at and rows[at + 1].guid == "P2" and rows[at + 1].depth == 1,
+	"view groups an alt under its main"
+)
+check(GuildLedgerDB.ui.roster.group == true, "view saves the group preference")
+V.SetSearch("great mog")
+check(
+	#V.GetShown() == 2 and V.GetShown()[1].contextOnly == true,
+	"view keeps the main visible for a matching alt"
+)
+V.SetSearch("")
+V.ToggleGroup()
+local main1, alt2
+for _, e in ipairs(V.GetAll()) do
+	if e.guid == "P1" then
+		main1 = e
+	elseif e.guid == "P2" then
+		alt2 = e
+	end
+end
+check(
+	#V.MenuItems(main1) == 1 and #V.MenuItems(alt2) == 2,
+	"row menu offers unlink only for alts"
+)
+ns.UI.OpenMenu(V.MenuItems(alt2))
+check(GuildLedgerPopupMenu.shown == true, "popup menu opens")
+
+-- calendar lists: built-in fallback and draft retry ----------------------
+CALENDAR_TYPE_RAID = "Raid"
+CALENDAR_TYPE_DUNGEON = "Dungeon"
+C_Calendar.EventGetTypes = function()
+	return { "CALENDAR_TYPE_RAID", "CALENDAR_TYPE_DUNGEON" }
+end
+C_Calendar.EventGetTextures = function()
+	return {}
+end
+local draftStarted, draftClosed = 0, 0
+C_Calendar.CreateGuildSignUpEvent = function()
+	draftStarted = draftStarted + 1
+end
+C_Calendar.CloseEvent = function()
+	draftClosed = draftClosed + 1
+end
+C_Calendar.AddEvent = function()
+	created.added = true
+end
+C_Calendar.EventSetDescription = function(d)
+	created.description = d
+end
+ns.Probe.LoadInstances()
+local cat2 = GuildLedgerDB.probe2.calendarCatalog
+check(
+	cat2.source == "built-in list" and #cat2.attempts == 2,
+	"empty game lists fall back to the built-in list"
+)
+check(
+	draftStarted == 1 and draftClosed == 1,
+	"a draft is started and discarded while reading lists"
+)
+check(cat2.types[1].name == "Raid", "type names are resolved from globals")
+created.added, created.texture, created.title, created.description =
+	nil, nil, nil, nil
+ns.Probe.CreateTestEvent()
+check(
+	created.added == true and created.title == "Molten Core",
+	"built-in instance becomes the title"
+)
+check(
+	created.texture == nil and created.description == "Raid: Molten Core",
+	"built-in instance sets a description, not a texture id"
+)
+
+local drafting = false
+C_Calendar.CreateGuildSignUpEvent = function()
+	drafting = true
+end
+C_Calendar.CloseEvent = function()
+	drafting = false
+end
+C_Calendar.EventGetTextures = function(t)
+	if drafting and t == 0 then
+		return { { title = "Real Raid" } }
+	end
+	return {}
+end
+ns.Probe.LoadInstances()
+check(
+	GuildLedgerDB.probe2.calendarCatalog.source == "game",
+	"lists that only exist during a draft are used"
+)
+created.added, created.texture, created.title = nil, nil, nil
+ns.Probe.CreateTestEvent()
+check(
+	created.title == "Real Raid" and created.texture == 1,
+	"game instance sets its texture id"
+)
+
+-- a failing button handler is reported, not swallowed
+local loadBtn
+for _, f in ipairs(frames) do
+	if f.text == "Load instances" then
+		loadBtn = f
+	end
+end
+check(
+	loadBtn ~= nil and loadBtn.scripts.OnClick ~= nil,
+	"Load instances button exists"
+)
+C_Calendar.EventGetTypes = function()
+	return setmetatable({}, {
+		__index = function()
+			error("boom")
+		end,
+	})
+end
+loadBtn.scripts.OnClick(loadBtn)
+local logTail = GuildLedgerDB.probe2.log
+local lastLine = logTail[#logTail]
+check(
+	lastLine:find("ERROR in Load instances", 1, true) ~= nil,
+	"handler error is logged"
+)
+check(
+	logTail[#logTail - 1]:find("Load instances clicked", 1, true) ~= nil,
+	"every click is logged"
+)
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

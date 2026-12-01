@@ -1,7 +1,9 @@
--- Roster tab: searchable, sortable, filterable member table.
+-- Roster tab: searchable, sortable, filterable member table with alt links.
 local _, GL = ...
 
 local Roster = GL.Roster
+local Alts = GL.Alts
+local UI = GL.UI
 local View = {}
 GL.RosterView = View
 
@@ -11,13 +13,16 @@ local COL_GAP = 6
 local REQUEST_INTERVAL = 20
 local INACTIVE_STEPS = { 14, 30, 60 }
 local WHEEL_STEP = 3
+local INDENT = 14
+local DIM = 0.55
 
 local COLUMNS = {
-	{ key = "name", label = "Name", width = 170 },
+	{ key = "name", label = "Name", width = 160 },
 	{ key = "level", label = "Lvl", width = 34, center = true },
 	{ key = "rank", label = "Rank", width = 100 },
-	{ key = "zone", label = "Zone", width = 150 },
+	{ key = "zone", label = "Zone", width = 120 },
 	{ key = "last", label = "Last seen", width = 70 },
+	{ key = "alts", label = "Alts", width = 70, center = true },
 }
 
 local LAST_COLORS = {
@@ -30,6 +35,7 @@ local LAST_COLORS = {
 local state = {
 	sortKey = "name",
 	asc = true,
+	group = false,
 	search = "",
 	onlineOnly = false,
 	rankIndex = nil,
@@ -44,6 +50,7 @@ local function saveState()
 	local saved = GL.db.ui.roster
 	saved.sortKey = state.sortKey
 	saved.asc = state.asc
+	saved.group = state.group
 	saved.onlineOnly = state.onlineOnly
 	saved.inactiveDays = state.inactiveDays
 end
@@ -55,6 +62,7 @@ local function loadState()
 	if saved.asc ~= nil then
 		state.asc = saved.asc
 	end
+	state.group = saved.group or false
 	state.onlineOnly = saved.onlineOnly or false
 	state.inactiveDays = saved.inactiveDays
 end
@@ -63,8 +71,9 @@ end
 -- Painting
 ------------------------------------------------------------------------
 
-local function setColor(fontString, rgb)
-	fontString:SetTextColor(rgb[1], rgb[2], rgb[3])
+local function setColor(fontString, rgb, factor)
+	factor = factor or 1
+	fontString:SetTextColor(rgb[1] * factor, rgb[2] * factor, rgb[3] * factor)
 end
 
 local function classColor(e)
@@ -76,18 +85,41 @@ local function classColor(e)
 	return { 1, 1, 1 }
 end
 
+local function altsText(e)
+	if e.mainName then
+		return "alt"
+	end
+	if (e.altCount or 0) > 0 then
+		return "+" .. e.altCount
+	end
+	return ""
+end
+
 local function paintRow(row, e)
 	row.entry = e
 	local cells = row.cells
+	local factor = e.contextOnly and DIM or 1
+	local indent = (e.depth or 0) * INDENT
+
+	cells.name:ClearAllPoints()
+	cells.name:SetPoint("LEFT", row, "LEFT", 4 + indent, 0)
+	cells.name:SetWidth(COLUMNS[1].width - indent)
 	cells.name:SetText(e.name)
-	setColor(cells.name, classColor(e))
+	setColor(cells.name, classColor(e), factor)
+
 	cells.level:SetText(tostring(e.level))
 	cells.rank:SetText(e.rank)
 	cells.zone:SetText(e.zone)
-	setColor(cells.zone, e.online and { 1, 1, 1 } or LAST_COLORS.default)
+	setColor(
+		cells.zone,
+		e.online and { 1, 1, 1 } or LAST_COLORS.default,
+		factor
+	)
 	local text, severity = Roster.LastSeen(e)
 	cells.last:SetText(text)
-	setColor(cells.last, LAST_COLORS[severity or "default"])
+	setColor(cells.last, LAST_COLORS[severity or "default"], factor)
+	cells.alts:SetText(altsText(e))
+	setColor(cells.alts, { 0.6, 0.8, 1 }, factor)
 	row:Show()
 end
 
@@ -154,6 +186,7 @@ local function updateButtons()
 		state.inactiveDays and ("Inactive: " .. state.inactiveDays .. "d+")
 			or "Inactive: any"
 	)
+	ui.groupBtn:SetText(state.group and "Group alts: on" or "Group alts: off")
 end
 
 local function updateFooter()
@@ -171,8 +204,19 @@ local function updateFooter()
 end
 
 local function refresh()
-	state.shown = Roster.Filter(state.all, state)
-	Roster.Sort(state.shown, state.sortKey, state.asc)
+	local filtered = Roster.Filter(state.all, state)
+	local function sortList(list)
+		Roster.Sort(list, state.sortKey, state.asc)
+	end
+	if state.group then
+		state.shown = Alts.GroupByMain(state.all, filtered, sortList)
+	else
+		for _, e in ipairs(state.all) do
+			e.depth, e.contextOnly = 0, false
+		end
+		sortList(filtered)
+		state.shown = filtered
+	end
 	updateHeaders()
 	updateButtons()
 	updateFooter()
@@ -185,6 +229,7 @@ end
 
 function View.Reload()
 	state.all = Roster.Scan()
+	Alts.Annotate(state.all)
 	-- Drop a rank filter whose rank no longer exists in the guild.
 	if state.rankIndex ~= nil then
 		local found = false
@@ -219,6 +264,13 @@ end
 
 function View.ToggleOnlineOnly()
 	state.onlineOnly = not state.onlineOnly
+	state.offset = 0
+	saveState()
+	refresh()
+end
+
+function View.ToggleGroup()
+	state.group = not state.group
 	state.offset = 0
 	saveState()
 	refresh()
@@ -262,37 +314,34 @@ function View.GetShown()
 	return state.shown
 end
 
+function View.GetAll()
+	return state.all
+end
+
+-- Items for the right-click menu on a member.
+function View.MenuItems(e)
+	local items = {
+		{
+			text = "Link as alt of...",
+			onClick = function()
+				GL.AltsView.OpenPicker(e, state.all)
+			end,
+		},
+	}
+	if e.mainName then
+		items[#items + 1] = {
+			text = "Unlink from " .. e.mainName,
+			onClick = function()
+				Alts.Unlink(e.guid)
+			end,
+		}
+	end
+	return items
+end
+
 ------------------------------------------------------------------------
 -- Building the frames
 ------------------------------------------------------------------------
-
-local function makeButton(parent, width, onClick)
-	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width, 22)
-	b:SetScript("OnClick", onClick)
-	return b
-end
-
-local function makeEditBox(parent, width)
-	local ok, box =
-		pcall(CreateFrame, "EditBox", nil, parent, "InputBoxTemplate")
-	if not ok then
-		box = CreateFrame("EditBox", nil, parent)
-		local bg = box:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(0, 0, 0, 0.5)
-		if ChatFontNormal then
-			box:SetFontObject(ChatFontNormal)
-		else
-			box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
-		end
-		box:SetTextInsets(6, 6, 0, 0)
-	end
-	box:SetSize(width, 22)
-	box:SetAutoFocus(false)
-	box:SetMaxLetters(40)
-	return box
-end
 
 local function showMemberTooltip(row)
 	local e = row.entry
@@ -311,12 +360,24 @@ local function showMemberTooltip(row)
 	if e.zone ~= "" then
 		GameTooltip:AddLine(e.zone, 0.7, 0.7, 0.7)
 	end
+	if e.mainName then
+		GameTooltip:AddLine("Alt of " .. e.mainName, 0.6, 0.8, 1)
+	elseif e.altNames and #e.altNames > 0 then
+		GameTooltip:AddLine(
+			"Alts: " .. table.concat(e.altNames, ", "),
+			0.6,
+			0.8,
+			1,
+			true
+		)
+	end
 	if e.note ~= "" then
 		GameTooltip:AddLine("Note: " .. e.note, 0.9, 0.9, 0.5, true)
 	end
 	if e.officerNote ~= "" then
 		GameTooltip:AddLine("Officer: " .. e.officerNote, 0.5, 0.8, 1, true)
 	end
+	GameTooltip:AddLine("Right-click for alt options", 0.5, 0.5, 0.5)
 	GameTooltip:Show()
 end
 
@@ -325,6 +386,7 @@ local function buildRow(parent, index, width)
 	row:SetSize(width, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	if index % 2 == 0 then
 		local stripe = row:CreateTexture(nil, "BACKGROUND")
 		stripe:SetAllPoints()
@@ -345,6 +407,12 @@ local function buildRow(parent, index, width)
 	row:SetScript("OnEnter", showMemberTooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", function(self, button)
+		if button == "RightButton" and self.entry then
+			GameTooltip:Hide()
+			UI.OpenMenu(View.MenuItems(self.entry))
+		end
 	end)
 	row:Hide()
 	return row
@@ -396,7 +464,7 @@ function View.Build(parent)
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	searchLabel:SetPoint("TOPLEFT", 4, -6)
 	searchLabel:SetText("Search")
-	ui.search = makeEditBox(panel, 220)
+	ui.search = UI.MakeEditBox(panel, 220)
 	ui.search:SetPoint("LEFT", searchLabel, "RIGHT", 10, 0)
 	ui.search:SetScript("OnTextChanged", function(self)
 		View.SetSearch(self:GetText())
@@ -407,7 +475,7 @@ function View.Build(parent)
 	ui.search:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
 	end)
-	ui.refreshBtn = makeButton(panel, 80, function()
+	ui.refreshBtn = UI.MakeButton(panel, 80, function()
 		ui.lastRequest = nil
 		requestRoster()
 		View.Reload()
@@ -416,12 +484,14 @@ function View.Build(parent)
 	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, 0)
 
 	-- Row 2: filters
-	ui.onlineBtn = makeButton(panel, 120, View.ToggleOnlineOnly)
+	ui.onlineBtn = UI.MakeButton(panel, 120, View.ToggleOnlineOnly)
 	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -30)
-	ui.rankBtn = makeButton(panel, 170, View.CycleRank)
+	ui.rankBtn = UI.MakeButton(panel, 150, View.CycleRank)
 	ui.rankBtn:SetPoint("LEFT", ui.onlineBtn, "RIGHT", 6, 0)
-	ui.inactiveBtn = makeButton(panel, 130, View.CycleInactive)
+	ui.inactiveBtn = UI.MakeButton(panel, 120, View.CycleInactive)
 	ui.inactiveBtn:SetPoint("LEFT", ui.rankBtn, "RIGHT", 6, 0)
+	ui.groupBtn = UI.MakeButton(panel, 120, View.ToggleGroup)
+	ui.groupBtn:SetPoint("LEFT", ui.inactiveBtn, "RIGHT", 6, 0)
 
 	-- Table
 	buildHeaders(panel, -62)
@@ -475,6 +545,11 @@ function View.Build(parent)
 					View.Reload()
 				end
 			end)
+		end
+	end)
+	Alts.Subscribe(function()
+		if panel:IsShown() then
+			View.Reload()
 		end
 	end)
 

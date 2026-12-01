@@ -1,13 +1,16 @@
 ## Interface: 16001
 ## Title: GuildLedger
-## Notes: Guild management for WoW: Forever (roster view, launcher, probe)
+## Notes: Guild management for WoW: Forever (roster, alts, launcher, probe)
 ## Author: Personal
-## Version: 0.0.4
+## Version: 0.0.5
 ## SavedVariables: GuildLedgerDB
 
 Core.lua
+UI.lua
+Alts.lua
 Roster.lua
 Launcher.lua
 RosterView.lua
+AltsView.lua
 Window.lua
 Probe.lua

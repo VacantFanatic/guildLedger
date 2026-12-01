@@ -17,6 +17,17 @@ function GL.Print(...)
 	print(GL.prefix, ...)
 end
 
+local function readVersion()
+	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+	if get then
+		local ok, value = pcall(get, ADDON_NAME, "Version")
+		if ok and value then
+			return value
+		end
+	end
+	return "?"
+end
+
 local function initDB()
 	GuildLedgerDB = GuildLedgerDB or {}
 	local db = GuildLedgerDB
@@ -28,6 +39,8 @@ local function initDB()
 	end
 	db.ui = db.ui or {}
 	db.members = db.members or {}
+	db.alts = db.alts or {}
+	db.altDismissed = db.altDismissed or {}
 	GL.db = db
 end
 
@@ -62,7 +75,10 @@ frame:SetScript("OnEvent", function(_, _, name)
 	if name ~= ADDON_NAME then
 		return
 	end
+	GL.version = readVersion()
 	initDB()
 	GL.Launcher.Init()
-	GL.Print("loaded. Click the floating button or type /gl")
+	GL.Print(
+		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
+	)
 end)

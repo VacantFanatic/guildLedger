@@ -156,6 +156,13 @@ local SORT_VALUES = {
 		return (e.zone or ""):lower()
 	end,
 	last = lastValue,
+	-- alts sort below mains; mains sort by how many alts they have
+	alts = function(e)
+		if e.mainName then
+			return -1
+		end
+		return e.altCount or 0
+	end,
 }
 
 -- Sorts in place. Ties fall back to name, then GUID, so the order is stable.
