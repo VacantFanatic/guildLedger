@@ -42,6 +42,12 @@ local function initDB()
 	db.alts = db.alts or {}
 	db.altDismissed = db.altDismissed or {}
 	db.profiles = db.profiles or {}
+	db.schedule = db.schedule or {}
+	db.schedule.reminders = db.schedule.reminders
+		or { d1 = true, h1 = true, m10 = true }
+	db.schedule.fired = db.schedule.fired or {}
+	db.schedule.meta = db.schedule.meta or {}
+	db.schedule.pending = db.schedule.pending or {}
 	db.log = db.log or {}
 	db.log.entries = db.log.entries or {}
 	db.log.seq = db.log.seq or 0
@@ -84,6 +90,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	initDB()
 	GL.Launcher.Init()
 	GL.Changelog.Init()
+	GL.Schedule.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

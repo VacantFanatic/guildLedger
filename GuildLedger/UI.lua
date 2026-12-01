@@ -133,3 +133,123 @@ function UI.OpenMenu(items)
 	menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
 	menu:Show()
 end
+
+------------------------------------------------------------------------
+-- List picker: a searchable list of choices in a small popup
+------------------------------------------------------------------------
+
+local LIST_ROWS, LIST_ROW_H = 8, 20
+local listPicker
+local lp = { items = {}, results = {}, offset = 0, onChoose = nil }
+
+local function paintList()
+	local needle = (listPicker.search:GetText() or ""):lower()
+	lp.results = {}
+	for _, item in ipairs(lp.items) do
+		if needle == "" or item.text:lower():find(needle, 1, true) then
+			lp.results[#lp.results + 1] = item
+		end
+	end
+	local maxOff = math.max(0, #lp.results - LIST_ROWS)
+	lp.offset = math.min(lp.offset, maxOff)
+	for i, row in ipairs(listPicker.rows) do
+		local item = lp.results[lp.offset + i]
+		if item then
+			row.item = item
+			row.text:SetText(item.text)
+			row:Show()
+		else
+			row.item = nil
+			row:Hide()
+		end
+	end
+end
+
+local function chooseFromList(item)
+	listPicker:Hide()
+	if lp.onChoose then
+		lp.onChoose(item)
+	end
+end
+
+local function buildListPicker()
+	listPicker = CreateFrame("Frame", "GuildLedgerListPicker", UIParent)
+	listPicker:SetSize(300, 62 + LIST_ROWS * LIST_ROW_H + 10)
+	listPicker:SetPoint("CENTER")
+	listPicker:SetFrameStrata("TOOLTIP")
+	listPicker:SetClampedToScreen(true)
+	listPicker:EnableMouse(true)
+	listPicker:EnableMouseWheel(true)
+	local bg = listPicker:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.05, 0.05, 0.08, 0.98)
+
+	listPicker.title =
+		listPicker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	listPicker.title:SetPoint("TOPLEFT", 12, -12)
+	local close = CreateFrame("Button", nil, listPicker, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+
+	listPicker.search = UI.MakeEditBox(listPicker, 270)
+	listPicker.search:SetPoint("TOPLEFT", 14, -34)
+	listPicker.search:SetScript("OnTextChanged", function()
+		lp.offset = 0
+		paintList()
+	end)
+	listPicker.search:SetScript("OnEscapePressed", function()
+		listPicker:Hide()
+	end)
+	listPicker.search:SetScript("OnEnterPressed", function()
+		if lp.results[1] then
+			chooseFromList(lp.results[1])
+		end
+	end)
+
+	listPicker.rows = {}
+	for i = 1, LIST_ROWS do
+		local row = CreateFrame("Button", nil, listPicker)
+		row:SetSize(272, LIST_ROW_H)
+		row:SetPoint("TOPLEFT", 14, -62 - (i - 1) * LIST_ROW_H)
+		row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		row.text =
+			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.text:SetPoint("LEFT", 4, 0)
+		row:SetScript("OnClick", function(self)
+			if self.item then
+				chooseFromList(self.item)
+			end
+		end)
+		listPicker.rows[i] = row
+	end
+	listPicker:SetScript("OnMouseWheel", function(_, delta)
+		local maxOff = math.max(0, #lp.results - LIST_ROWS)
+		lp.offset = math.max(0, math.min(maxOff, lp.offset - delta))
+		paintList()
+	end)
+	tinsert(UISpecialFrames, "GuildLedgerListPicker")
+	listPicker:Hide()
+end
+
+-- items: array of { text = string, value = anything }. onChoose(item) runs
+-- when one is clicked (or Enter picks the first match).
+function UI.OpenListPicker(title, items, onChoose)
+	if not listPicker then
+		buildListPicker()
+	end
+	lp.items, lp.onChoose, lp.offset = items, onChoose, 0
+	listPicker.title:SetText(title)
+	listPicker.search:SetText("")
+	paintList()
+	listPicker:Show()
+	listPicker.search:SetFocus()
+end
+
+-- For the tests: the items currently matching the search box.
+function UI.ListPickerResults()
+	return lp.results
+end
+
+-- For the tests: pick an item as if it had been clicked.
+function UI.ChooseListItem(item)
+	chooseFromList(item)
+end

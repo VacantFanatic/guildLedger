@@ -362,57 +362,17 @@ end
 
 -- Used when the game returns no instance lists (as on WoW: Forever 1.60.1).
 -- Entries have no texture index, so no texture id is set on the event.
-local STATIC_INSTANCES = {
-	{
-		name = "Raid",
-		value = 0,
-		titles = {
-			"Molten Core",
-			"Onyxia's Lair",
-			"Blackwing Lair",
-			"Zul'Gurub",
-			"Ruins of Ahn'Qiraj",
-			"Temple of Ahn'Qiraj",
-			"Naxxramas",
-		},
-	},
-	{
-		name = "Dungeon",
-		value = 1,
-		titles = {
-			"Ragefire Chasm",
-			"The Deadmines",
-			"Wailing Caverns",
-			"Shadowfang Keep",
-			"Blackfathom Deeps",
-			"The Stockade",
-			"Gnomeregan",
-			"Razorfen Kraul",
-			"Scarlet Monastery",
-			"Razorfen Downs",
-			"Uldaman",
-			"Zul'Farrak",
-			"Maraudon",
-			"The Temple of Atal'Hakkar",
-			"Blackrock Depths",
-			"Lower Blackrock Spire",
-			"Upper Blackrock Spire",
-			"Dire Maul",
-			"Stratholme",
-			"Scholomance",
-		},
-	},
-}
-
 local function staticCatalog()
 	local out = {}
-	for _, group in ipairs(STATIC_INSTANCES) do
-		local textures = {}
-		for i, title in ipairs(group.titles) do
-			textures[i] = { title = title }
+	for _, t in ipairs(GL.Instances.TYPES) do
+		if t.hasInstances then
+			local textures = {}
+			for i, inst in ipairs(GL.Instances.For(t.value)) do
+				textures[i] = { title = inst.name }
+			end
+			out[#out + 1] =
+				{ name = t.name, value = t.value, textures = textures }
 		end
-		out[#out + 1] =
-			{ name = group.name, value = group.value, textures = textures }
 	end
 	return out
 end
@@ -660,6 +620,100 @@ function Probe.CreateTestEvent()
 end
 
 ------------------------------------------------------------------------
+-- v3 probe: time zones and what the calendar offers for sign-ups
+------------------------------------------------------------------------
+
+local CALENDAR_API_V3 = {
+	"SetAbsMonth",
+	"SetMonth",
+	"GetMonthInfo",
+	"OpenEvent",
+	"CloseEvent",
+	"GetEventInfo",
+	"GetNumInvites",
+	"EventGetInvite",
+	"EventSignUp",
+	"EventAvailable",
+	"EventTentative",
+	"EventDecline",
+	"EventGetStatusOptions",
+	"EventCanEdit",
+	"EventGetCalendarType",
+	"RemoveEvent",
+	"ContextMenuEventRemove",
+	"ContextMenuEventCanRemove",
+	"ContextMenuEventSignUp",
+}
+
+local function probeTimes()
+	local t = {
+		localNow = date("%Y-%m-%d %H:%M:%S"),
+		localEpoch = time(),
+		gameTime = type(GetGameTime) == "function" and safe(GetGameTime)
+			or "missing",
+		serverTime = type(GetServerTime) == "function" and safe(GetServerTime)
+			or "missing",
+	}
+	if C_DateAndTime then
+		for _, name in ipairs({ "GetCurrentCalendarTime", "GetServerTimeLocal" }) do
+			local fn = C_DateAndTime[name]
+			t[name] = type(fn) == "function" and safe(fn) or "missing"
+		end
+	else
+		t.C_DateAndTime = "missing"
+	end
+	t.detectedOffset = { GL.Schedule.CalendarOffset() }
+	return t
+end
+
+local function readOpenedEvent(p3)
+	p3.openedEvent = {
+		info = safe(C_Calendar.GetEventInfo),
+		numInvites = safe(C_Calendar.GetNumInvites),
+		firstInvite = safe(C_Calendar.EventGetInvite, 1),
+		statusOptions = safe(C_Calendar.EventGetStatusOptions),
+		canEdit = safe(C_Calendar.EventCanEdit),
+	}
+	safe(C_Calendar.CloseEvent)
+	log("v3 probe saved. Use Reload UI to write it to disk.")
+end
+
+-- Read-only apart from opening (and closing) one existing guild event.
+function Probe.RunV3()
+	local p3 = { takenAt = time(), times = probeTimes(), api = {} }
+	GuildLedgerDB.probe3 = p3
+	if not C_Calendar then
+		log("C_Calendar is missing.")
+		return
+	end
+	for _, name in ipairs(CALENDAR_API_V3) do
+		p3.api[name] = type(C_Calendar[name])
+	end
+	p3.monthInfo = safe(C_Calendar.GetMonthInfo, 0)
+	ensureEventFrame()
+	safe(C_Calendar.OpenCalendar)
+	local events = GL.Schedule.Native.Upcoming(60)
+	p3.upcomingCount = #events
+	local first = events[1]
+	if not (first and first.ref) then
+		log(
+			"v3 probe saved without an event; create one first for sign-up data."
+		)
+		return
+	end
+	p3.openedFrom = { title = first.title, ref = first.ref }
+	p3.openEvent = safe(
+		C_Calendar.OpenEvent,
+		first.ref.monthOffset,
+		first.ref.day,
+		first.ref.index
+	)
+	C_Timer.After(2, function()
+		readOpenedEvent(p3)
+	end)
+end
+
+------------------------------------------------------------------------
 -- UI panel
 ------------------------------------------------------------------------
 
@@ -759,6 +813,13 @@ function Probe.BuildPanel(parent)
 	create:SetPoint("TOPLEFT", instBtn, "BOTTOMLEFT", 0, -8)
 	local reload = makeButton(panel, "Reload UI", 100, ReloadUI)
 	reload:SetPoint("LEFT", create, "RIGHT", 6, 0)
+	local v3 = makeButton(
+		panel,
+		"Run probe v3",
+		110,
+		guarded("Run probe v3", Probe.RunV3)
+	)
+	v3:SetPoint("LEFT", reload, "RIGHT", 6, 0)
 
 	function Probe.refreshPicker()
 		local t, tex = currentType(), currentTexture()
@@ -801,4 +862,9 @@ end
 SLASH_GLPROBE21 = "/glprobe2"
 SlashCmdList["GLPROBE2"] = function()
 	Probe.RunV2()
+end
+
+SLASH_GLPROBE31 = "/glprobe3"
+SlashCmdList["GLPROBE3"] = function()
+	Probe.RunV3()
 end

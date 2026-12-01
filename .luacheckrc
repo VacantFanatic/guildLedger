@@ -8,6 +8,7 @@ globals = {
 	"SLASH_GUILDLEDGER2",
 	"SLASH_GLPROBE1",
 	"SLASH_GLPROBE21",
+	"SLASH_GLPROBE31",
 	"UISpecialFrames",
 }
 read_globals = {
@@ -30,6 +31,12 @@ read_globals = {
 	"ReloadUI",
 	"UIParent",
 	"UnitClass",
+	"SOUNDKIT",
+	"PlaySound",
+	"UIErrorsFrame",
+	"GetServerTime",
+	"GetGameTime",
+	"C_DateAndTime",
 	"LOCALIZED_CLASS_NAMES_MALE",
 	"GetCursorPosition",
 	"GetAddOnMetadata",

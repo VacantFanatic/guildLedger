@@ -1,0 +1,686 @@
+-- Scheduler: event specs, recurrence, calendar time, the native calendar
+-- backend, a queue for creating a series, and reminders.
+--
+-- Facts from in-game probes (WoW: Forever 1.60.1):
+--   * Guild events can be created from a click with CreateGuildSignUpEvent,
+--     EventSetType, EventSetDescription, EventSetTitle, EventSetDate(month,
+--     day, year), EventSetTime(hour, minute), AddEvent.
+--   * Events are read back with GetNumDayEvents(monthOffset, day) and
+--     GetDayEvent(monthOffset, day, index).
+--   * The game supplies no instance lists, so the title carries the instance.
+-- Not verified yet: creating several events in a row from one click (so a
+-- series is created one event per click), sign-ups, and deleting events.
+local _, GL = ...
+
+local Schedule = {}
+GL.Schedule = Schedule
+
+local DAY = 86400
+local QUARTER_HOUR = 900
+local TICK_SECONDS = 30
+local LOGIN_DELAY = 5
+local REFRESH_SECONDS = 600
+local CONFIRM_TIMEOUT = 5
+local FIRED_KEEP = 7 * DAY
+local UPCOMING_DAYS = 30
+
+Schedule.TITLE_MAX = 30
+Schedule.DESC_MAX = 255
+
+Schedule.REPEATS = {
+	{ key = "none", label = "Does not repeat", count = 1, stepDays = 0 },
+	{ key = "weekly4", label = "Weekly, 4 times", count = 4, stepDays = 7 },
+	{ key = "weekly8", label = "Weekly, 8 times", count = 8, stepDays = 7 },
+	{ key = "weekly12", label = "Weekly, 12 times", count = 12, stepDays = 7 },
+	{
+		key = "biweekly4",
+		label = "Every 2 weeks, 4 times",
+		count = 4,
+		stepDays = 14,
+	},
+}
+
+-- Ordered from the earliest warning to the latest.
+Schedule.REMINDERS = {
+	{ key = "d1", label = "24h", secs = DAY },
+	{ key = "h1", label = "1h", secs = 3600 },
+	{ key = "m10", label = "10m", secs = 600 },
+}
+
+local listeners = {}
+local awaiting
+Schedule.status = ""
+
+local function store()
+	return GL.db.schedule
+end
+
+local function fire()
+	for _, fn in ipairs(listeners) do
+		fn()
+	end
+end
+
+-- Register a function that runs when events, the queue or the status change.
+function Schedule.Subscribe(fn)
+	listeners[#listeners + 1] = fn
+end
+
+function Schedule.SetStatus(text)
+	Schedule.status = text or ""
+	fire()
+end
+
+------------------------------------------------------------------------
+-- Time
+------------------------------------------------------------------------
+
+-- Treats a table of calendar fields as local wall-clock time.
+function Schedule.WallToLocal(w)
+	return time({
+		year = w.year,
+		month = w.month,
+		day = w.day or w.monthDay,
+		hour = w.hour or 0,
+		min = w.minute or 0,
+		sec = 0,
+	})
+end
+
+-- How far the calendar's clock is ahead of yours, in seconds (rounded to a
+-- quarter hour), and whether it could be detected. Uses the calendar's own
+-- idea of "now", so it holds whatever time zone the calendar works in.
+function Schedule.CalendarOffset(now)
+	if not (C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime) then
+		return 0, false
+	end
+	local ok, c = pcall(C_DateAndTime.GetCurrentCalendarTime)
+	if not ok or type(c) ~= "table" or not c.year then
+		return 0, false
+	end
+	local diff = Schedule.WallToLocal(c) - (now or time())
+	return math.floor(diff / QUARTER_HOUR + 0.5) * QUARTER_HOUR, true
+end
+
+-- Real moment of an event given in calendar wall time.
+function Schedule.WallToTimestamp(wall, offset)
+	return Schedule.WallToLocal(wall) - (offset or 0)
+end
+
+-- "20:00" or "20:00 (17:00 local)" when the clocks differ.
+function Schedule.TimeText(wall, offset)
+	local text = string.format("%02d:%02d", wall.hour, wall.minute)
+	if offset and offset ~= 0 then
+		local ts = Schedule.WallToTimestamp(wall, offset)
+		text = text .. " (" .. date("%H:%M", ts) .. " local)"
+	end
+	return text
+end
+
+-- "Tue 12-02" for a wall-time table.
+function Schedule.DateText(wall)
+	return date("%a %m-%d", Schedule.WallToLocal(wall))
+end
+
+local function plural(n, word)
+	return string.format("%d %s%s", n, word, n == 1 and "" or "s")
+end
+
+function Schedule.FormatOffset(offset)
+	local hours = math.abs(offset) / 3600
+	local text = (hours == math.floor(hours)) and string.format("%d", hours)
+		or string.format("%.2f", hours):gsub("0+$", "")
+	if offset == 0 then
+		return "Calendar time matches your clock."
+	end
+	return string.format(
+		"Calendar time is %sh %s your clock.",
+		text,
+		offset > 0 and "ahead of" or "behind"
+	)
+end
+
+-- "9 minutes", "1h 5m", "23h" for a number of seconds.
+function Schedule.FormatUntil(secs)
+	if secs < 90 then
+		return "under a minute"
+	end
+	if secs < 3600 then
+		return plural(math.floor(secs / 60 + 0.5), "minute")
+	end
+	local h = math.floor(secs / 3600)
+	local m = math.floor((secs % 3600) / 60)
+	if m > 0 then
+		return string.format("%dh %dm", h, m)
+	end
+	return string.format("%dh", h)
+end
+
+------------------------------------------------------------------------
+-- Specs and recurrence
+------------------------------------------------------------------------
+
+local function trim(text)
+	return ((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- spec: type (event type value), title, instance, size, needs, description,
+-- year, month, day, hour, minute. Returns true, or false and a message.
+function Schedule.Validate(spec, now, offset)
+	local title = trim(spec.title)
+	if title == "" then
+		return false, "Give the event a title."
+	end
+	if #title > Schedule.TITLE_MAX then
+		return false,
+			"Titles can be at most " .. Schedule.TITLE_MAX .. " characters."
+	end
+	local y, m, d =
+		tonumber(spec.year), tonumber(spec.month), tonumber(spec.day)
+	if not (y and m and d) then
+		return false, "Enter the date as month, day and year."
+	end
+	local check = date("*t", time({ year = y, month = m, day = d, hour = 12 }))
+	if
+		not (m >= 1 and m <= 12)
+		or check.year ~= y
+		or check.month ~= m
+		or check.day ~= d
+	then
+		return false, "That date does not exist."
+	end
+	local h, mi = tonumber(spec.hour), tonumber(spec.minute)
+	if not (h and mi) or h < 0 or h > 23 or mi < 0 or mi > 59 then
+		return false, "Enter a time between 00:00 and 23:59."
+	end
+	local ts = Schedule.WallToTimestamp(
+		{ year = y, month = m, day = d, hour = h, minute = mi },
+		offset
+	)
+	if ts < (now or time()) - 60 then
+		return false, "That time has already passed."
+	end
+	return true
+end
+
+local function findRepeat(key)
+	for _, r in ipairs(Schedule.REPEATS) do
+		if r.key == key then
+			return r
+		end
+	end
+	return Schedule.REPEATS[1]
+end
+
+-- The dated occurrences of a spec for a repeat key from REPEATS.
+function Schedule.Expand(spec, repeatKey)
+	local rep = findRepeat(repeatKey)
+	local out = {}
+	for i = 0, rep.count - 1 do
+		-- noon keeps day arithmetic clear of daylight-saving edges
+		local t = time({
+			year = spec.year,
+			month = spec.month,
+			day = spec.day + rep.stepDays * i,
+			hour = 12,
+		})
+		local d = date("*t", t)
+		out[#out + 1] = {
+			year = d.year,
+			month = d.month,
+			day = d.day,
+			hour = spec.hour,
+			minute = spec.minute,
+		}
+	end
+	return out
+end
+
+-- The text put in the calendar event's description.
+function Schedule.Description(spec)
+	local parts = {}
+	if spec.instance and spec.instance ~= "" then
+		local line = GL.Instances.TypeName(spec.type) .. ": " .. spec.instance
+		if (spec.size or 0) > 0 then
+			line = line .. " (" .. spec.size .. "-man)"
+		end
+		parts[#parts + 1] = line
+	end
+	local n = spec.needs
+	if n and ((n.tank or 0) + (n.healer or 0) + (n.dps or 0)) > 0 then
+		parts[#parts + 1] = string.format(
+			"Needs: %d tanks, %d healers, %d DPS",
+			n.tank or 0,
+			n.healer or 0,
+			n.dps or 0
+		)
+	end
+	if trim(spec.description) ~= "" then
+		parts[#parts + 1] = trim(spec.description)
+	end
+	return table.concat(parts, "\n"):sub(1, Schedule.DESC_MAX)
+end
+
+------------------------------------------------------------------------
+-- Native calendar backend
+------------------------------------------------------------------------
+
+local Native = {}
+Schedule.Native = Native
+
+function Native.Available()
+	return C_Calendar ~= nil
+		and type(C_Calendar.CreateGuildSignUpEvent) == "function"
+		and type(C_Calendar.AddEvent) == "function"
+end
+
+local function discardDraft()
+	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
+		pcall(C_Calendar.CloseEvent)
+	end
+end
+
+-- Creates one event. AddEvent has to run inside a click handler, so this
+-- must be called from a button. Returns true, or false and a message.
+function Native.CreateOne(spec, occ)
+	local calls = {
+		{
+			"CreateGuildSignUpEvent",
+			function()
+				C_Calendar.CreateGuildSignUpEvent()
+			end,
+		},
+		{
+			"EventSetType",
+			function()
+				C_Calendar.EventSetType(spec.type)
+			end,
+		},
+		{
+			"EventSetDescription",
+			function()
+				C_Calendar.EventSetDescription(Schedule.Description(spec))
+			end,
+			true,
+		},
+		{
+			"EventSetTitle",
+			function()
+				C_Calendar.EventSetTitle(trim(spec.title))
+			end,
+		},
+		{
+			"EventSetDate",
+			function()
+				C_Calendar.EventSetDate(occ.month, occ.day, occ.year)
+			end,
+		},
+		{
+			"EventSetTime",
+			function()
+				C_Calendar.EventSetTime(occ.hour, occ.minute)
+			end,
+		},
+		{
+			"AddEvent",
+			function()
+				C_Calendar.AddEvent()
+			end,
+		},
+	}
+	for _, call in ipairs(calls) do
+		local name, fn, optional = call[1], call[2], call[3]
+		if type(C_Calendar[name]) ~= "function" then
+			if not optional then
+				discardDraft()
+				return false, name .. " is not available in this client."
+			end
+		else
+			local ok, err = pcall(fn)
+			if not ok then
+				discardDraft()
+				return false, name .. " failed: " .. tostring(err)
+			end
+		end
+	end
+	return true
+end
+
+-- Guild events in the next `days` days (and the last hour), earliest first.
+-- Each: id, title, type, ts, wall, by, clubID.
+function Native.Upcoming(days, now, offset)
+	local out = {}
+	if
+		not (
+			C_Calendar
+			and type(C_Calendar.GetNumDayEvents) == "function"
+			and type(C_Calendar.GetDayEvent) == "function"
+		)
+	then
+		return out
+	end
+	now = now or time()
+	if offset == nil then
+		offset = Schedule.CalendarOffset(now)
+	end
+	local from, to = now - 3600, now + (days or UPCOMING_DAYS) * DAY
+	for monthOffset = 0, 1 do
+		for day = 1, 31 do
+			local okN, n = pcall(C_Calendar.GetNumDayEvents, monthOffset, day)
+			for i = 1, (okN and tonumber(n) or 0) do
+				local okE, info =
+					pcall(C_Calendar.GetDayEvent, monthOffset, day, i)
+				local st = okE and type(info) == "table" and info.startTime
+				if st and info.calendarType == "GUILD_EVENT" then
+					local wall = {
+						year = st.year,
+						month = st.month,
+						day = st.monthDay,
+						hour = st.hour,
+						minute = st.minute,
+					}
+					local ts = Schedule.WallToTimestamp(wall, offset)
+					if ts >= from and ts <= to then
+						out[#out + 1] = {
+							id = info.eventID,
+							title = info.title or "?",
+							type = info.eventType,
+							ts = ts,
+							wall = wall,
+							by = info.invitedBy,
+							clubID = info.clubID,
+							-- where to find it again with OpenEvent
+							ref = {
+								monthOffset = monthOffset,
+								day = day,
+								index = i,
+							},
+						}
+					end
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.ts ~= b.ts then
+			return a.ts < b.ts
+		end
+		return a.title < b.title
+	end)
+	return out
+end
+
+local function sameWall(a, b)
+	return a.year == b.year
+		and a.month == b.month
+		and a.day == b.day
+		and a.hour == b.hour
+		and a.minute == b.minute
+end
+
+-- The existing event with this title at this time, if any.
+function Native.Find(spec, occ, now)
+	for _, ev in ipairs(Native.Upcoming(60, now)) do
+		if ev.title == trim(spec.title) and sameWall(ev.wall, occ) then
+			return ev
+		end
+	end
+	return nil
+end
+
+------------------------------------------------------------------------
+-- The creation queue (one event per click)
+------------------------------------------------------------------------
+
+function Schedule.Pending()
+	return store().pending
+end
+
+function Schedule.PendingCount()
+	return #store().pending
+end
+
+function Schedule.Enqueue(spec, occurrences)
+	for _, occ in ipairs(occurrences) do
+		table.insert(store().pending, { spec = spec, occ = occ })
+	end
+	fire()
+end
+
+function Schedule.ClearPending()
+	store().pending = {}
+	awaiting = nil
+	fire()
+end
+
+local function describeItem(item)
+	return string.format(
+		"%s on %s %s",
+		trim(item.spec.title),
+		Schedule.DateText(item.occ),
+		string.format("%02d:%02d", item.occ.hour, item.occ.minute)
+	)
+end
+
+-- Remembers the extra details for a created event (size, needs) under its
+-- game id, which is only known once the event shows up in the calendar.
+local function adopt(item)
+	local ev = Native.Find(item.spec, item.occ)
+	if ev and ev.id then
+		store().meta[ev.id] = {
+			instance = item.spec.instance,
+			size = item.spec.size,
+			needs = item.spec.needs,
+		}
+	end
+end
+
+-- Creates the next queued event. Call from a click handler.
+function Schedule.CreateNext(now)
+	local item = store().pending[1]
+	if not item then
+		return false, "Nothing is waiting to be created."
+	end
+	if not Native.Available() then
+		Schedule.SetStatus("The game's calendar is not available.")
+		return false, "The game's calendar is not available."
+	end
+	if awaiting and GetTime() - awaiting.since <= CONFIRM_TIMEOUT then
+		local message = "Still waiting for the game to confirm the last event."
+		Schedule.SetStatus(message)
+		return false, message
+	end
+	-- Do not create a duplicate of something already on the calendar.
+	if Native.Find(item.spec, item.occ, now) then
+		table.remove(store().pending, 1)
+		adopt(item)
+		Schedule.SetStatus(describeItem(item) .. " is already on the calendar.")
+		return true, "exists"
+	end
+	local ok, err = Native.CreateOne(item.spec, item.occ)
+	if not ok then
+		Schedule.SetStatus(
+			"Could not create " .. describeItem(item) .. ": " .. err
+		)
+		return false, err
+	end
+	awaiting = { item = item, since = GetTime() }
+	Schedule.SetStatus("Sent " .. describeItem(item) .. " to the calendar...")
+	return true, "sent"
+end
+
+-- The game confirmed a new event (CALENDAR_NEW_EVENT).
+function Schedule.OnNewEvent()
+	if awaiting then
+		local item = awaiting.item
+		awaiting = nil
+		if store().pending[1] == item then
+			table.remove(store().pending, 1)
+		end
+		adopt(item)
+		local left = #store().pending
+		Schedule.SetStatus(
+			"Created "
+				.. describeItem(item)
+				.. (left > 0 and (". " .. left .. " more waiting.") or ".")
+		)
+	else
+		fire()
+	end
+end
+
+-- Called regularly: gives up waiting for a confirmation that never came.
+function Schedule.CheckAwaiting()
+	if awaiting and GetTime() - awaiting.since > CONFIRM_TIMEOUT then
+		local item = awaiting.item
+		awaiting = nil
+		Schedule.SetStatus(
+			"The game did not confirm "
+				.. describeItem(item)
+				.. ". Check the calendar before trying again."
+		)
+	end
+end
+
+function Schedule.Meta(id)
+	return store().meta[id]
+end
+
+------------------------------------------------------------------------
+-- Reminders
+------------------------------------------------------------------------
+
+function Schedule.ReminderEnabled(key)
+	return store().reminders[key] and true or false
+end
+
+function Schedule.ToggleReminder(key)
+	store().reminders[key] = not store().reminders[key]
+	fire()
+end
+
+-- events: list from Native.Upcoming. Returns reminders to show now. When
+-- several are due for one event only the most urgent is returned, but all
+-- are listed in `due` so the caller can mark them as handled.
+function Schedule.DueReminders(events, now, enabled, fired)
+	local out = {}
+	for _, ev in ipairs(events) do
+		if ev.ts > now then
+			local due = {}
+			for _, r in ipairs(Schedule.REMINDERS) do
+				local key = ev.id .. ":" .. r.key
+				if
+					enabled[r.key]
+					and now >= ev.ts - r.secs
+					and not fired[key]
+				then
+					due[#due + 1] = r
+				end
+			end
+			if #due > 0 then
+				local best = due[1]
+				for _, r in ipairs(due) do
+					if r.secs < best.secs then
+						best = r
+					end
+				end
+				out[#out + 1] = { event = ev, reminder = best, due = due }
+			end
+		end
+	end
+	return out
+end
+
+local function announce(text)
+	GL.Print("|cffffd100" .. text .. "|r")
+	if UIErrorsFrame and UIErrorsFrame.AddMessage then
+		UIErrorsFrame:AddMessage(text, 1, 0.82, 0)
+	end
+	if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
+		pcall(PlaySound, SOUNDKIT.RAID_WARNING)
+	end
+end
+
+-- One reminder pass. Returns the number of reminders shown.
+function Schedule.CheckReminders(now)
+	now = now or time()
+	local s = store()
+	local offset = Schedule.CalendarOffset(now)
+	local events = Native.Upcoming(2, now, offset)
+	local shown = 0
+	for _, item in
+		ipairs(Schedule.DueReminders(events, now, s.reminders, s.fired))
+	do
+		local ev = item.event
+		for _, r in ipairs(item.due) do
+			s.fired[ev.id .. ":" .. r.key] = now
+		end
+		announce(
+			string.format(
+				"Reminder: %s starts in %s (%s).",
+				ev.title,
+				Schedule.FormatUntil(ev.ts - now),
+				Schedule.TimeText(ev.wall, offset)
+			)
+		)
+		shown = shown + 1
+	end
+	for key, at in pairs(s.fired) do
+		if at < now - FIRED_KEEP then
+			s.fired[key] = nil
+		end
+	end
+	return shown
+end
+
+------------------------------------------------------------------------
+-- Opening the game's own calendar and background work
+------------------------------------------------------------------------
+
+function Schedule.RequestData()
+	if C_Calendar and type(C_Calendar.OpenCalendar) == "function" then
+		pcall(C_Calendar.OpenCalendar)
+	end
+end
+
+function Schedule.OpenBlizzardCalendar()
+	Schedule.RequestData()
+	if type(ToggleCalendar) == "function" then
+		pcall(ToggleCalendar)
+		return true
+	end
+	return false
+end
+
+function Schedule.Init()
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+	frame:RegisterEvent("CALENDAR_NEW_EVENT")
+	frame:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
+	frame:RegisterEvent("CALENDAR_UPDATE_GUILD_EVENTS")
+	frame:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_ENTERING_WORLD" then
+			C_Timer.After(LOGIN_DELAY, Schedule.RequestData)
+		elseif event == "CALENDAR_NEW_EVENT" then
+			Schedule.OnNewEvent()
+		else
+			fire()
+		end
+	end)
+
+	local sinceTick, sinceRefresh = 0, 0
+	frame:SetScript("OnUpdate", function(_, elapsed)
+		sinceTick = sinceTick + elapsed
+		sinceRefresh = sinceRefresh + elapsed
+		if sinceTick >= TICK_SECONDS then
+			sinceTick = 0
+			Schedule.CheckAwaiting()
+			Schedule.CheckReminders()
+		end
+		if sinceRefresh >= REFRESH_SECONDS then
+			sinceRefresh = 0
+			Schedule.RequestData()
+		end
+	end)
+	Schedule.frame = frame
+end

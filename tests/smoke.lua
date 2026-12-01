@@ -217,15 +217,18 @@ local ns = {}
 for _, f in ipairs({
 	"Core.lua",
 	"UI.lua",
+	"Instances.lua",
 	"Alts.lua",
 	"Roster.lua",
 	"Changelog.lua",
 	"Profile.lua",
+	"Schedule.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
 	"LogView.lua",
 	"ProfileView.lua",
+	"ScheduleView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -1354,6 +1357,768 @@ logRow.scripts.OnMouseUp(logRow)
 check(
 	PV.Current() == logRow.entry.guid,
 	"clicking a log entry opens that member's profile"
+)
+
+-- scheduler --------------------------------------------------------------
+local S = ns.Schedule
+local I = ns.Instances
+local T0 = math.floor(time() / 60) * 60
+local clockBase = nil
+local ahead = 3 * 3600
+C_DateAndTime = {
+	GetCurrentCalendarTime = function()
+		local t = date("*t", (clockBase or time()) + ahead)
+		return {
+			year = t.year,
+			month = t.month,
+			monthDay = t.day,
+			hour = t.hour,
+			minute = t.min,
+		}
+	end,
+}
+local clock = 1000
+GetTime = function()
+	return clock
+end
+
+local cal
+local function newCalendar()
+	cal = {
+		events = {},
+		calls = {},
+		nextId = 100,
+		viewMonth = tonumber(date("%m")),
+		viewYear = tonumber(date("%Y")),
+		opened = 0,
+	}
+	local function monthOf(offset)
+		local idx = cal.viewMonth - 1 + offset
+		return (idx % 12) + 1, cal.viewYear + math.floor(idx / 12)
+	end
+	local function onDay(offset, day)
+		local m, y = monthOf(offset)
+		local out = {}
+		for _, e in ipairs(cal.events) do
+			if e.month == m and e.year == y and e.day == day then
+				out[#out + 1] = e
+			end
+		end
+		return out
+	end
+	local function note(name)
+		cal.calls[#cal.calls + 1] = name
+	end
+	C_Calendar = {
+		OpenCalendar = function()
+			cal.opened = cal.opened + 1
+		end,
+		CreateGuildSignUpEvent = function()
+			cal.draft = {}
+			note("create")
+		end,
+		EventSetType = function(t)
+			cal.draft.type = t
+			note("type")
+		end,
+		EventSetDescription = function(d)
+			cal.draft.desc = d
+			note("desc")
+		end,
+		EventSetTitle = function(t)
+			cal.draft.title = t
+			note("title")
+		end,
+		EventSetDate = function(m, d, y)
+			cal.draft.month, cal.draft.day, cal.draft.year = m, d, y
+			note("date")
+		end,
+		EventSetTime = function(h, mi)
+			cal.draft.hour, cal.draft.minute = h, mi
+			note("time")
+		end,
+		AddEvent = function()
+			note("add")
+			if cal.failAdd then
+				error(cal.failAdd)
+			end
+			cal.nextId = cal.nextId + 1
+			cal.draft.id = cal.nextId
+			table.insert(cal.events, cal.draft)
+			cal.draft = nil
+		end,
+		CloseEvent = function()
+			cal.draft = nil
+			cal.closed = (cal.closed or 0) + 1
+		end,
+		GetNumDayEvents = function(o, d)
+			return #onDay(o, d)
+		end,
+		GetDayEvent = function(o, d, i)
+			local e = onDay(o, d)[i]
+			return {
+				eventID = e.id,
+				title = e.title,
+				eventType = e.type,
+				calendarType = e.calendarType or "GUILD_EVENT",
+				invitedBy = "Larien Fallwind",
+				clubID = 1,
+				startTime = {
+					year = e.year,
+					month = e.month,
+					monthDay = e.day,
+					hour = e.hour,
+					minute = e.minute,
+				},
+			}
+		end,
+	}
+end
+-- Calendar-time fields for a real moment.
+local function wallAt(ts)
+	local t = date("*t", ts + ahead)
+	return {
+		year = t.year,
+		month = t.month,
+		day = t.day,
+		hour = t.hour,
+		minute = t.min,
+	}
+end
+local function put(title, realTs, calendarType)
+	local w = wallAt(realTs)
+	cal.nextId = cal.nextId + 1
+	table.insert(cal.events, {
+		id = cal.nextId,
+		title = title,
+		type = 0,
+		calendarType = calendarType,
+		year = w.year,
+		month = w.month,
+		day = w.day,
+		hour = w.hour,
+		minute = w.minute,
+	})
+	return cal.nextId
+end
+local function specAt(realTs, extra)
+	local w = wallAt(realTs)
+	local spec = {
+		type = 0,
+		instance = "Molten Core",
+		title = "Molten Core",
+		size = 40,
+		needs = { tank = 4, healer = 10, dps = 26 },
+		description = "bring flasks",
+		year = w.year,
+		month = w.month,
+		day = w.day,
+		hour = w.hour,
+		minute = w.minute,
+	}
+	for k, v in pairs(extra or {}) do
+		spec[k] = v
+	end
+	return spec
+end
+newCalendar()
+
+-- instances
+check(
+	#I.For(0) == 7 and I.For(0)[1].name == "Molten Core",
+	"Instances: raid list"
+)
+check(#I.For(1) == 20 and I.For(1)[1].size == 5, "Instances: dungeon list")
+check(#I.For(4) == 0, "Instances: no list for other types")
+check(
+	I.TypeName(1) == "Dungeon" and I.TypeName(99) == "Event",
+	"Instances: type names"
+)
+local needs40, needs5 = I.DefaultNeeds(40), I.DefaultNeeds(5)
+check(
+	needs40.tank == 4 and needs40.healer == 10 and needs40.dps == 26,
+	"Instances: default needs for 40"
+)
+check(
+	needs5.tank == 1 and needs5.healer == 1 and needs5.dps == 3,
+	"Instances: default needs for 5"
+)
+
+-- time
+local w20 = { year = 2026, month = 12, day = 2, hour = 20, minute = 0 }
+check(
+	S.WallToTimestamp(w20, 10800) == S.WallToLocal(w20) - 10800,
+	"calendar wall time converts with the offset"
+)
+clockBase = T0
+local off, known = S.CalendarOffset(T0)
+check(
+	off == 10800 and known == true,
+	"CalendarOffset detects a calendar 3h ahead"
+)
+ahead = 3 * 3600 + 420
+check(S.CalendarOffset(T0) == 10800, "CalendarOffset rounds to a quarter hour")
+ahead = 5 * 3600 + 1800
+check(S.CalendarOffset(T0) == 19800, "CalendarOffset handles half hours")
+ahead = -5 * 3600
+check(
+	S.CalendarOffset(T0) == -18000,
+	"CalendarOffset handles a calendar behind"
+)
+ahead = 3 * 3600
+local savedDT = C_DateAndTime
+C_DateAndTime = nil
+local noOff, noKnown = S.CalendarOffset(T0)
+check(
+	noOff == 0 and noKnown == false,
+	"CalendarOffset reports when it cannot tell"
+)
+C_DateAndTime = savedDT
+check(S.TimeText(w20, 0) == "20:00", "TimeText without an offset")
+check(
+	S.TimeText(w20, 10800) == "20:00 (17:00 local)",
+	"TimeText shows local time when clocks differ"
+)
+check(
+	S.FormatOffset(10800) == "Calendar time is 3h ahead of your clock.",
+	"FormatOffset ahead"
+)
+check(
+	S.FormatOffset(-19800) == "Calendar time is 5.5h behind your clock.",
+	"FormatOffset behind with half hour"
+)
+check(
+	S.FormatOffset(0) == "Calendar time matches your clock.",
+	"FormatOffset equal"
+)
+check(
+	S.FormatUntil(30) == "under a minute" and S.FormatUntil(540) == "9 minutes",
+	"FormatUntil short"
+)
+check(
+	S.FormatUntil(3900) == "1h 5m" and S.FormatUntil(7200) == "2h",
+	"FormatUntil hours"
+)
+
+-- validation and recurrence
+local good = specAt(T0 + 3600)
+check(S.Validate(good, T0, 10800) == true, "Validate accepts a good spec")
+local function invalid(change)
+	local spec = specAt(T0 + 3600, change)
+	local ok, message = S.Validate(spec, T0, 10800)
+	return ok == false and message or nil
+end
+check(
+	invalid({ title = "  " }) == "Give the event a title.",
+	"Validate: empty title"
+)
+check(
+	invalid({ title = string.rep("x", 31) })
+		== "Titles can be at most 30 characters.",
+	"Validate: long title"
+)
+check(
+	invalid({ month = 2, day = 30, year = 2027 }) == "That date does not exist.",
+	"Validate: impossible date"
+)
+check(
+	invalid({ month = 13 }) == "That date does not exist.",
+	"Validate: month out of range"
+)
+check(
+	invalid({ hour = 25 }) == "Enter a time between 00:00 and 23:59.",
+	"Validate: hour out of range"
+)
+check(
+	invalid({ year = false }) == "Enter the date as month, day and year.",
+	"Validate: missing date"
+)
+local pastSpec = specAt(T0 - 7200)
+check(
+	select(2, S.Validate(pastSpec, T0, 10800))
+		== "That time has already passed.",
+	"Validate: a time in the past"
+)
+check(
+	S.Validate(specAt(T0 + 600, { hour = 0 }), T0, 10800) ~= nil,
+	"Validate returns a result for any spec"
+)
+
+local series = S.Expand(
+	{ year = 2026, month = 12, day = 23, hour = 20, minute = 30 },
+	"weekly4"
+)
+check(
+	#series == 4
+		and series[2].day == 30
+		and series[3].month == 1
+		and series[3].year == 2027
+		and series[3].day == 6,
+	"Expand: weekly across a year boundary"
+)
+check(
+	series[4].day == 13 and series[4].hour == 20 and series[4].minute == 30,
+	"Expand keeps the time of day"
+)
+check(
+	#S.Expand(
+			{ year = 2026, month = 12, day = 23, hour = 20, minute = 0 },
+			"none"
+		) == 1,
+	"Expand: no repeat"
+)
+local biweekly = S.Expand(
+	{ year = 2026, month = 3, day = 1, hour = 20, minute = 0 },
+	"biweekly4"
+)
+check(
+	biweekly[2].month == 3
+		and biweekly[2].day == 15
+		and biweekly[4].month == 4
+		and biweekly[4].day == 12,
+	"Expand: every two weeks"
+)
+check(
+	#S.Expand(
+			{ year = 2026, month = 1, day = 1, hour = 1, minute = 0 },
+			"weekly12"
+		) == 12,
+	"Expand: twelve weeks"
+)
+
+check(
+	S.Description(good)
+		== "Raid: Molten Core (40-man)\nNeeds: 4 tanks, 10 healers, 26 DPS\nbring flasks",
+	"Description combines instance, needs and notes"
+)
+check(
+	S.Description({ type = 4, title = "Social", description = "pizza" })
+		== "pizza",
+	"Description: notes only"
+)
+check(
+	#S.Description({ type = 4, description = string.rep("a", 400) })
+		== S.DESC_MAX,
+	"Description is limited in length"
+)
+
+-- creating events
+local created, createErr = S.Native.CreateOne(good, wallAt(T0 + 3600))
+check(
+	created == true
+		and table.concat(cal.calls, ",")
+			== "create,type,desc,title,date,time,add",
+	"CreateOne calls the calendar in order"
+)
+check(
+	cal.events[1].type == 0
+		and cal.events[1].title == "Molten Core"
+		and cal.events[1].desc:find("bring flasks", 1, true),
+	"CreateOne sets type, title and description"
+)
+local occ = wallAt(T0 + 3600)
+check(
+	cal.events[1].month == occ.month
+		and cal.events[1].day == occ.day
+		and cal.events[1].year == occ.year,
+	"CreateOne passes the date as month, day, year"
+)
+check(
+	cal.events[1].hour == occ.hour and cal.events[1].minute == occ.minute,
+	"CreateOne passes the time"
+)
+newCalendar()
+cal.failAdd = "blocked"
+local failedOk, failedMsg = S.Native.CreateOne(good, wallAt(T0 + 3600))
+check(
+	failedOk == false
+		and failedMsg:find("AddEvent failed", 1, true)
+		and cal.closed == 1,
+	"CreateOne reports a failure and discards the draft"
+)
+newCalendar()
+C_Calendar.EventSetTitle = nil
+local missingOk, missingMsg = S.Native.CreateOne(good, wallAt(T0 + 3600))
+check(
+	missingOk == false
+		and missingMsg:find("EventSetTitle is not available", 1, true),
+	"CreateOne reports a missing required function"
+)
+newCalendar()
+C_Calendar.EventSetDescription = nil
+check(
+	S.Native.CreateOne(good, wallAt(T0 + 3600)) == true,
+	"the description step is optional"
+)
+
+-- reading events back
+newCalendar()
+put("Later", T0 + 86400)
+put("Soon", T0 + 7200)
+put("Just started", T0 - 1800)
+put("Long over", T0 - 7200)
+put("Far away", T0 + 31 * 86400)
+put("Personal", T0 + 3600, "PLAYER")
+local up = S.Native.Upcoming(30, T0, 10800)
+check(
+	#up == 3
+		and up[1].title == "Just started"
+		and up[2].title == "Soon"
+		and up[3].title == "Later",
+	"Upcoming: guild events in range, earliest first"
+)
+check(
+	up[2].ts == T0 + 7200,
+	"Upcoming: wall time is converted back to a real moment"
+)
+check(
+	up[2].ref and up[2].ref.monthOffset ~= nil and up[2].ref.index == 1,
+	"Upcoming: remembers where each event was found"
+)
+put("Next month", T0 + 33 * 86400)
+local wide = S.Native.Upcoming(40, T0, 10800)
+local sawNextMonth = false
+for _, ev in ipairs(wide) do
+	if ev.title == "Next month" then
+		sawNextMonth = true
+	end
+end
+check(#wide == 5 and sawNextMonth, "Upcoming: looks into the next month")
+
+-- the queue
+newCalendar()
+GuildLedgerDB.schedule.pending = {}
+GuildLedgerDB.schedule.meta = {}
+local spec1 = specAt(T0 + 86400)
+S.Enqueue(spec1, S.Expand(spec1, "weekly4"))
+check(S.PendingCount() == 4, "Enqueue adds every occurrence")
+local sent, how = S.CreateNext(T0)
+check(
+	sent == true
+		and how == "sent"
+		and #cal.events == 1
+		and S.PendingCount() == 4,
+	"CreateNext sends one event and keeps it queued until confirmed"
+)
+local again, againMsg = S.CreateNext(T0)
+check(
+	again == false and againMsg:find("Still waiting", 1, true),
+	"a second click waits for the game's confirmation"
+)
+S.OnNewEvent()
+check(
+	S.PendingCount() == 3
+		and S.status:find("Created Molten Core", 1, true)
+		and S.status:find("3 more waiting", 1, true),
+	"confirmation removes the item and updates the status"
+)
+local metaEntry = S.Meta(cal.events[1].id)
+check(
+	metaEntry and metaEntry.size == 40 and metaEntry.needs.healer == 10,
+	"created events keep their size and needs"
+)
+check(
+	S.CreateNext(T0) == true and #cal.events == 2,
+	"the next click creates the next event"
+)
+S.OnNewEvent()
+-- an event already on the calendar is not created twice
+newCalendar()
+GuildLedgerDB.schedule.pending = {}
+local spec2 = specAt(T0 + 86400)
+put("Molten Core", T0 + 86400)
+S.Enqueue(spec2, S.Expand(spec2, "none"))
+local dupOk, dupHow = S.CreateNext(T0)
+check(
+	dupOk == true
+		and dupHow == "exists"
+		and #cal.events == 1
+		and S.PendingCount() == 0,
+	"duplicates are detected instead of created"
+)
+-- failures keep the item
+newCalendar()
+GuildLedgerDB.schedule.pending = {}
+cal.failAdd = "nope"
+S.Enqueue(spec2, S.Expand(spec2, "none"))
+local badOk = S.CreateNext(T0)
+check(
+	badOk == false
+		and S.PendingCount() == 1
+		and S.status:find("Could not create", 1, true),
+	"a failed creation keeps the item queued"
+)
+-- no confirmation
+newCalendar()
+GuildLedgerDB.schedule.pending = {}
+S.Enqueue(spec2, S.Expand(spec2, "none"))
+clock = 1000
+S.CreateNext(T0)
+clock = 1010
+S.CheckAwaiting()
+check(
+	S.status:find("did not confirm", 1, true) and S.PendingCount() == 1,
+	"an unconfirmed event is reported and stays queued"
+)
+S.ClearPending()
+check(S.PendingCount() == 0, "ClearPending empties the queue")
+
+-- reminders
+local ev23 = { id = 1, ts = T0 + 23 * 3600, title = "A" }
+local ev50 = { id = 2, ts = T0 + 3000, title = "B" }
+local ev5 = { id = 3, ts = T0 + 300, title = "C" }
+local evOld = { id = 4, ts = T0 - 60, title = "D" }
+local allOn = { d1 = true, h1 = true, m10 = true }
+local due = S.DueReminders({ ev23, ev50, ev5, evOld }, T0, allOn, {})
+check(#due == 3 and due[1].reminder.key == "d1", "DueReminders: 24h reminder")
+check(
+	due[2].reminder.key == "h1" and #due[2].due == 2,
+	"DueReminders: only the most urgent is shown, all are marked"
+)
+check(
+	due[3].reminder.key == "m10" and #due[3].due == 3,
+	"DueReminders: the 10 minute reminder"
+)
+check(
+	#S.DueReminders(
+			{ ev50 },
+			T0,
+			{ d1 = false, h1 = false, m10 = true },
+			{}
+		) == 0,
+	"DueReminders: disabled reminders are skipped"
+)
+check(
+	#S.DueReminders({ ev50 }, T0, allOn, { ["2:d1"] = 1, ["2:h1"] = 1 }) == 0,
+	"DueReminders: handled reminders are not repeated"
+)
+
+newCalendar()
+GuildLedgerDB.schedule.fired = { ["old:d1"] = T0 - 8 * 86400 }
+GuildLedgerDB.schedule.reminders = { d1 = true, h1 = true, m10 = true }
+local evId = put("Molten Core", T0 + 3000)
+local printed, banner = {}, {}
+local origPrint = ns.Print
+ns.Print = function(...)
+	printed[#printed + 1] = table.concat({ ... }, " ")
+end
+UIErrorsFrame = {
+	AddMessage = function(_, text)
+		banner[#banner + 1] = text
+	end,
+}
+check(S.CheckReminders(T0) == 1, "CheckReminders shows a due reminder")
+check(
+	printed[1]:find("Reminder: Molten Core starts in 50 minutes", 1, true)
+		and banner[1] ~= nil,
+	"reminder text reaches chat and the screen"
+)
+check(
+	printed[1]:find("local)", 1, true) ~= nil,
+	"reminder shows local time when the clocks differ"
+)
+check(S.CheckReminders(T0) == 0, "the same reminder is not shown twice")
+check(
+	GuildLedgerDB.schedule.fired[evId .. ":d1"]
+		and GuildLedgerDB.schedule.fired[evId .. ":h1"],
+	"all earlier reminders are marked handled"
+)
+check(
+	GuildLedgerDB.schedule.fired["old:d1"] == nil,
+	"old handled-reminder records are pruned"
+)
+clockBase = T0 + 2760 -- the calendar clock moves with real time
+check(
+	S.CheckReminders(T0 + 2760) == 1
+		and printed[2]:find("starts in 4 minutes", 1, true),
+	"the 10 minute reminder follows"
+)
+clockBase = T0
+ns.Print = origPrint
+
+check(S.ReminderEnabled("h1") == true, "reminders start enabled")
+S.ToggleReminder("h1")
+check(
+	S.ReminderEnabled("h1") == false,
+	"ToggleReminder switches a reminder off"
+)
+S.ToggleReminder("h1")
+
+-- background work
+local opened = cal.opened
+S.frame.scripts.OnEvent(S.frame, "PLAYER_ENTERING_WORLD")
+check(cal.opened == opened + 1, "logging in asks the game for calendar data")
+GuildLedgerDB.schedule.pending = {}
+S.frame.scripts.OnUpdate(S.frame, 31)
+check(true, "the periodic tick runs without error")
+local heard = 0
+S.Subscribe(function()
+	heard = heard + 1
+end)
+S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_GUILD_EVENTS")
+check(heard == 1, "calendar updates notify the views")
+
+-- the tab and the dialog
+local SV = ns.ScheduleView
+newCalendar()
+GuildLedgerDB.schedule.meta = {}
+GuildLedgerDB.schedule.pending = {}
+local tabId = put("Molten Core", T0 + 86400)
+GuildLedgerDB.schedule.meta[tabId] = {
+	instance = "Molten Core",
+	size = 40,
+	needs = { tank = 4, healer = 10, dps = 26 },
+}
+local viewRows = SV.BuildRows(S.Native.Upcoming(30, T0, 10800), 10800)
+check(
+	#viewRows == 1
+		and viewRows[1].text:find("Molten Core", 1, true)
+		and viewRows[1].text:find("[Raid]", 1, true),
+	"tab rows show title and type"
+)
+check(
+	viewRows[1].text:find("T4 H10 D26", 1, true),
+	"tab rows show the saved needs"
+)
+check(viewRows[1].text:find("local)", 1, true), "tab rows show local time")
+SV.Reload()
+check(#SV.GetRows() == 1, "Reload reads the calendar")
+
+newCalendar()
+GuildLedgerDB.schedule.pending = {}
+SV.OpenDialog()
+local defaults = SV.ReadSpec()
+local tomorrow = date("*t", time() + 10800 + 86400)
+check(
+	defaults.month == tomorrow.month
+		and defaults.day == tomorrow.day
+		and defaults.year == tomorrow.year,
+	"dialog starts on tomorrow in calendar time"
+)
+check(
+	defaults.hour == 20 and defaults.minute == 0 and defaults.type == 0,
+	"dialog starts at 20:00 for a raid"
+)
+check(SV.PickInstance("Molten Core") == true, "an instance can be picked")
+local picked = SV.ReadSpec()
+check(
+	picked.title == "Molten Core"
+		and picked.size == 40
+		and picked.instance == "Molten Core",
+	"picking an instance fills title and size"
+)
+check(
+	picked.needs.tank == 4
+		and picked.needs.healer == 10
+		and picked.needs.dps == 26,
+	"picking an instance fills the default needs"
+)
+SV.CycleType()
+check(
+	SV.ReadSpec().type == 1 and SV.ReadSpec().instance == nil,
+	"changing the type clears the instance"
+)
+SV.CycleType()
+check(
+	SV.ReadSpec().type == 4 and SV.PickInstance("Anything") == false,
+	"types without instances have nothing to pick"
+)
+SV.CycleType()
+check(SV.ReadSpec().type == 0, "the type list wraps around")
+SV.PickInstance("Onyxia's Lair")
+check(
+	SV.ReadSpec().title == "Onyxia's Lair",
+	"a new instance replaces an automatic title"
+)
+SV.SetField("title", "Tuesday clear")
+SV.PickInstance("Blackwing Lair")
+check(
+	SV.ReadSpec().title == "Tuesday clear",
+	"a typed title is kept when the instance changes"
+)
+
+SV.SetField("title", "")
+local bad, badMsg = SV.Submit()
+check(
+	bad == false and badMsg == "Give the event a title.",
+	"Submit refuses an invalid event"
+)
+check(
+	#cal.events == 0 and S.PendingCount() == 0,
+	"an invalid event is not queued"
+)
+SV.SetField("title", "Weekly MC")
+SV.CycleRepeat()
+local submitted = SV.Submit()
+check(
+	submitted == true
+		and #cal.events == 1
+		and cal.events[1].title == "Weekly MC",
+	"Submit creates the first event"
+)
+check(
+	S.PendingCount() == 4 and GuildLedgerEventDialog.shown == false,
+	"the rest of the series waits and the dialog closes"
+)
+S.OnNewEvent()
+check(S.PendingCount() == 3, "confirming the first leaves three queued")
+
+-- list picker
+local chosen
+ns.UI.OpenListPicker("Pick", {
+	{ text = "Alpha", value = 1 },
+	{ text = "Bravo", value = 2 },
+	{ text = "Alphabet", value = 3 },
+}, function(item)
+	chosen = item.value
+end)
+check(#ns.UI.ListPickerResults() == 3, "list picker shows every item")
+GuildLedgerListPicker.search:SetText("alph")
+GuildLedgerListPicker.search.scripts.OnTextChanged(GuildLedgerListPicker.search)
+check(#ns.UI.ListPickerResults() == 2, "list picker search narrows the items")
+ns.UI.ChooseListItem(ns.UI.ListPickerResults()[2])
+check(
+	chosen == 3 and GuildLedgerListPicker.shown == false,
+	"choosing an item calls back and closes the picker"
+)
+
+-- probe v3
+newCalendar()
+C_Calendar.OpenEvent = function() end
+C_Calendar.GetEventInfo = function()
+	return { title = "Molten Core" }
+end
+C_Calendar.GetNumInvites = function()
+	return 3
+end
+C_Calendar.EventGetInvite = function()
+	return { name = "Cailas Sorrowfield", inviteStatus = 1 }
+end
+C_Calendar.GetMonthInfo = function()
+	return { month = 12, year = 2026 }
+end
+ns.Probe.RunV3()
+check(
+	GuildLedgerDB.probe3.upcomingCount == 0
+		and GuildLedgerDB.probe3.openedEvent == nil,
+	"probe v3 notes when there is no event to open"
+)
+put("Molten Core", T0 + 86400)
+ns.Probe.RunV3()
+local p3 = GuildLedgerDB.probe3
+check(
+	p3.api.OpenEvent == "function" and p3.api.RemoveEvent == "nil",
+	"probe v3 records which calendar functions exist"
+)
+check(
+	p3.times.detectedOffset[2] == true and p3.times.detectedOffset[1] == 10800,
+	"probe v3 records the detected time offset"
+)
+check(
+	p3.openedEvent
+		and p3.openedEvent.numInvites[1] == 3
+		and p3.openedFrom.title == "Molten Core",
+	"probe v3 reads the invites of an existing event"
 )
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
