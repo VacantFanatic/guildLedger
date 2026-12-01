@@ -22,6 +22,7 @@ local LOGIN_DELAY = 5
 local REFRESH_SECONDS = 600
 local CONFIRM_TIMEOUT = 5
 local LOAD_TIMEOUT = 8
+local REMOVE_TIMEOUT = 4
 local LOAD_CHECK_SECONDS = 1
 local FIRED_KEEP = 7 * DAY
 local UPCOMING_DAYS = 30
@@ -52,6 +53,7 @@ Schedule.REMINDERS = {
 local listeners = {}
 local awaiting
 local loadState
+local removing
 local openListeners = {}
 local signupCache = {}
 Schedule.status = ""
@@ -849,17 +851,84 @@ function Schedule.Respond(kind)
 	return true
 end
 
--- Deletes the open event. Call from a click handler.
-function Schedule.RemoveOpenEvent()
-	local fn = C_Calendar and C_Calendar.RemoveEvent
-	if type(fn) ~= "function" then
-		return false, "Deleting events is not available in this client."
+-- Deletes the open event. method 1 uses RemoveEvent; method 2 selects the
+-- event as the calendar's context menu does and removes it that way. ref is
+-- the event's { monthOffset, day, index } (needed for method 2). Call from a
+-- click handler. Returns true, or false and a message; what happened is also
+-- saved in schedule.lastRemove for diagnosis.
+function Schedule.RemoveOpenEvent(method, ref)
+	method = method or 1
+	local ok, err
+	if method == 1 then
+		local fn = C_Calendar and C_Calendar.RemoveEvent
+		if type(fn) ~= "function" then
+			ok, err = false, "Deleting events is not available in this client."
+		else
+			local called, result = pcall(fn)
+			ok = called
+			err = called and nil or ("RemoveEvent failed: " .. tostring(result))
+		end
+	else
+		local select = C_Calendar and C_Calendar.ContextMenuSelectEvent
+		local remove = C_Calendar and C_Calendar.ContextMenuEventRemove
+		if
+			type(remove) ~= "function"
+			or type(select) ~= "function"
+			or not ref
+		then
+			ok, err = false, "The other delete method is not available."
+		else
+			local okSelect, errSelect =
+				pcall(select, ref.monthOffset, ref.day, ref.index)
+			if not okSelect then
+				ok, err =
+					false,
+					"ContextMenuSelectEvent failed: " .. tostring(errSelect)
+			else
+				local called, result = pcall(remove)
+				ok = called
+				err = called and nil
+					or ("ContextMenuEventRemove failed: " .. tostring(result))
+			end
+		end
 	end
-	local ok, err = pcall(fn)
-	if not ok then
-		return false, "RemoveEvent failed: " .. tostring(err)
+	if GL.db and GL.db.schedule then
+		GL.db.schedule.lastRemove = {
+			at = time(),
+			method = method,
+			ok = ok,
+			err = err,
+		}
 	end
-	return true
+	return ok, err
+end
+
+local function finishRemoval(gone)
+	local watch = removing
+	removing = nil
+	if watch then
+		watch.onDone(gone)
+	end
+end
+
+-- Waits for the calendar to show that an event is gone. onDone(true) when
+-- it disappeared, onDone(false) when it is still there after a few seconds.
+function Schedule.WatchRemoval(eventId, onDone)
+	removing = { id = eventId, since = GetTime(), onDone = onDone }
+end
+
+-- The calendar's lists changed: see whether the event we deleted is gone.
+function Schedule.OnCalendarUpdated()
+	if removing and not Native.FindById(removing.id) then
+		finishRemoval(true)
+	end
+end
+
+-- Called regularly: stops waiting and reports what we can see.
+function Schedule.CheckRemoving()
+	if removing and GetTime() - removing.since > REMOVE_TIMEOUT then
+		finishRemoval(Native.FindById(removing.id) == nil)
+	end
 end
 
 -- Remembers the last sign-up counts per event for the list on the tab.
@@ -911,6 +980,7 @@ function Schedule.Init()
 		elseif event == "CALENDAR_UPDATE_INVITE_LIST" then
 			Schedule.OnInviteListChanged()
 		else
+			Schedule.OnCalendarUpdated()
 			fire()
 		end
 	end)
@@ -923,6 +993,7 @@ function Schedule.Init()
 		if sinceLoad >= LOAD_CHECK_SECONDS then
 			sinceLoad = 0
 			Schedule.CheckLoading()
+			Schedule.CheckRemoving()
 		end
 		if sinceTick >= TICK_SECONDS then
 			sinceTick = 0

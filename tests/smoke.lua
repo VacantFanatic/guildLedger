@@ -1503,14 +1503,29 @@ local function newCalendar()
 			table.insert(cal.responses, "decline")
 		end,
 		RemoveEvent = function()
+			cal.removed = (cal.removed or 0) + 1
+			if cal.noRemove then
+				return
+			end
 			for i, e in ipairs(cal.events) do
 				if e == cal.openEvent then
 					table.remove(cal.events, i)
 					break
 				end
 			end
-			cal.removed = (cal.removed or 0) + 1
 			cal.openEvent = nil
+		end,
+		ContextMenuSelectEvent = function(o, d, i)
+			cal.selected = onDay(o, d)[i]
+		end,
+		ContextMenuEventRemove = function()
+			cal.ctxRemoved = (cal.ctxRemoved or 0) + 1
+			for i, e in ipairs(cal.events) do
+				if e == cal.selected then
+					table.remove(cal.events, i)
+					break
+				end
+			end
 		end,
 		GetNumDayEvents = function(o, d)
 			return #onDay(o, d)
@@ -2732,20 +2747,105 @@ function RunSignupTests()
 
 	SU.Delete()
 	check(
-		cal.removed == nil and su.deleteAsked ~= nil,
-		"deleting needs a second click"
+		cal.removed == nil
+			and su.deleteAsked ~= nil
+			and su.message:find("Click the red button again", 1, true),
+		"deleting needs a second click and says so"
 	)
 	clock = clock + 10
 	SU.Delete()
 	check(cal.removed == nil, "the confirmation expires")
 	SU.Delete()
 	check(
-		cal.removed == 1
-			and #cal.events == 0
-			and S.status == "Deleted Molten Core.",
-		"a confirmed delete removes the event"
+		cal.removed == 1 and su.removing == true and SU.Current() == evId3,
+		"the second click sends the delete and waits for confirmation"
 	)
-	check(SU.Current() == nil, "the panel closes after deleting")
+	check(
+		GuildLedgerDB.schedule.lastRemove.method == 1
+			and GuildLedgerDB.schedule.lastRemove.ok == true,
+		"what was tried is saved for diagnosis"
+	)
+	S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_GUILD_EVENTS")
+	check(
+		#cal.events == 0
+			and S.status == "Deleted Molten Core."
+			and SU.Current() == nil,
+		"the panel closes once the game shows the event is gone"
+	)
+
+	-- the game ignores the first delete method: report it and try the other
+	newCalendar()
+	GuildLedgerDB.schedule.meta = {}
+	cal.noRemove = true
+	local evId6 = put("Stubborn event", T0 + 86400)
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	SU.Open(evId6)
+	S.OnOpenEvent()
+	SU.Delete()
+	SU.Delete()
+	check(su.removing == true and cal.removed == 1, "the delete is sent")
+	clock = clock + 5
+	S.CheckRemoving()
+	check(
+		su.removing == false
+			and #cal.events == 1
+			and su.message:find("did not remove", 1, true)
+			and su.removeMethod == 2,
+		"an ignored delete is reported and the other method is queued"
+	)
+	check(
+		SU.Current() == evId6,
+		"the panel stays open when the delete did not work"
+	)
+	SU.Delete()
+	SU.Delete()
+	check(
+		cal.ctxRemoved == 1 and GuildLedgerDB.schedule.lastRemove.method == 2,
+		"the second try uses the context-menu route"
+	)
+	S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_EVENT_LIST")
+	check(
+		#cal.events == 0 and SU.Current() == nil,
+		"the panel closes when the second method works"
+	)
+
+	-- the delete call itself failing is shown
+	newCalendar()
+	local evId7 = put("Broken delete", T0 + 86400)
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	SU.Open(evId7)
+	S.OnOpenEvent()
+	C_Calendar.RemoveEvent = function()
+		error("blocked")
+	end
+	SU.Delete()
+	SU.Delete()
+	check(
+		su.removing == false and su.message:find("RemoveEvent failed", 1, true),
+		"a failing delete call shows its error"
+	)
+	GuildLedgerSignups:Hide()
+
+	-- text helpers for the redesigned panel
+	check(
+		SU.DescriptionText(
+			"Raid: MC (40-man)\nNeeds: 4 tanks, 10 healers, 26 DPS"
+		) == "Raid: MC (40-man)",
+		"DescriptionText drops the needs line"
+	)
+	check(
+		SU.DescriptionText(
+			"Raid: MC (40-man)\nNeeds: 4 tanks, 10 healers, 26 DPS\nbring flasks"
+		) == "Raid: MC (40-man)  bring flasks",
+		"DescriptionText keeps other lines"
+	)
+	check(SU.DescriptionText(nil) == "", "DescriptionText copes with nothing")
+	SU.SetFilter(3)
+	check(su.filter == 3, "a stat tab picks its list")
+	SU.SetFilter(9)
+	check(su.filter == 3, "an unknown tab is ignored")
 
 	newCalendar()
 	GuildLedgerDB.schedule.meta = {}

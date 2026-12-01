@@ -39,6 +39,10 @@ local TW = {
 	amber600 = hex("#d97706"),
 	emerald400 = hex("#34d399"),
 	rose400 = hex("#fb7185"),
+	rose600 = hex("#e11d48"),
+	rose700 = hex("#be123c"),
+	rose800 = hex("#9f1239"),
+	gray100 = hex("#f3f4f6"),
 	sky400 = hex("#38bdf8"),
 	violet400 = hex("#a78bfa"),
 }
@@ -95,6 +99,10 @@ local COLORS = {
 	primaryHover = alpha(TW.amber400, 0.95),
 	primaryDown = alpha(TW.amber600, 0.95),
 	primaryText = TW.gray950,
+	danger = alpha(TW.rose700, 0.95),
+	dangerHover = alpha(TW.rose600, 0.95),
+	dangerDown = alpha(TW.rose800, 0.95),
+	dangerText = TW.gray100,
 	panel = alpha(TW.gray900, 0.97),
 }
 UI.COLORS = COLORS
@@ -112,6 +120,9 @@ local function paintButton(b)
 		bg = b.down and c.primaryDown
 			or (b.hover and c.primaryHover or c.primary)
 		border, text = c.primaryHover, c.primaryText
+	elseif b.style == "danger" then
+		bg = b.down and c.dangerDown or (b.hover and c.dangerHover or c.danger)
+		border, text = T.danger, c.dangerText
 	else
 		bg = b.down and c.bgDown or (b.hover and c.bgHover or c.bg)
 		border = (b.active or b.hover) and c.borderActive or c.border
@@ -122,7 +133,7 @@ local function paintButton(b)
 	b:GetFontString():SetTextColor(unpack(text))
 end
 
--- A flat dark button with a gold edge. style: nil or "primary".
+-- A flat dark button with a quiet edge. style: nil, "primary" or "danger".
 function UI.MakeButton(parent, width, onClick, height, style)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(width, height or 22)
@@ -164,6 +175,12 @@ function UI.MakeButton(parent, width, onClick, height, style)
 	end
 	paintButton(b)
 	return b
+end
+
+-- Changes a button's style: nil, "primary" or "danger".
+function UI.SetButtonStyle(b, style)
+	b.style = style
+	paintButton(b)
 end
 
 -- Marks a button as selected or switched on (gold edge and text).

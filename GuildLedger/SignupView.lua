@@ -1,6 +1,9 @@
 -- Sign-ups panel: who is coming to an event, role fit, who has not signed
 -- up, your own answer and (for officers) deleting the event. Opens beside
 -- the main window when you click an event on the Schedule tab.
+--
+-- Layout, top to bottom: title and time, role bars, your answer, four stat
+-- tabs (they also pick which list is shown), the list.
 local _, GL = ...
 
 local Schedule = GL.Schedule
@@ -12,17 +15,21 @@ local T = UI.TOKENS
 local SignupView = {}
 GL.SignupView = SignupView
 
-local WIDTH, HEIGHT = 380, 610
+local WIDTH, HEIGHT = 380, 590
 local INNER = 340
-local VISIBLE, ROW_H = 11, 20
+local VISIBLE, ROW_H = 10, 20
 local WHEEL_STEP = 3
 local CONFIRM_SECONDS = 5
+local BAR_W, BAR_H, BAR_ROW = 180, 8, 18
+local FIT_H = 3 * BAR_ROW
+local TAB_W, TAB_H, TAB_GAP = 82, 44, 4
 
+-- The four tabs: which list, its caption and the colour of its number.
 local FILTERS = {
-	{ key = "yes", label = "Signed up" },
-	{ key = "maybe", label = "Tentative" },
-	{ key = "no", label = "Declined" },
-	{ key = "missing", label = "Not signed up" },
+	{ key = "yes", label = "Signed up", colour = T.success },
+	{ key = "maybe", label = "Tentative", colour = T.warning },
+	{ key = "no", label = "Declined", colour = T.danger },
+	{ key = "missing", label = "No reply", colour = T.textMuted },
 }
 
 local ANSWERS = {
@@ -31,11 +38,8 @@ local ANSWERS = {
 	{ kind = "decline", label = "Decline", group = "no" },
 }
 
-local BAR_W, BAR_H, BAR_ROW = 180, 8, 18
-local FIT_H = 3 * BAR_ROW
-
 local frame
-local ui = { rows = {}, answerBtns = {} }
+local ui = { rows = {}, answerBtns = {}, tabs = {} }
 local state = {
 	eventId = nil,
 	data = nil,
@@ -46,6 +50,8 @@ local state = {
 	loading = false,
 	message = "",
 	deleteAsked = nil,
+	removing = false,
+	removeMethod = 1,
 }
 
 local function classColor(classFile)
@@ -126,16 +132,10 @@ function SignupView.RowsFor(model, key)
 	return rows
 end
 
-function SignupView.GetState()
-	return state
-end
-
-------------------------------------------------------------------------
--- Painting
-------------------------------------------------------------------------
-
-local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+-- The description without the "Needs:" line (the bars already show it).
+function SignupView.DescriptionText(description)
+	local text = (description or ""):gsub("\n?[Nn]eeds:[^\n]*", "")
+	return (text:gsub("^\n+", ""):gsub("\n", "  "))
 end
 
 -- The line under the role bars: what is missing or unknown.
@@ -150,6 +150,18 @@ function SignupView.FitNote(model)
 		)
 	end
 	return ""
+end
+
+function SignupView.GetState()
+	return state
+end
+
+------------------------------------------------------------------------
+-- Painting
+------------------------------------------------------------------------
+
+local function maxOffset()
+	return math.max(0, #state.rows - VISIBLE)
 end
 
 local function paintFit(model)
@@ -176,13 +188,48 @@ local function paintFit(model)
 	end
 end
 
+local function paintTabs(model)
+	local counts = model
+			and {
+				model.counts.yes,
+				model.counts.maybe,
+				model.counts.no,
+				#model.notSignedUp,
+			}
+		or { 0, 0, 0, 0 }
+	for i, tab in ipairs(ui.tabs) do
+		tab.number:SetText(model and tostring(counts[i]) or "-")
+		UI.SetButtonActive(tab, i == state.filter)
+	end
+end
+
+local function paintDelete(data)
+	if not data.canEdit then
+		ui.deleteBtn:Hide()
+		return
+	end
+	ui.deleteBtn:Show()
+	local asked = state.deleteAsked
+		and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
+	if state.removing then
+		ui.deleteBtn:SetText("Deleting...")
+		ui.deleteBtn:Disable()
+	else
+		ui.deleteBtn:Enable()
+		ui.deleteBtn:SetText(
+			asked and "Click again to delete" or "Delete event"
+		)
+	end
+	UI.SetButtonStyle(ui.deleteBtn, asked and "danger" or nil)
+end
+
 local function paint()
 	local model, data = state.model, state.data
+	paintTabs(model)
 	if not model then
 		ui.title:SetText("Sign-ups")
-		ui.when:SetText("")
+		ui.when:SetText(state.loading and "Loading sign-ups..." or "")
 		ui.desc:SetText("")
-		ui.counts:SetText(state.loading and "Loading sign-ups..." or "")
 		ui.fit:SetText("")
 		paintFit(nil)
 		ui.mine:SetText("")
@@ -190,11 +237,11 @@ local function paint()
 			b:Disable()
 			UI.SetButtonActive(b, false)
 		end
-		ui.filterBtn:SetText(FILTERS[state.filter].label)
 		ui.deleteBtn:Hide()
 		for _, row in ipairs(ui.rows) do
 			row:Hide()
 		end
+		ui.empty:SetText("")
 		ui.message:SetText(state.message)
 		return
 	end
@@ -207,16 +254,7 @@ local function paint()
 		t and (Schedule.DateText(t) .. "  " .. Schedule.TimeText(t, offset))
 			or ""
 	)
-	ui.desc:SetText(((info.description or ""):gsub("\n", "  ")))
-	ui.counts:SetText(
-		string.format(
-			"Signed up %d   Tentative %d   Declined %d   Not signed up %d",
-			model.counts.yes,
-			model.counts.maybe,
-			model.counts.no,
-			#model.notSignedUp
-		)
-	)
+	ui.desc:SetText(SignupView.DescriptionText(info.description))
 	paintFit(model)
 	ui.fit:SetText(SignupView.FitNote(model))
 
@@ -232,9 +270,6 @@ local function paint()
 		UI.SetButtonActive(b, mine ~= nil and mine.group == answer.group)
 	end
 
-	ui.filterBtn:SetText(
-		string.format("%s (%d)", FILTERS[state.filter].label, #state.rows)
-	)
 	for i, row in ipairs(ui.rows) do
 		local r = state.rows[state.offset + i]
 		if r then
@@ -250,18 +285,13 @@ local function paint()
 			row:Hide()
 		end
 	end
+	ui.empty:SetText(
+		#state.rows == 0
+				and ("Nobody in " .. FILTERS[state.filter].label:lower() .. ".")
+			or ""
+	)
 
-	if data.canEdit then
-		ui.deleteBtn:Show()
-		local asked = state.deleteAsked
-			and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
-		ui.deleteBtn:SetText(
-			asked and "Click again to delete" or "Delete event"
-		)
-		UI.SetButtonActive(ui.deleteBtn, asked and true or false)
-	else
-		ui.deleteBtn:Hide()
-	end
+	paintDelete(data)
 	ui.message:SetText(state.message)
 end
 
@@ -305,30 +335,59 @@ function SignupView.Respond(kind)
 	respond(kind)
 end
 
-function SignupView.CycleFilter()
-	state.filter = state.filter % #FILTERS + 1
-	state.offset = 0
-	update()
+function SignupView.SetFilter(index)
+	if FILTERS[index] then
+		state.filter = index
+		state.offset = 0
+		update()
+	end
 end
 
+function SignupView.CycleFilter()
+	SignupView.SetFilter(state.filter % #FILTERS + 1)
+end
+
+-- Two clicks: the first asks (the button turns red and says so), the second
+-- sends the delete and then checks that the game really removed the event.
+-- If it did not, the next attempt uses the other delete method.
 function SignupView.Delete()
-	if not (state.data and state.data.canEdit) then
+	if state.removing or not (state.data and state.data.canEdit) then
 		return
 	end
+	local title = state.data.info.title or "this event"
 	local now = GetTime()
 	if state.deleteAsked and now - state.deleteAsked <= CONFIRM_SECONDS then
 		state.deleteAsked = nil
-		local title = state.data.info.title or "event"
-		local ok, err = Schedule.RemoveOpenEvent()
-		if ok then
-			Schedule.SetStatus("Deleted " .. title .. ".")
-			Schedule.RequestData()
-			frame:Hide()
+		local method = state.removeMethod
+		local ok, err = Schedule.RemoveOpenEvent(method, state.data.event.ref)
+		if not ok then
+			state.message = err
+			paint()
 			return
 		end
-		state.message = err
+		state.removing = true
+		state.message = "Delete sent. Waiting for the game to confirm..."
+		local eventId = state.eventId
+		Schedule.WatchRemoval(eventId, function(gone)
+			state.removing = false
+			if gone then
+				Schedule.SetStatus("Deleted " .. title .. ".")
+				Schedule.RequestData()
+				frame:Hide()
+				return
+			end
+			state.removeMethod = method % 2 + 1
+			state.message =
+				"The game did not remove the event. Delete again to try another way, or delete it in the game calendar."
+			paint()
+		end)
 	else
 		state.deleteAsked = now
+		state.message = string.format(
+			'Delete "%s"? Click the red button again within %d seconds to confirm.',
+			title,
+			CONFIRM_SECONDS
+		)
 	end
 	paint()
 end
@@ -385,12 +444,34 @@ local function buildRow(parent, index)
 	return row
 end
 
+-- One of the four stat tabs: a big number over a small caption.
+local function buildTab(parent, index, filter)
+	local tab = UI.MakeButton(parent, TAB_W, function()
+		SignupView.SetFilter(index)
+	end, TAB_H)
+	tab:SetPoint(
+		"TOPLEFT",
+		parent,
+		"TOPLEFT",
+		(index - 1) * (TAB_W + TAB_GAP),
+		0
+	)
+	tab.number = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	tab.number:SetPoint("TOP", 0, -6)
+	UI.SetColor(tab.number, filter.colour)
+	tab.caption = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	tab.caption:SetPoint("BOTTOM", 0, 6)
+	tab.caption:SetText(filter.label)
+	UI.SetColor(tab.caption, T.textMuted)
+	return tab
+end
+
 local function build()
 	frame = UI.MakePanel("GuildLedgerSignups", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
 		Schedule.CloseOpenEvent()
 		state.eventId, state.data, state.model = nil, nil, nil
-		state.loading, state.deleteAsked = false, nil
+		state.loading, state.deleteAsked, state.removing = false, nil, false
 	end)
 	frame:EnableMouseWheel(true)
 	frame:SetScript("OnMouseWheel", function(_, delta)
@@ -405,26 +486,27 @@ local function build()
 	local function text(font, gap, width, rgb)
 		local fs = frame:CreateFontString(nil, "OVERLAY", font)
 		if last then
-			fs:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap or 6))
+			fs:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap or 8))
 		else
-			fs:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -14)
+			fs:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -16)
 		end
 		fs:SetWidth(width or INNER)
 		fs:SetJustifyH("LEFT")
 		if rgb then
-			fs:SetTextColor(rgb[1], rgb[2], rgb[3])
+			UI.SetColor(fs, rgb)
 		end
 		last = fs
 		return fs
 	end
 
 	ui.title = text("GameFontNormalLarge", 0, INNER - 24)
-	ui.when = text("GameFontHighlight", 2)
+	ui.when = text("GameFontHighlight", 4)
 	ui.desc = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
-	ui.counts = text("GameFontHighlight", 10, INNER, T.accent)
+
+	-- Role bars
 	ui.fitBox = CreateFrame("Frame", nil, frame)
 	ui.fitBox:SetSize(INNER, FIT_H)
-	ui.fitBox:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -8)
+	ui.fitBox:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
 	last = ui.fitBox
 	ui.fitRows = {}
 	for i = 1, 3 do
@@ -451,58 +533,66 @@ local function build()
 		ui.fitRows[i] = w
 	end
 	ui.fit = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
-	ui.mine = text("GameFontHighlight", 10)
 
-	local anchor = ui.mine
+	-- Your answer
+	ui.mine = text("GameFontHighlight", 12)
 	for i, answer in ipairs(ANSWERS) do
 		local b = UI.MakeButton(frame, 108, function()
 			respond(answer.kind)
 		end, 24)
 		b:SetText(answer.label)
 		if i == 1 then
-			b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
+			b:SetPoint("TOPLEFT", ui.mine, "BOTTOMLEFT", 0, -8)
 		else
 			b:SetPoint(
 				"LEFT",
 				ui.answerBtns[ANSWERS[i - 1].kind],
 				"RIGHT",
-				6,
+				8,
 				0
 			)
 		end
 		ui.answerBtns[answer.kind] = b
 	end
 
-	ui.filterBtn = UI.MakeButton(frame, 200, SignupView.CycleFilter, 24)
-	ui.filterBtn:SetPoint(
+	-- Stat tabs, then the list they filter
+	local tabRow = CreateFrame("Frame", nil, frame)
+	tabRow:SetSize(INNER, TAB_H)
+	tabRow:SetPoint(
 		"TOPLEFT",
 		ui.answerBtns[ANSWERS[1].kind],
 		"BOTTOMLEFT",
 		0,
-		-12
+		-16
 	)
+	for i, filter in ipairs(FILTERS) do
+		ui.tabs[i] = buildTab(tabRow, i, filter)
+	end
 
 	local rows = CreateFrame("Frame", nil, frame)
-	rows:SetPoint("TOPLEFT", ui.filterBtn, "BOTTOMLEFT", 0, -6)
+	rows:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)
 	rows:SetSize(INNER, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
+	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
+	UI.SetColor(ui.empty, T.textFaint)
 
 	ui.message =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 48)
+	ui.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 52)
 	ui.message:SetWidth(INNER)
 	ui.message:SetJustifyH("LEFT")
 	UI.SetColor(ui.message, T.warning)
 
-	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
-	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 12)
+	ui.deleteBtn = UI.MakeButton(frame, 160, SignupView.Delete, 26)
+	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
 	local refresh = UI.MakeButton(frame, 90, function()
 		reread()
 	end, 26)
 	refresh:SetText("Refresh")
-	refresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 12)
+	refresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
 
 	Schedule.SubscribeInvites(reread)
 end
@@ -514,6 +604,7 @@ function SignupView.Open(eventId)
 	end
 	state.eventId, state.data, state.model = eventId, nil, nil
 	state.loading, state.message, state.deleteAsked = true, "", nil
+	state.removing, state.removeMethod = false, 1
 	state.filter, state.offset, state.rows = 1, 0, {}
 	UI.OpenSidecar(frame)
 	paint()

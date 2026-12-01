@@ -2,7 +2,7 @@
 ## Title: GuildLedger
 ## Notes: Guild management for WoW: Forever (roster, alts, change log, profiles, scheduler, sign-ups, launcher, probe)
 ## Author: Personal
-## Version: 0.1.1
+## Version: 0.1.2
 ## SavedVariables: GuildLedgerDB
 
 Core.lua
