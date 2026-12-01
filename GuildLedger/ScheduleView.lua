@@ -44,6 +44,10 @@ function ScheduleView.BuildRows(events, offset)
 					meta.needs.dps or 0
 				)
 		end
+		local summary = Schedule.SignupSummary(ev.id)
+		if summary then
+			text = text .. "   (" .. summary .. ")"
+		end
 		rows[#rows + 1] = { event = ev, text = text }
 	end
 	return rows
@@ -458,13 +462,7 @@ local function showRowTooltip(row)
 	if ev.by then
 		GameTooltip:AddLine("Created by " .. ev.by, 0.7, 0.7, 0.7)
 	end
-	GameTooltip:AddLine(
-		"Sign-ups are handled in the game's calendar for now.",
-		0.5,
-		0.5,
-		0.5,
-		true
-	)
+	GameTooltip:AddLine("Click for sign-ups.", 0.5, 0.8, 0.5)
 	GameTooltip:Show()
 end
 
@@ -486,6 +484,11 @@ local function buildRow(parent, index)
 	row:SetScript("OnEnter", showRowTooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
+	end)
+	row:SetScript("OnMouseUp", function(self)
+		if self.model and self.model.event.id then
+			GL.SignupView.Open(self.model.event.id)
+		end
 	end)
 	row:Hide()
 	return row

@@ -21,6 +21,8 @@ local TICK_SECONDS = 30
 local LOGIN_DELAY = 5
 local REFRESH_SECONDS = 600
 local CONFIRM_TIMEOUT = 5
+local LOAD_TIMEOUT = 8
+local LOAD_CHECK_SECONDS = 1
 local FIRED_KEEP = 7 * DAY
 local UPCOMING_DAYS = 30
 
@@ -49,6 +51,9 @@ Schedule.REMINDERS = {
 
 local listeners = {}
 local awaiting
+local loadState
+local openListeners = {}
+local signupCache = {}
 Schedule.status = ""
 
 local function store()
@@ -703,6 +708,176 @@ end
 -- Opening the game's own calendar and background work
 ------------------------------------------------------------------------
 
+------------------------------------------------------------------------
+-- Opening an event: sign-ups, responding and deleting
+------------------------------------------------------------------------
+
+-- The event with this id as the calendar lists it now (fresh position).
+function Native.FindById(id, now)
+	for _, ev in ipairs(Native.Upcoming(60, now)) do
+		if ev.id == id then
+			return ev
+		end
+	end
+	return nil
+end
+
+local function callOpen(name, ...)
+	local fn = C_Calendar and C_Calendar[name]
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, result = pcall(fn, ...)
+	if ok then
+		return result
+	end
+	return nil
+end
+
+-- Reads the event the game currently has open: { info, invites, canEdit }.
+function Schedule.ReadOpenEvent()
+	local info = callOpen("GetEventInfo")
+	if type(info) ~= "table" then
+		return nil
+	end
+	local invites = {}
+	for i = 1, tonumber(callOpen("GetNumInvites")) or 0 do
+		local invite = callOpen("EventGetInvite", i)
+		if type(invite) == "table" then
+			invites[#invites + 1] = invite
+		end
+	end
+	return {
+		info = info,
+		invites = invites,
+		canEdit = callOpen("EventCanEdit") and true or false,
+	}
+end
+
+-- Opens an event so its sign-ups can be read. onDone(data, errorMessage)
+-- runs when the game has sent it (CALENDAR_OPEN_EVENT). One at a time.
+function Schedule.LoadEvent(eventId, onDone)
+	if not (C_Calendar and type(C_Calendar.OpenEvent) == "function") then
+		onDone(nil, "The game's calendar cannot open events here.")
+		return false
+	end
+	if loadState and GetTime() - loadState.since <= LOAD_TIMEOUT then
+		onDone(nil, "Still loading another event. Try again in a moment.")
+		return false
+	end
+	local ev = Native.FindById(eventId)
+	if not ev then
+		onDone(nil, "That event is no longer on the calendar.")
+		return false
+	end
+	local ok, err = pcall(
+		C_Calendar.OpenEvent,
+		ev.ref.monthOffset,
+		ev.ref.day,
+		ev.ref.index
+	)
+	if not ok then
+		onDone(nil, "Could not open the event: " .. tostring(err))
+		return false
+	end
+	loadState = { id = eventId, event = ev, onDone = onDone, since = GetTime() }
+	return true
+end
+
+-- CALENDAR_OPEN_EVENT: the event we asked for is ready to read.
+function Schedule.OnOpenEvent()
+	local st = loadState
+	if not st then
+		return
+	end
+	loadState = nil
+	local data = Schedule.ReadOpenEvent()
+	if data then
+		data.event = st.event
+		st.onDone(data)
+	else
+		st.onDone(nil, "The game did not return the event details.")
+	end
+end
+
+-- Called regularly: gives up on an event that never arrived.
+function Schedule.CheckLoading()
+	if loadState and GetTime() - loadState.since > LOAD_TIMEOUT then
+		local cb = loadState.onDone
+		loadState = nil
+		cb(nil, "The game did not send the event details. Try again.")
+	end
+end
+
+function Schedule.CloseOpenEvent()
+	loadState = nil
+	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
+		pcall(C_Calendar.CloseEvent)
+	end
+end
+
+-- Register a function that runs when the open event's invites change.
+function Schedule.SubscribeInvites(fn)
+	openListeners[#openListeners + 1] = fn
+end
+
+-- CALENDAR_UPDATE_INVITE_LIST
+function Schedule.OnInviteListChanged()
+	for _, fn in ipairs(openListeners) do
+		fn()
+	end
+end
+
+local RESPONSES = {
+	signup = "EventSignUp",
+	tentative = "EventTentative",
+	decline = "EventDecline",
+}
+
+-- Answers the open event for the current player. kind: "signup",
+-- "tentative" or "decline". Call from a click handler.
+function Schedule.Respond(kind)
+	local name = RESPONSES[kind]
+	local fn = name and C_Calendar and C_Calendar[name]
+	if type(fn) ~= "function" then
+		return false, "That answer is not available in this client."
+	end
+	local ok, err = pcall(fn)
+	if not ok then
+		return false, name .. " failed: " .. tostring(err)
+	end
+	return true
+end
+
+-- Deletes the open event. Call from a click handler.
+function Schedule.RemoveOpenEvent()
+	local fn = C_Calendar and C_Calendar.RemoveEvent
+	if type(fn) ~= "function" then
+		return false, "Deleting events is not available in this client."
+	end
+	local ok, err = pcall(fn)
+	if not ok then
+		return false, "RemoveEvent failed: " .. tostring(err)
+	end
+	return true
+end
+
+-- Remembers the last sign-up counts per event for the list on the tab.
+function Schedule.CacheSignups(eventId, counts)
+	signupCache[eventId] =
+		{ yes = counts.yes, maybe = counts.maybe, no = counts.no }
+	fire()
+end
+
+-- "12 signed up" for an event whose sign-ups were opened this session.
+function Schedule.SignupSummary(eventId)
+	local c = signupCache[eventId]
+	if not c then
+		return nil
+	end
+	return string.format("%d signed up", c.yes)
+end
+
 function Schedule.RequestData()
 	if C_Calendar and type(C_Calendar.OpenCalendar) == "function" then
 		pcall(C_Calendar.OpenCalendar)
@@ -724,20 +899,31 @@ function Schedule.Init()
 	frame:RegisterEvent("CALENDAR_NEW_EVENT")
 	frame:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
 	frame:RegisterEvent("CALENDAR_UPDATE_GUILD_EVENTS")
+	frame:RegisterEvent("CALENDAR_OPEN_EVENT")
+	frame:RegisterEvent("CALENDAR_UPDATE_INVITE_LIST")
 	frame:SetScript("OnEvent", function(_, event)
 		if event == "PLAYER_ENTERING_WORLD" then
 			C_Timer.After(LOGIN_DELAY, Schedule.RequestData)
 		elseif event == "CALENDAR_NEW_EVENT" then
 			Schedule.OnNewEvent()
+		elseif event == "CALENDAR_OPEN_EVENT" then
+			Schedule.OnOpenEvent()
+		elseif event == "CALENDAR_UPDATE_INVITE_LIST" then
+			Schedule.OnInviteListChanged()
 		else
 			fire()
 		end
 	end)
 
-	local sinceTick, sinceRefresh = 0, 0
+	local sinceTick, sinceRefresh, sinceLoad = 0, 0, 0
 	frame:SetScript("OnUpdate", function(_, elapsed)
 		sinceTick = sinceTick + elapsed
 		sinceRefresh = sinceRefresh + elapsed
+		sinceLoad = sinceLoad + elapsed
+		if sinceLoad >= LOAD_CHECK_SECONDS then
+			sinceLoad = 0
+			Schedule.CheckLoading()
+		end
 		if sinceTick >= TICK_SECONDS then
 			sinceTick = 0
 			Schedule.CheckAwaiting()

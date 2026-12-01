@@ -223,12 +223,14 @@ for _, f in ipairs({
 	"Changelog.lua",
 	"Profile.lua",
 	"Schedule.lua",
+	"Signups.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
 	"LogView.lua",
 	"ProfileView.lua",
 	"ScheduleView.lua",
+	"SignupView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -1451,6 +1453,65 @@ local function newCalendar()
 			cal.draft = nil
 			cal.closed = (cal.closed or 0) + 1
 		end,
+		OpenEvent = function(o, d, i)
+			local e = onDay(o, d)[i]
+			if not e then
+				error("no such event")
+			end
+			cal.openEvent = e
+			cal.openCalls = (cal.openCalls or 0) + 1
+		end,
+		GetEventInfo = function()
+			local e = cal.openEvent
+			if not e then
+				return nil
+			end
+			return {
+				title = e.title,
+				description = e.desc or "",
+				eventType = e.type,
+				calendarType = "GUILD_EVENT",
+				creator = "Larien Fallwind",
+				time = {
+					year = e.year,
+					month = e.month,
+					monthDay = e.day,
+					hour = e.hour,
+					minute = e.minute,
+				},
+			}
+		end,
+		GetNumInvites = function()
+			return cal.openEvent and #(cal.invites or {}) or 0
+		end,
+		EventGetInvite = function(i)
+			return (cal.invites or {})[i]
+		end,
+		EventCanEdit = function()
+			return cal.canEdit ~= false
+		end,
+		EventSignUp = function()
+			cal.responses = cal.responses or {}
+			table.insert(cal.responses, "signup")
+		end,
+		EventTentative = function()
+			cal.responses = cal.responses or {}
+			table.insert(cal.responses, "tentative")
+		end,
+		EventDecline = function()
+			cal.responses = cal.responses or {}
+			table.insert(cal.responses, "decline")
+		end,
+		RemoveEvent = function()
+			for i, e in ipairs(cal.events) do
+				if e == cal.openEvent then
+					table.remove(cal.events, i)
+					break
+				end
+			end
+			cal.removed = (cal.removed or 0) + 1
+			cal.openEvent = nil
+		end,
 		GetNumDayEvents = function(o, d)
 			return #onDay(o, d)
 		end,
@@ -2295,7 +2356,7 @@ put("Molten Core", T0 + 86400)
 ns.Probe.RunV3()
 local p3 = GuildLedgerDB.probe3
 check(
-	p3.api.OpenEvent == "function" and p3.api.RemoveEvent == "nil",
+	p3.api.OpenEvent == "function" and p3.api.RemoveEvent == "function",
 	"probe v3 records which calendar functions exist"
 )
 check(
@@ -2308,6 +2369,438 @@ check(
 		and p3.openedFrom.title == "Molten Core",
 	"probe v3 reads the invites of an existing event"
 )
+
+-- sign-ups -------------------------------------------------------------
+-- (inside a function: the main chunk is at Lua's limit of 200 locals)
+function RunSignupTests()
+	local G = ns.Signups
+	local statusText, statusGroup = G.StatusInfo(3)
+	check(
+		statusText == "Confirmed" and statusGroup == "yes",
+		"StatusInfo: confirmed"
+	)
+	check(
+		select(2, G.StatusInfo(8)) == "maybe"
+			and select(2, G.StatusInfo(2)) == "no"
+			and select(2, G.StatusInfo(6)) == "yes",
+		"StatusInfo: groups"
+	)
+	check(
+		G.StatusInfo(99) == "Status 99"
+			and select(2, G.StatusInfo(99)) == "none",
+		"StatusInfo: unknown codes"
+	)
+
+	local role1, source1 = G.RoleOf("WARRIOR", "tank", "")
+	check(role1 == "tank" and source1 == "tag", "RoleOf: a tag wins")
+	local role2, source2 = G.RoleOf("WARRIOR", "", "will heal if needed")
+	check(role2 == "healer" and source2 == "note", "RoleOf: the sign-up note")
+	local role3, source3 = G.RoleOf("ROGUE", "", "")
+	check(role3 == "dps" and source3 == "class", "RoleOf: single-role classes")
+	check(G.RoleOf("WARRIOR", "", "") == nil, "RoleOf: hybrids stay unknown")
+	check(
+		G.RoleOf("PRIEST", "dps shadow", "") == "dps",
+		"RoleOf: a tag beats the class default"
+	)
+	check(G.RoleOf("HUNTER", "mdps", "") == "dps", "RoleOf: mdps counts as dps")
+
+	local needsParsed = G.ParseNeeds(
+		"Dungeon: The Deadmines (5-man)\nNeeds: 1 tanks, 1 healers, 3 DPS"
+	)
+	check(
+		needsParsed
+			and needsParsed.tank == 1
+			and needsParsed.healer == 1
+			and needsParsed.dps == 3,
+		"ParseNeeds reads our description line"
+	)
+	check(
+		G.ParseNeeds("needs: 4 tank, 10 healers, 26 dps").dps == 26,
+		"ParseNeeds is forgiving about case and plurals"
+	)
+	check(
+		G.ParseNeeds("bring flasks") == nil and G.ParseNeeds(nil) == nil,
+		"ParseNeeds returns nil without a needs line"
+	)
+
+	local fit = G.RoleFit(
+		{ tank = 4, healer = 10, dps = 26 },
+		{ tank = 2, healer = 10, dps = 30 }
+	)
+	check(
+		fit[1].short == 2 and fit[2].short == 0 and fit[3].short == 0,
+		"RoleFit: only missing roles are short"
+	)
+	check(G.FitText(fit) == "Tanks 2/4 - Healers 10/10 - DPS 30/26", "FitText")
+
+	local function member(guid, name, class, rankIndex, online, hours)
+		return {
+			guid = guid,
+			name = name,
+			classFile = class,
+			rankIndex = rankIndex,
+			rank = "Rank" .. rankIndex,
+			level = 60,
+			online = online or false,
+			hoursOffline = hours,
+		}
+	end
+	local function invite(guid, name, class, status, extra)
+		local inv = {
+			guid = guid,
+			name = name,
+			classFilename = class,
+			className = class:sub(1, 1) .. class:sub(2):lower(),
+			level = 60,
+			inviteStatus = status,
+			inviteIsMine = false,
+			notes = "",
+			modStatus = "",
+			type = 1,
+		}
+		for k, v in pairs(extra or {}) do
+			inv[k] = v
+		end
+		return inv
+	end
+	local roster3 = {
+		member("GA", "Alpha", "WARRIOR", 1, true),
+		member("GB", "Bravo", "PRIEST", 2, false, 5),
+		member("GC", "Charlie", "ROGUE", 2, false, 24 * 20),
+		member("GD", "Delta", "MAGE", 3, false, 30),
+		member("GE", "Echo", "MAGE", 3, false, 10),
+		member("GF", "Foxtrot", "DRUID", 3, true),
+	}
+	local invites3 = {
+		invite("GA", "Alpha", "WARRIOR", 3, { inviteIsMine = true }),
+		invite("GB", "Bravo", "PRIEST", 6),
+		invite("GD", "Delta", "MAGE", 8),
+		invite("GZ", "Zulu", "HUNTER", 2),
+		invite("GF", "Foxtrot", "DRUID", 0),
+	}
+	local data3 = {
+		info = { description = "Needs: 1 tanks, 1 healers, 3 DPS" },
+		invites = invites3,
+	}
+	local ctx3 = {
+		roster = roster3,
+		alts = { GE = "GD" },
+		profiles = { GA = { tags = { "tank" } } },
+	}
+	local model3 = G.Build(data3, ctx3)
+	check(
+		model3.counts.yes == 2
+			and model3.counts.maybe == 1
+			and model3.counts.no == 1
+			and model3.counts.none == 1,
+		"Build: counts by answer"
+	)
+	check(
+		model3.roles.tank == 1
+			and model3.roles.healer == 1
+			and model3.roles.dps == 0
+			and model3.roles.unassigned == 0,
+		"Build: roles from tags and classes"
+	)
+	check(
+		model3.fit[3].short == 3 and model3.fit[1].short == 0,
+		"Build: role fit against the needs in the description"
+	)
+	check(
+		model3.mine and model3.mine.name == "Alpha",
+		"Build: finds the player's own answer"
+	)
+	check(
+		model3.rows[1].name == "Alpha"
+			and model3.rows[2].name == "Bravo"
+			and model3.rows[3].name == "Delta"
+			and model3.rows[4].name == "Zulu"
+			and model3.rows[5].name == "Foxtrot",
+		"Build: rows sorted by answer, then name"
+	)
+	check(
+		model3.rows[4].inGuild == false and model3.rows[1].inGuild == true,
+		"Build: notes who is no longer in the guild"
+	)
+	check(
+		#model3.notSignedUp == 1 and model3.notSignedUp[1].name == "Foxtrot",
+		"Build: inactive members and alts of an answered main are not listed"
+	)
+	ctx3.inactiveDays = 30
+	local wide3 = G.Build(data3, ctx3)
+	check(
+		#wide3.notSignedUp == 2 and wide3.notSignedUp[1].name == "Charlie",
+		"Build: the inactivity window can be widened, ranks sort first"
+	)
+	local noNeeds = G.Build(
+		{ info = { description = "just come" }, invites = {} },
+		{ roster = roster3, alts = {}, profiles = {} }
+	)
+	check(
+		noNeeds.fit == nil
+			and noNeeds.counts.yes == 0
+			and #noNeeds.notSignedUp == 5,
+		"Build: no needs and no invites"
+	)
+
+	-- opening events through the calendar
+	newCalendar()
+	GuildLedgerDB.schedule.meta = {}
+	local evId3 = put("Molten Core", T0 + 86400)
+	cal.events[#cal.events].desc =
+		"Raid: Molten Core (40-man)\nNeeds: 4 tanks, 10 healers, 26 DPS"
+	cal.invites = {
+		invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }),
+		invite("P3", "Irogan Deadhand", "HUNTER", 6),
+		invite("P6", "Zed Zero", "ROGUE", 8, { notes = "can tank" }),
+	}
+	local loaded, loadErr
+	check(S.LoadEvent(evId3, function(d, e)
+		loaded, loadErr = d, e
+	end) == true, "LoadEvent starts opening the event")
+	check(
+		cal.openEvent ~= nil and loaded == nil,
+		"the event is opened and the answer is awaited"
+	)
+	local busyErr
+	check(
+		S.LoadEvent(evId3, function(_, e)
+				busyErr = e
+			end) == false and busyErr:find("Still loading", 1, true),
+		"only one event loads at a time"
+	)
+	S.OnOpenEvent()
+	check(
+		loaded
+			and loaded.info.title == "Molten Core"
+			and #loaded.invites == 3
+			and loaded.canEdit == true
+			and loaded.event.id == evId3,
+		"OnOpenEvent delivers info, invites and edit rights"
+	)
+	S.OnOpenEvent()
+	check(true, "an unexpected open-event notice is ignored")
+	local missingErr
+	check(
+		S.LoadEvent(99999, function(_, e)
+				missingErr = e
+			end) == false
+			and missingErr:find("no longer on the calendar", 1, true),
+		"a vanished event is reported"
+	)
+	local lateErr
+	S.LoadEvent(evId3, function(_, e)
+		lateErr = e
+	end)
+	clock = clock + 20
+	S.CheckLoading()
+	check(
+		lateErr and lateErr:find("did not send", 1, true),
+		"an event that never arrives times out"
+	)
+	check(
+		S.LoadEvent(evId3, function() end) == true,
+		"loading works again after a timeout"
+	)
+	S.OnOpenEvent()
+
+	local heard2 = 0
+	S.SubscribeInvites(function()
+		heard2 = heard2 + 1
+	end)
+	S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_INVITE_LIST")
+	check(heard2 == 1, "invite changes notify listeners")
+	S.LoadEvent(evId3, function(d)
+		loaded = d
+	end)
+	S.frame.scripts.OnEvent(S.frame, "CALENDAR_OPEN_EVENT")
+	check(
+		loaded and loaded.info.title == "Molten Core",
+		"the open-event notice reaches the loader"
+	)
+
+	check(
+		S.Respond("signup") == true and cal.responses[1] == "signup",
+		"Respond: sign up"
+	)
+	check(
+		S.Respond("tentative") == true
+			and S.Respond("decline") == true
+			and cal.responses[3] == "decline",
+		"Respond: tentative and decline"
+	)
+	check(S.Respond("maybe") == false, "Respond: unknown answers are refused")
+	local savedDecline = C_Calendar.EventDecline
+	C_Calendar.EventDecline = nil
+	check(
+		select(2, S.Respond("decline")):find("not available", 1, true),
+		"Respond: a missing function is reported"
+	)
+	C_Calendar.EventDecline = function()
+		error("blocked")
+	end
+	check(
+		select(2, S.Respond("decline")):find("EventDecline failed", 1, true),
+		"Respond: a failing call is reported"
+	)
+	C_Calendar.EventDecline = savedDecline
+	local closedBefore = cal.closed or 0
+	S.CloseOpenEvent()
+	check(
+		(cal.closed or 0) == closedBefore + 1,
+		"CloseOpenEvent closes the event"
+	)
+	S.CacheSignups(evId3, { yes = 3, maybe = 1, no = 0 })
+	check(
+		S.SignupSummary(evId3) == "3 signed up",
+		"sign-up counts are remembered for the list"
+	)
+	check(
+		SV.BuildRows(S.Native.Upcoming(30, T0, 10800), 10800)[1].text
+			:find("(3 signed up)", 1, true),
+		"the list shows remembered counts"
+	)
+
+	-- the panel
+	local SU = ns.SignupView
+	GuildLedgerDB.alts = {}
+	GuildLedgerDB.profiles = {}
+	V.Reload()
+	cal.removed = nil
+	SU.Open(evId3)
+	check(
+		GuildLedgerSignups.shown == true
+			and SU.Current() == evId3
+			and SU.GetState().loading == true,
+		"the sign-up panel opens and waits for the game"
+	)
+	S.OnOpenEvent()
+	local su = SU.GetState()
+	check(
+		su.loading == false
+			and su.model ~= nil
+			and su.model.counts.yes == 2
+			and su.model.counts.maybe == 1,
+		"the panel builds its model when the event arrives"
+	)
+	check(
+		su.model.roles.tank == 0
+			and su.model.roles.dps == 1
+			and su.model.roles.unassigned == 1,
+		"roles: class guess and unknown (a tentative tank is not counted yet)"
+	)
+	check(
+		su.model.fit and su.model.fit[1].need == 4 and su.model.fit[1].have == 0,
+		"the panel reads the needs from the event description"
+	)
+	local yesRows = SU.RowsFor(su.model, "yes")
+	check(
+		#yesRows == 2 and yesRows[1].name == "Irogan Deadhand",
+		"rows for signed-up members"
+	)
+	local missingRows = SU.RowsFor(su.model, "missing")
+	check(
+		#missingRows >= 1 and missingRows[1].col3 ~= nil,
+		"rows for members who have not signed up"
+	)
+	local filterBefore = #su.rows
+	SU.CycleFilter()
+	check(
+		su.filter == 2 and #su.rows == 1,
+		"the filter button cycles to tentative"
+	)
+	SU.CycleFilter()
+	SU.CycleFilter()
+	SU.CycleFilter()
+	check(
+		su.filter == 1 and #su.rows == filterBefore,
+		"the filter wraps back to signed up"
+	)
+
+	SU.Respond("tentative")
+	check(
+		cal.responses[#cal.responses] == "tentative"
+			and su.message:find("Answer sent", 1, true),
+		"answering calls the calendar and says so"
+	)
+	cal.invites[1].inviteStatus = 8
+	S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_INVITE_LIST")
+	check(
+		su.model.counts.maybe == 2 and su.model.counts.yes == 1,
+		"the panel re-reads when the invites change"
+	)
+
+	SU.Delete()
+	check(
+		cal.removed == nil and su.deleteAsked ~= nil,
+		"deleting needs a second click"
+	)
+	clock = clock + 10
+	SU.Delete()
+	check(cal.removed == nil, "the confirmation expires")
+	SU.Delete()
+	check(
+		cal.removed == 1
+			and #cal.events == 0
+			and S.status == "Deleted Molten Core.",
+		"a confirmed delete removes the event"
+	)
+	check(SU.Current() == nil, "the panel closes after deleting")
+
+	newCalendar()
+	GuildLedgerDB.schedule.meta = {}
+	local evId4 = put("Weekly MC", T0 + 86400)
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	cal.canEdit = false
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	SU.Delete()
+	check(
+		cal.removed == nil and su.deleteAsked == nil,
+		"without edit rights Delete does nothing"
+	)
+	local closedBefore2 = cal.closed or 0
+	GuildLedgerSignups:Hide()
+	check(
+		(cal.closed or 0) == closedBefore2 + 1 and SU.Current() == nil,
+		"closing the panel closes the event in the game"
+	)
+	SU.Open(31337)
+	check(
+		su.message:find("no longer on the calendar", 1, true)
+			and su.model == nil,
+		"an event that vanished shows a message"
+	)
+	GuildLedgerSignups:Hide()
+
+	-- clicking an event on the Schedule tab opens its sign-ups
+	newCalendar()
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	local evId5 = put("Tuesday MC", T0 + 86400)
+	SV.Reload()
+	local eventRow
+	for _, f in ipairs(frames) do
+		local model = rawget(f, "model")
+		if type(model) == "table" and model.event and f.scripts.OnMouseUp then
+			eventRow = f
+		end
+	end
+	check(
+		eventRow ~= nil and eventRow.model.event.id == evId5,
+		"an event row is painted"
+	)
+	eventRow.scripts.OnMouseUp(eventRow)
+	check(SU.Current() == evId5, "clicking an event opens its sign-ups")
+	PV.Open("P1")
+	check(
+		SU.Current() == nil and PV.Current() == "P1",
+		"opening the profile closes the sign-up panel"
+	)
+	GuildLedgerProfile:Hide()
+end
+RunSignupTests()
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)
