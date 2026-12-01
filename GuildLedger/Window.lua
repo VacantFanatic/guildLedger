@@ -1,21 +1,24 @@
--- Main window: tab bar plus panels. Roster comes in v0.1; for now it hosts
--- an overview and the Probe tab.
+-- Main window: tab bar plus panels (Roster, Probe).
 local _, GL = ...
 
 local Window = {}
 GL.Window = Window
 
-local WIDTH, HEIGHT = 460, 440
+local WIDTH, HEIGHT = 580, 480
+local DEFAULT_TAB = "roster"
 local frame
 local panels = {}
 local tabButtons = {}
 
 local TABS = {
-	{ key = "overview", label = "Overview" },
+	{ key = "roster", label = "Roster" },
 	{ key = "probe", label = "Probe" },
 }
 
 local function selectTab(key)
+	if not panels[key] then
+		key = DEFAULT_TAB
+	end
 	for _, tab in ipairs(TABS) do
 		local panel = panels[tab.key]
 		if panel then
@@ -27,37 +30,6 @@ local function selectTab(key)
 		end
 	end
 	GL.db.ui.tab = key
-end
-
-local function buildOverview(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
-
-	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	text:SetPoint("TOPLEFT")
-	text:SetJustifyH("LEFT")
-	panel.text = text
-
-	panel:SetScript("OnShow", function()
-		local lines = { "Roster, alts, activity and scheduler arrive next." }
-		if IsInGuild() then
-			local total, online = GetNumGuildMembers()
-			table.insert(
-				lines,
-				1,
-				string.format(
-					"Guild: %d members, %d online.",
-					total or 0,
-					online or 0
-				)
-			)
-		else
-			table.insert(lines, 1, "You are not in a guild.")
-		end
-		text:SetText(table.concat(lines, "\n\n"))
-	end)
-	return panel
 end
 
 local function build()
@@ -112,7 +84,7 @@ local function build()
 		previous = b
 	end
 
-	panels.overview = buildOverview(frame)
+	panels.roster = GL.RosterView.Build(frame)
 	panels.probe = GL.Probe.BuildPanel(frame)
 
 	-- Escape closes the window.
@@ -128,6 +100,6 @@ function Window.Toggle()
 		frame:Hide()
 	else
 		frame:Show()
-		selectTab(GL.db.ui.tab or "overview")
+		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 	end
 end

@@ -27,6 +27,7 @@ local function initDB()
 		end
 	end
 	db.ui = db.ui or {}
+	db.members = db.members or {}
 	GL.db = db
 end
 

@@ -1,0 +1,487 @@
+-- Roster tab: searchable, sortable, filterable member table.
+local _, GL = ...
+
+local Roster = GL.Roster
+local View = {}
+GL.RosterView = View
+
+local ROW_H = 18
+local VISIBLE = 16
+local COL_GAP = 6
+local REQUEST_INTERVAL = 20
+local INACTIVE_STEPS = { 14, 30, 60 }
+local WHEEL_STEP = 3
+
+local COLUMNS = {
+	{ key = "name", label = "Name", width = 170 },
+	{ key = "level", label = "Lvl", width = 34, center = true },
+	{ key = "rank", label = "Rank", width = 100 },
+	{ key = "zone", label = "Zone", width = 150 },
+	{ key = "last", label = "Last seen", width = 70 },
+}
+
+local LAST_COLORS = {
+	online = { 0.25, 1, 0.25 },
+	warn = { 1, 0.65, 0.2 },
+	bad = { 1, 0.35, 0.35 },
+	default = { 0.7, 0.7, 0.7 },
+}
+
+local state = {
+	sortKey = "name",
+	asc = true,
+	search = "",
+	onlineOnly = false,
+	rankIndex = nil,
+	inactiveDays = nil,
+	offset = 0,
+	all = {},
+	shown = {},
+}
+local ui = { rows = {}, headers = {} }
+
+local function saveState()
+	local saved = GL.db.ui.roster
+	saved.sortKey = state.sortKey
+	saved.asc = state.asc
+	saved.onlineOnly = state.onlineOnly
+	saved.inactiveDays = state.inactiveDays
+end
+
+local function loadState()
+	GL.db.ui.roster = GL.db.ui.roster or {}
+	local saved = GL.db.ui.roster
+	state.sortKey = saved.sortKey or state.sortKey
+	if saved.asc ~= nil then
+		state.asc = saved.asc
+	end
+	state.onlineOnly = saved.onlineOnly or false
+	state.inactiveDays = saved.inactiveDays
+end
+
+------------------------------------------------------------------------
+-- Painting
+------------------------------------------------------------------------
+
+local function setColor(fontString, rgb)
+	fontString:SetTextColor(rgb[1], rgb[2], rgb[3])
+end
+
+local function classColor(e)
+	local colors = RAID_CLASS_COLORS
+	local c = colors and e.classFile and colors[e.classFile]
+	if c then
+		return { c.r, c.g, c.b }
+	end
+	return { 1, 1, 1 }
+end
+
+local function paintRow(row, e)
+	row.entry = e
+	local cells = row.cells
+	cells.name:SetText(e.name)
+	setColor(cells.name, classColor(e))
+	cells.level:SetText(tostring(e.level))
+	cells.rank:SetText(e.rank)
+	cells.zone:SetText(e.zone)
+	setColor(cells.zone, e.online and { 1, 1, 1 } or LAST_COLORS.default)
+	local text, severity = Roster.LastSeen(e)
+	cells.last:SetText(text)
+	setColor(cells.last, LAST_COLORS[severity or "default"])
+	row:Show()
+end
+
+local function maxOffset()
+	return math.max(0, #state.shown - VISIBLE)
+end
+
+local function updateRows()
+	for i, row in ipairs(ui.rows) do
+		local e = state.shown[state.offset + i]
+		if e then
+			paintRow(row, e)
+		else
+			row.entry = nil
+			row:Hide()
+		end
+	end
+end
+
+local function syncSlider()
+	local max = maxOffset()
+	ui.syncing = true
+	ui.slider:SetMinMaxValues(0, max)
+	ui.slider:SetValue(state.offset)
+	ui.syncing = false
+	ui.slider:SetShown(max > 0)
+end
+
+local function setOffset(value)
+	state.offset = math.max(0, math.min(maxOffset(), math.floor(value + 0.5)))
+	updateRows()
+	syncSlider()
+end
+
+local function updateHeaders()
+	for _, col in ipairs(COLUMNS) do
+		local label = col.label
+		if state.sortKey == col.key then
+			label = label .. (state.asc and " ^" or " v")
+		end
+		ui.headers[col.key]:SetText(label)
+	end
+end
+
+local function rankLabel()
+	if state.rankIndex == nil then
+		return "Rank: All"
+	end
+	for _, r in ipairs(Roster.Ranks(state.all)) do
+		if r.index == state.rankIndex then
+			return "Rank: " .. r.name
+		end
+	end
+	state.rankIndex = nil
+	return "Rank: All"
+end
+
+local function updateButtons()
+	ui.onlineBtn:SetText(
+		state.onlineOnly and "Online only: on" or "Online only: off"
+	)
+	ui.rankBtn:SetText(rankLabel())
+	ui.inactiveBtn:SetText(
+		state.inactiveDays and ("Inactive: " .. state.inactiveDays .. "d+")
+			or "Inactive: any"
+	)
+end
+
+local function updateFooter()
+	local all = Roster.Summary(state.all)
+	ui.footer:SetText(
+		string.format(
+			"%d shown of %d members  |  %d online  |  %d inactive %dd+",
+			#state.shown,
+			all.total,
+			all.online,
+			all.inactive,
+			Roster.BAD_DAYS
+		)
+	)
+end
+
+local function refresh()
+	state.shown = Roster.Filter(state.all, state)
+	Roster.Sort(state.shown, state.sortKey, state.asc)
+	updateHeaders()
+	updateButtons()
+	updateFooter()
+	setOffset(state.offset)
+end
+
+------------------------------------------------------------------------
+-- Public actions (also used by the tests)
+------------------------------------------------------------------------
+
+function View.Reload()
+	state.all = Roster.Scan()
+	-- Drop a rank filter whose rank no longer exists in the guild.
+	if state.rankIndex ~= nil then
+		local found = false
+		for _, r in ipairs(Roster.Ranks(state.all)) do
+			if r.index == state.rankIndex then
+				found = true
+			end
+		end
+		if not found then
+			state.rankIndex = nil
+		end
+	end
+	refresh()
+end
+
+function View.SetSearch(text)
+	state.search = text or ""
+	state.offset = 0
+	refresh()
+end
+
+function View.SetSort(key)
+	if state.sortKey == key then
+		state.asc = not state.asc
+	else
+		state.sortKey = key
+		state.asc = true
+	end
+	saveState()
+	refresh()
+end
+
+function View.ToggleOnlineOnly()
+	state.onlineOnly = not state.onlineOnly
+	state.offset = 0
+	saveState()
+	refresh()
+end
+
+function View.CycleRank()
+	local ranks = Roster.Ranks(state.all)
+	local nextIndex
+	if state.rankIndex == nil then
+		nextIndex = ranks[1] and ranks[1].index
+	else
+		for i, r in ipairs(ranks) do
+			if r.index == state.rankIndex then
+				nextIndex = ranks[i + 1] and ranks[i + 1].index
+			end
+		end
+	end
+	state.rankIndex = nextIndex
+	state.offset = 0
+	refresh()
+end
+
+function View.CycleInactive()
+	local nextDays
+	if state.inactiveDays == nil then
+		nextDays = INACTIVE_STEPS[1]
+	else
+		for i, d in ipairs(INACTIVE_STEPS) do
+			if d == state.inactiveDays then
+				nextDays = INACTIVE_STEPS[i + 1]
+			end
+		end
+	end
+	state.inactiveDays = nextDays
+	state.offset = 0
+	saveState()
+	refresh()
+end
+
+function View.GetShown()
+	return state.shown
+end
+
+------------------------------------------------------------------------
+-- Building the frames
+------------------------------------------------------------------------
+
+local function makeButton(parent, width, onClick)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+local function makeEditBox(parent, width)
+	local ok, box =
+		pcall(CreateFrame, "EditBox", nil, parent, "InputBoxTemplate")
+	if not ok then
+		box = CreateFrame("EditBox", nil, parent)
+		local bg = box:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(0, 0, 0, 0.5)
+		if ChatFontNormal then
+			box:SetFontObject(ChatFontNormal)
+		else
+			box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+		end
+		box:SetTextInsets(6, 6, 0, 0)
+	end
+	box:SetSize(width, 22)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(40)
+	return box
+end
+
+local function showMemberTooltip(row)
+	local e = row.entry
+	if not e then
+		return
+	end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	local c = classColor(e)
+	GameTooltip:AddLine(e.name, c[1], c[2], c[3])
+	GameTooltip:AddLine(
+		string.format("Level %d %s - %s", e.level, e.class, e.rank),
+		1,
+		1,
+		1
+	)
+	if e.zone ~= "" then
+		GameTooltip:AddLine(e.zone, 0.7, 0.7, 0.7)
+	end
+	if e.note ~= "" then
+		GameTooltip:AddLine("Note: " .. e.note, 0.9, 0.9, 0.5, true)
+	end
+	if e.officerNote ~= "" then
+		GameTooltip:AddLine("Officer: " .. e.officerNote, 0.5, 0.8, 1, true)
+	end
+	GameTooltip:Show()
+end
+
+local function buildRow(parent, index, width)
+	local row = CreateFrame("Button", nil, parent)
+	row:SetSize(width, ROW_H)
+	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+	if index % 2 == 0 then
+		local stripe = row:CreateTexture(nil, "BACKGROUND")
+		stripe:SetAllPoints()
+		stripe:SetColorTexture(1, 1, 1, 0.04)
+	end
+	row.cells = {}
+	local x = 4
+	for _, col in ipairs(COLUMNS) do
+		local fs =
+			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("LEFT", row, "LEFT", x, 0)
+		fs:SetWidth(col.width)
+		fs:SetJustifyH(col.center and "CENTER" or "LEFT")
+		fs:SetWordWrap(false)
+		row.cells[col.key] = fs
+		x = x + col.width + COL_GAP
+	end
+	row:SetScript("OnEnter", showMemberTooltip)
+	row:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row:Hide()
+	return row
+end
+
+local function buildHeaders(panel, top)
+	local x = 4
+	for _, col in ipairs(COLUMNS) do
+		local h = CreateFrame("Button", nil, panel)
+		h:SetSize(col.width, 18)
+		h:SetPoint("TOPLEFT", panel, "TOPLEFT", x, top)
+		local fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		fs:SetPoint("LEFT")
+		fs:SetWidth(col.width)
+		fs:SetJustifyH(col.center and "CENTER" or "LEFT")
+		h:SetFontString(fs)
+		h:SetScript("OnClick", function()
+			View.SetSort(col.key)
+		end)
+		ui.headers[col.key] = h
+		x = x + col.width + COL_GAP
+	end
+end
+
+local function requestRoster()
+	local now = GetTime()
+	if ui.lastRequest and now - ui.lastRequest < REQUEST_INTERVAL then
+		return
+	end
+	ui.lastRequest = now
+	local request = (C_GuildInfo and C_GuildInfo.GuildRoster) or GuildRoster
+	if request then
+		pcall(request)
+	end
+end
+
+function View.Build(parent)
+	loadState()
+	local panel = CreateFrame("Frame", nil, parent)
+	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
+	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	panel:EnableMouseWheel(true)
+	panel:SetScript("OnMouseWheel", function(_, delta)
+		setOffset(state.offset - delta * WHEEL_STEP)
+	end)
+
+	-- Row 1: search and refresh
+	local searchLabel =
+		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	searchLabel:SetPoint("TOPLEFT", 4, -6)
+	searchLabel:SetText("Search")
+	ui.search = makeEditBox(panel, 220)
+	ui.search:SetPoint("LEFT", searchLabel, "RIGHT", 10, 0)
+	ui.search:SetScript("OnTextChanged", function(self)
+		View.SetSearch(self:GetText())
+	end)
+	ui.search:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	ui.search:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	ui.refreshBtn = makeButton(panel, 80, function()
+		ui.lastRequest = nil
+		requestRoster()
+		View.Reload()
+	end)
+	ui.refreshBtn:SetText("Refresh")
+	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, 0)
+
+	-- Row 2: filters
+	ui.onlineBtn = makeButton(panel, 120, View.ToggleOnlineOnly)
+	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -30)
+	ui.rankBtn = makeButton(panel, 170, View.CycleRank)
+	ui.rankBtn:SetPoint("LEFT", ui.onlineBtn, "RIGHT", 6, 0)
+	ui.inactiveBtn = makeButton(panel, 130, View.CycleInactive)
+	ui.inactiveBtn:SetPoint("LEFT", ui.rankBtn, "RIGHT", 6, 0)
+
+	-- Table
+	buildHeaders(panel, -62)
+	local rowsWidth = 0
+	for _, col in ipairs(COLUMNS) do
+		rowsWidth = rowsWidth + col.width + COL_GAP
+	end
+	local rows = CreateFrame("Frame", nil, panel)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
+	rows:SetSize(rowsWidth, VISIBLE * ROW_H)
+	for i = 1, VISIBLE do
+		ui.rows[i] = buildRow(rows, i, rowsWidth)
+	end
+
+	-- Scrollbar
+	local slider = CreateFrame("Slider", nil, panel)
+	slider:SetOrientation("VERTICAL")
+	slider:SetSize(10, VISIBLE * ROW_H)
+	slider:SetPoint("TOPLEFT", rows, "TOPRIGHT", 6, 0)
+	slider:SetValueStep(1)
+	local track = slider:CreateTexture(nil, "BACKGROUND")
+	track:SetAllPoints()
+	track:SetColorTexture(1, 1, 1, 0.08)
+	local thumb = slider:CreateTexture(nil, "OVERLAY")
+	thumb:SetSize(10, 28)
+	thumb:SetColorTexture(0.8, 0.7, 0.3, 0.8)
+	slider:SetThumbTexture(thumb)
+	slider:SetMinMaxValues(0, 0)
+	slider:SetScript("OnValueChanged", function(_, value)
+		if ui.syncing then
+			return
+		end
+		state.offset = math.floor(value + 0.5)
+		updateRows()
+	end)
+	ui.slider = slider
+
+	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
+	ui.footer:SetTextColor(0.7, 0.7, 0.7)
+
+	-- Live updates while the tab is open
+	local events = CreateFrame("Frame")
+	events:RegisterEvent("GUILD_ROSTER_UPDATE")
+	events:SetScript("OnEvent", function()
+		if panel:IsShown() and not ui.pending then
+			ui.pending = true
+			C_Timer.After(0.5, function()
+				ui.pending = false
+				if panel:IsShown() then
+					View.Reload()
+				end
+			end)
+		end
+	end)
+
+	panel:SetScript("OnShow", function()
+		requestRoster()
+		View.Reload()
+	end)
+	ui.panel = panel
+	return panel
+end

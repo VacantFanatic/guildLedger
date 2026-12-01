@@ -62,6 +62,13 @@ end
 function Frame:CreateTexture()
 	return setmetatable({ scripts = {}, events = {} }, Frame)
 end
+function Frame:SetText(t)
+	self.text = t
+end
+function Frame:GetText()
+	return self.text or ""
+end
+RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.5, b = 0.04 } }
 function Frame:CreateFontString()
 	local f = setmetatable({ scripts = {}, events = {} }, Frame)
 	f.SetText = function(self, t)
@@ -198,7 +205,14 @@ local function load(file, ns)
 end
 
 local ns = {}
-for _, f in ipairs({ "Core.lua", "Launcher.lua", "Window.lua", "Probe.lua" }) do
+for _, f in ipairs({
+	"Core.lua",
+	"Roster.lua",
+	"Launcher.lua",
+	"RosterView.lua",
+	"Window.lua",
+	"Probe.lua",
+}) do
 	load(f, ns)
 end
 
@@ -339,6 +353,257 @@ end
 ns.Probe.CreateTestEvent()
 local steps = GuildLedgerDB.probe2.calendarCreate.steps
 check(steps[#steps].result.error ~= nil, "AddEvent failure is recorded")
+
+-- roster data layer and view ------------------------------------------
+local R = ns.Roster
+local fixture = {
+	{
+		"Larien Fallwind",
+		"Officer",
+		1,
+		16,
+		"Druid",
+		"Orgrimmar",
+		"Cailas Alt",
+		"",
+		true,
+		0,
+		"DRUID",
+		-1,
+		1,
+		false,
+		false,
+		3,
+		"P1",
+	},
+	{
+		"Great Mog",
+		"Initiate",
+		4,
+		22,
+		"Druid",
+		"Ashenvale",
+		"",
+		"",
+		false,
+		0,
+		"DRUID",
+		-1,
+		14,
+		false,
+		false,
+		3,
+		"P2",
+	},
+	{
+		"Irogan Deadhand",
+		"Initiate",
+		4,
+		24,
+		"Hunter",
+		"Wailing Caverns",
+		"",
+		"",
+		false,
+		0,
+		"HUNTER",
+		-1,
+		8,
+		false,
+		false,
+		3,
+		"P3",
+	},
+	{
+		"Alacer Gloomhaunt",
+		"Initiate",
+		4,
+		37,
+		"Mage",
+		"Undercity",
+		"",
+		"",
+		false,
+		0,
+		"MAGE",
+		250,
+		12,
+		false,
+		false,
+		3,
+		"P4",
+	},
+	{
+		"Old Timer",
+		"Initiate",
+		4,
+		60,
+		"Mage",
+		"Dalaran",
+		"",
+		"",
+		false,
+		0,
+		"MAGE",
+		-1,
+		3,
+		false,
+		false,
+		3,
+		"P5",
+	},
+	{
+		"Zed Zero",
+		"Initiate",
+		4,
+		10,
+		"Rogue",
+		"Durotar",
+		"",
+		"",
+		false,
+		0,
+		"ROGUE",
+		-1,
+		2,
+		false,
+		false,
+		3,
+		"P6",
+	},
+}
+local lastOnline = {
+	[2] = { 0, 0, 1, 11 },
+	[3] = { 0, 0, 0, 13 },
+	[4] = { 0, 0, 0, 8 },
+	[5] = { 0, 2, 0, 0 },
+	[6] = { 0, 0, 0, 0 },
+}
+GetNumGuildMembers = function()
+	return #fixture, 1, 1
+end
+GetGuildRosterInfo = function(i)
+	local row = fixture[i]
+	if not row then
+		return nil
+	end
+	return table.unpack(row)
+end
+GetGuildRosterLastOnline = function(i)
+	local t = lastOnline[i]
+	if not t then
+		return
+	end
+	return table.unpack(t)
+end
+
+local list = R.Scan()
+check(#list == 6, "Scan reads every member")
+check(
+	list[1].guid == "P1" and list[1].online == true,
+	"Scan keeps GUID and online flag"
+)
+check(list[1].hoursOffline == nil, "online member has no offline hours")
+check(list[2].hoursOffline == 35, "offline hours combine days and hours")
+check(
+	list[1].achievementPoints == nil and list[4].achievementPoints == 250,
+	"achievement -1 becomes nil"
+)
+
+check(select(1, R.LastSeen(list[1])) == "online", "LastSeen: online")
+check(select(1, R.LastSeen(list[3])) == "13h", "LastSeen: hours")
+check(select(1, R.LastSeen(list[2])) == "1d", "LastSeen: days")
+check(select(1, R.LastSeen(list[6])) == "<1h", "LastSeen: under an hour")
+check(select(1, R.LastSeen(list[5])) == "2mo", "LastSeen: months")
+check(
+	select(1, R.LastSeen({ online = false, hoursOffline = 9000 })) == "1y",
+	"LastSeen: years"
+)
+check(select(2, R.LastSeen(list[5])) == "bad", "LastSeen: 30d+ is bad")
+check(
+	select(2, R.LastSeen({ online = false, hoursOffline = 24 * 20 })) == "warn",
+	"LastSeen: 14d+ is warn"
+)
+check(select(2, R.LastSeen(list[2])) == nil, "LastSeen: recent has no severity")
+
+check(#R.Filter(list, { onlineOnly = true }) == 1, "Filter: online only")
+check(#R.Filter(list, { search = "alt" }) == 1, "Filter: search matches notes")
+check(
+	#R.Filter(list, { search = "DRUID" }) == 2,
+	"Filter: search is case-insensitive"
+)
+check(#R.Filter(list, { rankIndex = 4 }) == 5, "Filter: rank")
+check(#R.Filter(list, { inactiveDays = 30 }) == 1, "Filter: inactive 30d+")
+check(#R.Filter(list, { inactiveDays = 1 }) == 2, "Filter: inactive 1d+")
+check(
+	#R.Filter(list, { search = "mage", onlineOnly = false, rankIndex = 4 }) == 2,
+	"Filter: combined"
+)
+
+local sorted = R.Sort(R.Filter(list, {}), "name", true)
+check(sorted[1].name == "Alacer Gloomhaunt", "Sort: name ascending")
+sorted = R.Sort(R.Filter(list, {}), "level", false)
+check(sorted[1].name == "Old Timer", "Sort: level descending")
+sorted = R.Sort(R.Filter(list, {}), "last", true)
+check(
+	sorted[1].online == true and sorted[#sorted].name == "Old Timer",
+	"Sort: last seen puts online first"
+)
+sorted = R.Sort(R.Filter(list, {}), "rank", true)
+check(sorted[1].name == "Larien Fallwind", "Sort: rank")
+
+local summary = R.Summary(list, 30)
+check(
+	summary.total == 6 and summary.online == 1 and summary.inactive == 1,
+	"Summary counts"
+)
+local ranks = R.Ranks(list)
+check(
+	#ranks == 2 and ranks[1].index == 1 and ranks[2].name == "Initiate",
+	"Ranks are distinct and ordered"
+)
+
+GuildLedgerDB.members = {}
+R.Remember(list, 100)
+R.Remember(list, 200)
+local m = GuildLedgerDB.members["P2"]
+check(
+	m and m.firstSeen == 100 and m.lastScan == 200,
+	"Remember keeps first-seen, updates last scan"
+)
+
+local V = ns.RosterView
+V.Reload()
+check(#V.GetShown() == 6, "view shows the whole roster")
+V.SetSearch("larien")
+check(
+	#V.GetShown() == 1 and V.GetShown()[1].name == "Larien Fallwind",
+	"view search narrows the list"
+)
+V.SetSearch("")
+V.ToggleOnlineOnly()
+check(#V.GetShown() == 1, "view online-only toggle")
+V.ToggleOnlineOnly()
+V.CycleRank()
+check(#V.GetShown() == 1, "view rank cycle selects first rank")
+V.CycleRank()
+check(#V.GetShown() == 5, "view rank cycle selects next rank")
+V.CycleRank()
+check(#V.GetShown() == 6, "view rank cycle wraps back to all")
+V.CycleInactive()
+check(#V.GetShown() == 1, "view inactive filter 14d+")
+V.CycleInactive()
+check(#V.GetShown() == 1, "view inactive filter 30d+")
+V.CycleInactive()
+V.CycleInactive()
+check(#V.GetShown() == 6, "view inactive filter wraps back to any")
+V.SetSort("level")
+V.SetSort("level")
+check(
+	V.GetShown()[1].name == "Old Timer",
+	"view header click toggles sort direction"
+)
+check(GuildLedgerDB.ui.roster.sortKey == "level", "view saves sort preference")
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)
