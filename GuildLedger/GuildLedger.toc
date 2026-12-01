@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: GuildLedger
+## Notes: Guild management for WoW: Forever (launcher + probe build)
+## Author: Personal
+## Version: 0.0.2
+## SavedVariables: GuildLedgerDB
+
+Core.lua
+Launcher.lua
+Window.lua
+Probe.lua
