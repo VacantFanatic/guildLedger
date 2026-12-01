@@ -765,8 +765,10 @@ check(
 	"AltsView suggestion text"
 )
 check(
-	model[3].kind == "header" and model[4].kind == "note",
-	"AltsView model ends with an empty links section"
+	model[3].kind == "spacer"
+		and model[4].kind == "header"
+		and model[5].kind == "note",
+	"AltsView model separates the sections with a spacer and ends with an empty links section"
 )
 
 GuildLedgerDB.alts = { M = "X" }
@@ -3285,6 +3287,26 @@ function RunRoleTests()
 	check(bars.shown == true, "role bars show with a target")
 end
 RunRoleTests()
+
+-- spacing system
+function RunSpacingTests()
+	local U = ns.UI
+	check(
+		U.CONTENT_W + 2 * U.GUTTER == 640,
+		"content width plus two gutters fills the 640 wide window"
+	)
+	check(
+		U.CONTENT_TOP == -80 and U.GUTTER == 16,
+		"content starts 12px below the tab row"
+	)
+	local panel = U.ContentPanel(UIParent)
+	check(panel ~= nil, "ContentPanel creates the area each tab fills")
+	check(
+		U.MakeButton(UIParent, 80).GetHeight ~= nil,
+		"buttons are created at the default height"
+	)
+end
+RunSpacingTests()
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

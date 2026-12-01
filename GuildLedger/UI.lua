@@ -7,6 +7,22 @@ GL.UI = UI
 
 local unpack = table.unpack or unpack
 
+-- Spacing system: a 16px gutter around everything, and gaps taken from
+-- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window is
+-- 640 wide, so content is 608 wide, starting 80px below the top (title and
+-- tab row take the first 68, leaving a 12px gap).
+UI.GUTTER = 16
+UI.CONTENT_W = 608
+UI.CONTENT_TOP = -80
+
+-- The area under the tab row that each tab fills.
+function UI.ContentPanel(parent)
+	local panel = CreateFrame("Frame", nil, parent)
+	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", UI.GUTTER, UI.CONTENT_TOP)
+	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -UI.GUTTER, UI.GUTTER)
+	return panel
+end
+
 -- Tailwind's palette translated to WoW's 0-1 colour values. One accent
 -- (amber), semantic colours for state, grays for everything else.
 local function hex(h)
@@ -136,7 +152,7 @@ end
 -- A flat dark button with a quiet edge. style: nil, "primary" or "danger".
 function UI.MakeButton(parent, width, onClick, height, style)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(width, height or 22)
+	b:SetSize(width, height or 24)
 	b.style, b.active, b.hover, b.down = style, false, false, false
 	b.border = b:CreateTexture(nil, "BACKGROUND")
 	b.border:SetAllPoints()

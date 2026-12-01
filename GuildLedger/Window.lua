@@ -5,7 +5,7 @@ local UI = GL.UI
 local Window = {}
 GL.Window = Window
 
-local WIDTH, HEIGHT = 640, 480
+local WIDTH, HEIGHT = 640, 520
 local DEFAULT_TAB = "roster"
 local frame
 local panels = {}
@@ -47,16 +47,19 @@ local function build()
 	frame:SetPoint("CENTER")
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	frame.title:SetPoint("TOPLEFT", 16, -16)
+	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
 	frame.title:SetText("GuildLedger " .. (GL.version or ""))
 
+	-- Tabs span the content width, edge to edge with the panels below.
+	local TAB_GAP = 4
+	local tabWidth = math.floor((UI.CONTENT_W - TAB_GAP * (#TABS - 1)) / #TABS)
 	local previous
 	for _, tab in ipairs(TABS) do
-		local b = UI.MakeButton(frame, 90, nil, 24)
+		local b = UI.MakeButton(frame, tabWidth, nil, 24)
 		if previous then
-			b:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+			b:SetPoint("LEFT", previous, "RIGHT", TAB_GAP, 0)
 		else
-			b:SetPoint("TOPLEFT", 18, -40)
+			b:SetPoint("TOPLEFT", UI.GUTTER, -44)
 		end
 		b:SetText(tab.label)
 		b:SetScript("OnClick", function()

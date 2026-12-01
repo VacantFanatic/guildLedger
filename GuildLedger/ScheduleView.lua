@@ -10,9 +10,9 @@ local ScheduleView = {}
 GL.ScheduleView = ScheduleView
 
 local DAY = 86400
-local VISIBLE = 11
-local ROW_H = 20
-local PANEL_WIDTH = 612 -- window width 640 minus the panel margins
+local VISIBLE = 12
+local ROW_H = 24
+local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 local DEFAULT_HOUR, DEFAULT_MINUTE = 20, 0
 
@@ -478,8 +478,8 @@ local function buildRow(parent, index)
 		stripe:SetColorTexture(1, 1, 1, 0.04)
 	end
 	row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.text:SetPoint("LEFT", 6, 0)
-	row.text:SetWidth(PANEL_WIDTH - 12)
+	row.text:SetPoint("LEFT", 4, 0)
+	row.text:SetWidth(PANEL_WIDTH - 8)
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
 	row:SetScript("OnEnter", showRowTooltip)
@@ -503,9 +503,7 @@ local function showReminderTooltip(chip, reminder)
 end
 
 function ScheduleView.Build(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = UI.ContentPanel(parent)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
@@ -562,30 +560,30 @@ function ScheduleView.Build(parent)
 	remLabel:SetText("Remind:")
 
 	ui.info = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.info:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -34)
+	ui.info:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -36)
 	UI.SetColor(ui.info, T.textMuted)
 
 	ui.pendingText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.pendingText:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
+	ui.pendingText:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -58)
 	UI.SetColor(ui.pendingText, T.accent)
 	ui.nextBtn = UI.MakeButton(panel, 100, function()
 		Schedule.CreateNext()
 	end, 24, "primary")
 	ui.nextBtn:SetText("Create next")
-	ui.nextBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -84, -48)
+	ui.nextBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -84, -52)
 	ui.clearBtn = UI.MakeButton(panel, 76, Schedule.ClearPending, 24)
 	ui.clearBtn:SetText("Discard")
-	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -48)
+	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -88)
 	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -98)
+	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -104)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
 	UI.SetColor(ui.empty, T.textMuted)
@@ -600,7 +598,7 @@ function ScheduleView.Build(parent)
 	UI.SetColor(ui.scan, T.textFaint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
+	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
 	ui.status:SetWidth(PANEL_WIDTH - 8)
 	ui.status:SetJustifyH("LEFT")
 	UI.SetColor(ui.status, T.success)

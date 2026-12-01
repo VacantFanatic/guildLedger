@@ -11,8 +11,8 @@ local T = UI.TOKENS
 local RolesView = {}
 GL.RolesView = RolesView
 
-local VISIBLE, ROW_H = 7, 24
-local PANEL_WIDTH = 612 -- window width 640 minus the panel margins
+local VISIBLE, ROW_H = 8, 24
+local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 local BAR_W = 300
 local ROLE_BUTTONS = {
@@ -80,12 +80,20 @@ end
 
 local function summaryText(model)
 	local parts = { Roles.ShortText(model.fit) }
-	parts[#parts + 1] = model.total .. " active members counted"
+	parts[#parts + 1] = string.format(
+		"%d active %s counted",
+		model.total,
+		model.total == 1 and "member" or "members"
+	)
 	if model.counts.unknown > 0 then
 		parts[#parts + 1] = model.counts.unknown .. " without a role"
 	end
 	if model.skippedAlts > 0 then
-		parts[#parts + 1] = model.skippedAlts .. " alts left out"
+		parts[#parts + 1] = string.format(
+			"%d %s left out",
+			model.skippedAlts,
+			model.skippedAlts == 1 and "alt" or "alts"
+		)
 	end
 	return table.concat(parts, "   |   ")
 end
@@ -198,9 +206,7 @@ local function buildRow(parent, index)
 end
 
 function RolesView.Build(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = UI.ContentPanel(parent)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
@@ -223,7 +229,7 @@ function RolesView.Build(parent)
 	-- Row 2: the target group
 	local targetLabel =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	targetLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -40)
+	targetLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -43)
 	targetLabel:SetText("Target")
 	local x = 56
 	for _, def in ipairs({
@@ -233,11 +239,11 @@ function RolesView.Build(parent)
 	}) do
 		local label =
 			panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		label:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -40)
+		label:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -43)
 		label:SetText(def.label)
 		UI.SetColor(label, T.textMuted)
 		local box = UI.MakeEditBox(panel, 40)
-		box:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 52, -34)
+		box:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 52, -36)
 		box:SetNumeric(true)
 		box:SetMaxLetters(2)
 		box:SetScript("OnTextChanged", function(self, userInput)
@@ -253,17 +259,17 @@ function RolesView.Build(parent)
 	end
 
 	ui.bars = UI.MakeFitBars(panel, BAR_W)
-	ui.bars:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -72)
+	ui.bars:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -76)
 	ui.summary =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.summary:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -134)
-	ui.summary:SetWidth(PANEL_WIDTH - 8)
+	ui.summary:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -138)
+	ui.summary:SetWidth(PANEL_WIDTH)
 	ui.summary:SetJustifyH("LEFT")
 	UI.SetColor(ui.summary, T.textMuted)
 
 	-- The list: who needs a role, or who fills each one
 	ui.listBtn = UI.MakeButton(panel, 200, Roles.CycleList, 24)
-	ui.listBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -160)
+	ui.listBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -166)
 	local hint =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", ui.listBtn, "RIGHT", 10, 0)
@@ -271,13 +277,13 @@ function RolesView.Build(parent)
 	UI.SetColor(hint, T.textFaint)
 
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -192)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -198)
 	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -204)
+	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -210)
 	ui.empty:SetText("Nobody here with the current settings.")
 	UI.SetColor(ui.empty, T.textFaint)
 

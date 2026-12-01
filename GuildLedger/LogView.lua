@@ -8,9 +8,9 @@ local T = UI.TOKENS
 local LogView = {}
 GL.LogView = LogView
 
-local VISIBLE = 17
-local ROW_H = 20
-local PANEL_WIDTH = 612 -- window width 640 minus the panel margins
+local VISIBLE = 15
+local ROW_H = 24
+local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 
 local KIND_COLORS = {
@@ -143,9 +143,7 @@ local function buildRow(parent, index)
 end
 
 function LogView.Build(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = UI.ContentPanel(parent)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
@@ -165,14 +163,14 @@ function LogView.Build(parent)
 	UI.SetColor(hint, T.textFaint)
 
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -34)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -40)
 	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -50)
+	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -56)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
 	ui.empty:SetText(
@@ -183,7 +181,7 @@ function LogView.Build(parent)
 	UI.SetColor(ui.empty, T.textMuted)
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
+	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
 	UI.SetColor(ui.footer, T.textMuted)
 
 	panel:SetScript("OnShow", function()

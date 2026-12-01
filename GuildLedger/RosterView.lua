@@ -9,8 +9,8 @@ local Profile = GL.Profile
 local View = {}
 GL.RosterView = View
 
-local ROW_H = 18
-local VISIBLE = 16
+local ROW_H = 20
+local VISIBLE = 15
 local COL_GAP = 6
 local REQUEST_INTERVAL = 20
 local INACTIVE_STEPS = { 14, 30, 60 }
@@ -517,7 +517,7 @@ local function buildHeaders(panel, top)
 	local x = 4
 	for _, col in ipairs(COLUMNS) do
 		local h = CreateFrame("Button", nil, panel)
-		h:SetSize(col.width, 18)
+		h:SetSize(col.width, 20)
 		h:SetPoint("TOPLEFT", panel, "TOPLEFT", x, top)
 		local fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		fs:SetPoint("LEFT")
@@ -546,9 +546,7 @@ end
 
 function View.Build(parent)
 	loadState()
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = UI.ContentPanel(parent)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		setOffset(state.offset - delta * WHEEL_STEP)
@@ -557,7 +555,7 @@ function View.Build(parent)
 	-- Row 1: search and refresh
 	local searchLabel =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	searchLabel:SetPoint("TOPLEFT", 4, -6)
+	searchLabel:SetPoint("TOPLEFT", 0, -7)
 	searchLabel:SetText("Search")
 	ui.search = UI.MakeEditBox(panel, 220)
 	ui.search:SetPoint("LEFT", searchLabel, "RIGHT", 10, 0)
@@ -574,13 +572,13 @@ function View.Build(parent)
 		ui.lastRequest = nil
 		requestRoster()
 		View.Reload()
-	end)
+	end, 24)
 	ui.refreshBtn:SetText("Refresh")
-	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, 0)
+	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 
 	-- Row 2: filters
 	ui.onlineBtn = UI.MakeButton(panel, 112, View.ToggleOnlineOnly)
-	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -30)
+	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -32)
 	ui.rankBtn = UI.MakeButton(panel, 130, View.CycleRank)
 	ui.rankBtn:SetPoint("LEFT", ui.onlineBtn, "RIGHT", 6, 0)
 	ui.inactiveBtn = UI.MakeButton(panel, 112, View.CycleInactive)
@@ -591,13 +589,13 @@ function View.Build(parent)
 	ui.roleBtn:SetPoint("LEFT", ui.groupBtn, "RIGHT", 6, 0)
 
 	-- Table
-	buildHeaders(panel, -62)
+	buildHeaders(panel, -68)
 	local rowsWidth = 0
 	for _, col in ipairs(COLUMNS) do
 		rowsWidth = rowsWidth + col.width + COL_GAP
 	end
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -90)
 	rows:SetSize(rowsWidth, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i, rowsWidth)
@@ -627,7 +625,7 @@ function View.Build(parent)
 	ui.slider = slider
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
+	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
 	UI.SetColor(ui.footer, T.textMuted)
 
 	-- Live updates while the tab is open

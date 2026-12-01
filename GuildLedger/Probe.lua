@@ -738,9 +738,7 @@ local function makeButton(parent, label, width, onClick)
 end
 
 function Probe.BuildPanel(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = GL.UI.ContentPanel(parent)
 
 	local intro =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

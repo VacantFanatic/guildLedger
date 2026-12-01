@@ -9,7 +9,7 @@ local T = UI.TOKENS
 local AltsView = {}
 GL.AltsView = AltsView
 
-local PANEL_WIDTH = 612 -- window width 640 minus the panel margins
+local PANEL_WIDTH = UI.CONTENT_W
 local VISIBLE = 14
 local ROW_H = 24
 local PICK_ROWS = 8
@@ -65,6 +65,8 @@ function AltsView.BuildModel(list)
 		end
 		return a.name:lower() < b.name:lower()
 	end)
+	-- a blank row so the two sections read as separate groups
+	rows[#rows + 1] = { kind = "spacer", text = "" }
 	rows[#rows + 1] = {
 		kind = "header",
 		text = string.format("Linked alts (%d)", #linked),
@@ -109,6 +111,14 @@ local function paint()
 			else
 				UI.SetColor(row.label, T.text)
 			end
+			row.primary:ClearAllPoints()
+			row.primary:SetPoint(
+				"RIGHT",
+				row,
+				"RIGHT",
+				m.kind == "suggestion" and -78 or 0,
+				0
+			)
 			if m.kind == "suggestion" then
 				row.primary:SetText("Accept")
 				row.primary:Show()
@@ -169,7 +179,7 @@ local function buildRow(parent, index, width)
 			Alts.Unlink(m.alt.guid)
 		end
 	end, 20)
-	row.primary:SetPoint("RIGHT", row, "RIGHT", -80, 0)
+	row.primary:SetPoint("RIGHT", row, "RIGHT", -78, 0)
 
 	row.secondary = UI.MakeButton(row, 70, function()
 		local m = row.model
@@ -177,15 +187,13 @@ local function buildRow(parent, index, width)
 			Alts.Dismiss(m.s.alt.guid, m.s.main.guid)
 		end
 	end, 20)
-	row.secondary:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+	row.secondary:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row
 end
 
 function AltsView.Build(parent)
-	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
-	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -14, 14)
+	local panel = UI.ContentPanel(parent)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
@@ -197,7 +205,7 @@ function AltsView.Build(parent)
 
 	local intro =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	intro:SetPoint("TOPLEFT", 4, -4)
+	intro:SetPoint("TOPLEFT", 0, -7)
 	intro:SetText(
 		"Alt links are stored in this addon only. Your guild notes are not changed."
 	)
@@ -205,11 +213,11 @@ function AltsView.Build(parent)
 
 	local acceptAll = UI.MakeButton(panel, 190, acceptAllHigh)
 	acceptAll:SetText("Accept all full-name matches")
-	acceptAll:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -22)
+	acceptAll:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 
 	local width = PANEL_WIDTH
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -52)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -44)
 	rows:SetSize(width, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i, width)
