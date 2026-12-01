@@ -5,7 +5,7 @@ local _, GL = ...
 local Window = {}
 GL.Window = Window
 
-local WIDTH, HEIGHT = 460, 360
+local WIDTH, HEIGHT = 460, 440
 local frame
 local panels = {}
 local tabButtons = {}

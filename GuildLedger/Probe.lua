@@ -284,6 +284,38 @@ local function ensureEventFrame()
 	end)
 end
 
+-- C_Calendar.OpenCalendar only asks the server for calendar data; it never
+-- shows a window. Showing the Blizzard calendar is a separate UI call.
+local function showCalendarUI()
+	local info = {
+		ToggleCalendar = type(ToggleCalendar),
+		Calendar_LoadUI = type(Calendar_LoadUI),
+		CalendarFrame = CalendarFrame ~= nil,
+	}
+	probe2().calendarUI = info
+	if type(ToggleCalendar) == "function" then
+		local r = safe(ToggleCalendar)
+		if r.error then
+			return "ToggleCalendar error: " .. r.error
+		end
+		return "Blizzard calendar toggled"
+	end
+	if type(Calendar_LoadUI) == "function" then
+		safe(Calendar_LoadUI)
+	end
+	if CalendarFrame then
+		if CalendarFrame:IsShown() then
+			CalendarFrame:Hide()
+		elseif type(ShowUIPanel) == "function" then
+			ShowUIPanel(CalendarFrame)
+		else
+			CalendarFrame:Show()
+		end
+		return "CalendarFrame toggled"
+	end
+	return "no calendar window found (see probe2.calendarUI)"
+end
+
 function Probe.OpenCalendar()
 	if not C_Calendar then
 		log("C_Calendar is missing.")
@@ -291,9 +323,142 @@ function Probe.OpenCalendar()
 	end
 	ensureEventFrame()
 	local r = safe(C_Calendar.OpenCalendar)
-	log(
-		r.error and ("OpenCalendar error: " .. r.error) or "OpenCalendar called"
-	)
+	if r.error then
+		log("OpenCalendar error: " .. r.error)
+	end
+	log(showCalendarUI())
+end
+
+------------------------------------------------------------------------
+-- Event type and instance catalog
+------------------------------------------------------------------------
+
+local catalog = { types = {}, typeIdx = 1, texIdx = 1, loaded = false }
+local MAX_SAVED_TITLES = 80
+
+local function entryName(entry, fallback)
+	if type(entry) == "table" then
+		return entry.displayName or entry.title or entry.name or fallback
+	end
+	if entry ~= nil then
+		return tostring(entry)
+	end
+	return fallback
+end
+
+local function keysOf(entry)
+	local keys = {}
+	if type(entry) == "table" then
+		for k in pairs(entry) do
+			keys[#keys + 1] = tostring(k)
+		end
+		table.sort(keys)
+	end
+	return keys
+end
+
+local function collectTextures(typeValue)
+	local res = safe(C_Calendar.EventGetTextures, typeValue)
+	local out = { error = res.error, items = {} }
+	if type(res[1]) == "table" then
+		for j, t in ipairs(res[1]) do
+			out.items[j] = {
+				title = entryName(t, "instance " .. j),
+				-- fall back to the list position if no explicit index exists
+				index = (type(t) == "table" and t.textureIndex) or j,
+			}
+		end
+		out.firstKeys = keysOf(res[1][1])
+	end
+	return out
+end
+
+local function loadCatalog()
+	catalog.types = {}
+	catalog.typeIdx, catalog.texIdx = 1, 1
+	local saved = { types = {} }
+	local res = safe(C_Calendar.EventGetTypes)
+	saved.error = res.error
+	local list = res[1]
+	if type(list) == "table" then
+		saved.typeKeys = keysOf(list[1])
+		for i, e in ipairs(list) do
+			local value = (type(e) == "table" and e.eventType) or (i - 1)
+			local tex = collectTextures(value)
+			local titles = {}
+			for j = 1, math.min(MAX_SAVED_TITLES, #tex.items) do
+				titles[j] = tex.items[j].title
+			end
+			saved.types[i] = {
+				name = entryName(e, "type " .. i),
+				value = value,
+				textureCount = #tex.items,
+				textureKeys = tex.firstKeys,
+				textureError = tex.error,
+				titles = titles,
+			}
+			if #tex.items > 0 then
+				catalog.types[#catalog.types + 1] = {
+					name = entryName(e, "type " .. i),
+					value = value,
+					textures = tex.items,
+				}
+			end
+		end
+	end
+	probe2().calendarCatalog = saved
+	catalog.loaded = true
+	return #catalog.types
+end
+
+local function currentType()
+	return catalog.types[catalog.typeIdx]
+end
+
+local function currentTexture()
+	local t = currentType()
+	return t and t.textures[catalog.texIdx]
+end
+
+local function cycle(index, step, count)
+	if count < 1 then
+		return 1
+	end
+	return ((index - 1 + step) % count) + 1
+end
+
+function Probe.StepType(step)
+	catalog.typeIdx = cycle(catalog.typeIdx, step, #catalog.types)
+	catalog.texIdx = 1
+	if Probe.refreshPicker then
+		Probe.refreshPicker()
+	end
+end
+
+function Probe.StepInstance(step)
+	local t = currentType()
+	if t then
+		catalog.texIdx = cycle(catalog.texIdx, step, #t.textures)
+	end
+	if Probe.refreshPicker then
+		Probe.refreshPicker()
+	end
+end
+
+function Probe.LoadInstances()
+	if not C_Calendar then
+		log("C_Calendar is missing.")
+		return
+	end
+	if not (C_Calendar.EventGetTypes and C_Calendar.EventGetTextures) then
+		log("EventGetTypes/EventGetTextures not available.")
+		return
+	end
+	local n = loadCatalog()
+	log(n .. " event types with instances loaded")
+	if Probe.refreshPicker then
+		Probe.refreshPicker()
+	end
 end
 
 local function readBack(day)
@@ -313,6 +478,11 @@ function Probe.CreateTestEvent()
 		log("C_Calendar is missing.")
 		return
 	end
+	local eventType, texture = currentType(), currentTexture()
+	if not (eventType and texture) then
+		log("Pick an event type and an instance first (Load instances).")
+		return
+	end
 	ensureEventFrame()
 	local when = date("*t", time() + 2 * 86400)
 	local steps = {}
@@ -325,7 +495,9 @@ function Probe.CreateTestEvent()
 		return r
 	end
 	step("CreateGuildSignUpEvent", C_Calendar.CreateGuildSignUpEvent)
-	step("EventSetTitle", C_Calendar.EventSetTitle, "GuildLedger test")
+	step("EventSetType", C_Calendar.EventSetType, eventType.value)
+	step("EventSetTextureID", C_Calendar.EventSetTextureID, texture.index)
+	step("EventSetTitle", C_Calendar.EventSetTitle, texture.title)
 	step(
 		"EventSetDate",
 		C_Calendar.EventSetDate,
@@ -338,11 +510,22 @@ function Probe.CreateTestEvent()
 	probe2().calendarCreate = {
 		takenAt = time(),
 		date = { month = when.month, day = when.day, year = when.year },
+		selection = {
+			type = eventType.name,
+			typeValue = eventType.value,
+			instance = texture.title,
+			textureIndex = texture.index,
+		},
 		steps = steps,
 	}
 	log(
 		added.error and "AddEvent FAILED (see log)"
-			or "AddEvent returned OK. Delete the test event in the calendar."
+			or (
+				"Created: "
+				.. texture.title
+				.. ". Check the instance shown in "
+				.. "the calendar, then delete the test event."
+			)
 	)
 	C_Timer.After(2, function()
 		readBack(when.day)
@@ -372,21 +555,62 @@ function Probe.BuildPanel(parent)
 	intro:SetWidth(420)
 	intro:SetJustifyH("LEFT")
 	intro:SetText(
-		"1) Run probe v2.  2) Open calendar.  3) Create test event "
-			.. "(adds a real guild calendar event two days from now; delete it "
-			.. "afterwards).  4) Reload UI, then send the SavedVariables file."
+		"1) Run probe v2.  2) Load instances, pick a type and an instance.  "
+			.. "3) Create test event (adds a real guild event two days from "
+			.. "now; delete it afterwards).  4) Reload UI, then send the "
+			.. "SavedVariables file."
 	)
 
 	local b1 = makeButton(panel, "Run probe v2", 120, Probe.RunV2)
 	b1:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 	local b2 = makeButton(panel, "Open calendar", 120, Probe.OpenCalendar)
 	b2:SetPoint("LEFT", b1, "RIGHT", 6, 0)
-	local b3 =
-		makeButton(panel, "Create test event", 130, Probe.CreateTestEvent)
+	local b3 = makeButton(panel, "Load instances", 120, Probe.LoadInstances)
 	b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
-	local b4 = makeButton(panel, "Reload UI", 100, ReloadUI)
-	b4:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -6)
 
+	local function pickerRow(label, anchor, onStep)
+		local prev = makeButton(panel, "<", 26, function()
+			onStep(-1)
+		end)
+		prev:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
+		local nextBtn = makeButton(panel, ">", 26, function()
+			onStep(1)
+		end)
+		nextBtn:SetPoint("LEFT", prev, "RIGHT", 330, 0)
+		local text =
+			panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		text:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+		text:SetWidth(318)
+		text:SetJustifyH("CENTER")
+		text:SetText(label)
+		return prev, text
+	end
+
+	local typeBtn, typeText = pickerRow("Type: -", b1, Probe.StepType)
+	local instBtn, instText =
+		pickerRow("Instance: -", typeBtn, Probe.StepInstance)
+
+	local create =
+		makeButton(panel, "Create test event", 150, Probe.CreateTestEvent)
+	create:SetPoint("TOPLEFT", instBtn, "BOTTOMLEFT", 0, -8)
+	local reload = makeButton(panel, "Reload UI", 100, ReloadUI)
+	reload:SetPoint("LEFT", create, "RIGHT", 6, 0)
+
+	function Probe.refreshPicker()
+		local t, tex = currentType(), currentTexture()
+		typeText:SetText(t and ("Type: " .. t.name) or "Type: (load instances)")
+		instText:SetText(
+			tex and ("Instance: " .. tex.title) or "Instance: (none picked)"
+		)
+		if t and tex then
+			create:Enable()
+		else
+			create:Disable()
+		end
+	end
+	Probe.refreshPicker()
+
+	local b4 = create
 	local output =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	output:SetPoint("TOPLEFT", b4, "BOTTOMLEFT", 0, -10)

@@ -155,7 +155,32 @@ C_Calendar = {
 	GetNumDayEvents = function()
 		return 1
 	end,
+	EventGetTypes = function()
+		return {
+			{ displayName = "Raid", eventType = 0 },
+			{ displayName = "Dungeon", eventType = 1 },
+			{ displayName = "Meeting", eventType = 3 },
+		}
+	end,
+	EventGetTextures = function(t)
+		if t == 0 then
+			return { { title = "Molten Core" }, { title = "Onyxia's Lair" } }
+		elseif t == 1 then
+			return { { title = "Deadmines" } }
+		end
+		return {}
+	end,
+	EventSetType = function(t)
+		created.eventType = t
+	end,
+	EventSetTextureID = function(i)
+		created.texture = i
+	end,
 }
+local calendarToggled = false
+ToggleCalendar = function()
+	calendarToggled = true
+end
 ReloadUI = function() end
 UnitClass = function()
 	return "Druid", "DRUID"
@@ -270,10 +295,36 @@ check(
 
 -- calendar test
 ns.Probe.OpenCalendar()
+check(
+	calendarToggled == true,
+	"Open calendar shows the Blizzard calendar window"
+)
+
+-- creating without an instance is refused
+ns.Probe.CreateTestEvent()
+check(created.added == nil, "test event refused until an instance is picked")
+
+ns.Probe.LoadInstances()
+local cat = GuildLedgerDB.probe2.calendarCatalog
+check(
+	#cat.types == 3 and cat.types[1].textureCount == 2,
+	"catalog records types and instance counts"
+)
+ns.Probe.StepInstance(1)
 ns.Probe.CreateTestEvent()
 check(
-	created.added == true and created.title == "GuildLedger test",
-	"calendar test creates event"
+	created.added == true and created.title == "Onyxia's Lair",
+	"test event uses the picked instance"
+)
+check(
+	created.eventType == 0 and created.texture == 2,
+	"event type and texture id are set"
+)
+ns.Probe.StepType(1)
+ns.Probe.CreateTestEvent()
+check(
+	created.eventType == 1 and created.title == "Deadmines",
+	"switching type picks that type's instances"
 )
 check(
 	GuildLedgerDB.probe2.calendarCreate ~= nil
