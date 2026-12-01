@@ -30,6 +30,7 @@ read_globals = {
 	"ReloadUI",
 	"UIParent",
 	"UnitClass",
+	"LOCALIZED_CLASS_NAMES_MALE",
 	"GetCursorPosition",
 	"GetAddOnMetadata",
 	"C_AddOns",

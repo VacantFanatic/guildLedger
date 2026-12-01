@@ -37,6 +37,27 @@ function UI.MakeEditBox(parent, width)
 	return box
 end
 
+-- A multi-line text box with a plain dark background.
+function UI.MakeTextArea(parent, width, height)
+	local box = CreateFrame("EditBox", nil, parent)
+	local bg = box:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0, 0, 0, 0.5)
+	box:SetMultiLine(true)
+	if ChatFontNormal then
+		box:SetFontObject(ChatFontNormal)
+	else
+		box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	end
+	box:SetTextInsets(6, 6, 4, 4)
+	box:SetSize(width, height)
+	box:SetAutoFocus(false)
+	box:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	return box
+end
+
 ------------------------------------------------------------------------
 -- Popup menu opened at the mouse cursor
 ------------------------------------------------------------------------

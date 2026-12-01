@@ -128,6 +128,11 @@ local function buildRow(parent, index)
 	row.text:SetWidth(PANEL_WIDTH - 110)
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
+	row:SetScript("OnMouseUp", function(self)
+		if self.entry and self.entry.guid then
+			GL.ProfileView.Open(self.entry.guid)
+		end
+	end)
 	row:SetScript("OnEnter", showTooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
@@ -155,7 +160,7 @@ function LogView.Build(parent)
 	local hint =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", ui.filterBtn, "RIGHT", 10, 0)
-	hint:SetText("Click the button to filter. Hover an entry for details.")
+	hint:SetText("Click an entry to open that member. Hover for details.")
 	hint:SetTextColor(0.6, 0.6, 0.6)
 
 	local rows = CreateFrame("Frame", nil, panel)

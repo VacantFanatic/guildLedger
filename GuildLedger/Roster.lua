@@ -111,6 +111,8 @@ local function haystack(e)
 			e.zone,
 			e.note,
 			e.officerNote,
+			e.tagText or "",
+			e.localNote or "",
 		}, " ")
 		:lower()
 end

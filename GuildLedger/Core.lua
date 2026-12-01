@@ -41,6 +41,7 @@ local function initDB()
 	db.members = db.members or {}
 	db.alts = db.alts or {}
 	db.altDismissed = db.altDismissed or {}
+	db.profiles = db.profiles or {}
 	db.log = db.log or {}
 	db.log.entries = db.log.entries or {}
 	db.log.seq = db.log.seq or 0

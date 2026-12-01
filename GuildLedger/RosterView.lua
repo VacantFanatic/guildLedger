@@ -4,6 +4,7 @@ local _, GL = ...
 local Roster = GL.Roster
 local Alts = GL.Alts
 local UI = GL.UI
+local Profile = GL.Profile
 local View = {}
 GL.RosterView = View
 
@@ -230,6 +231,7 @@ end
 function View.Reload()
 	state.all = Roster.Scan()
 	Alts.Annotate(state.all)
+	Profile.Annotate(state.all)
 	-- Drop a rank filter whose rank no longer exists in the guild.
 	if state.rankIndex ~= nil then
 		local found = false
@@ -242,6 +244,12 @@ function View.Reload()
 			state.rankIndex = nil
 		end
 	end
+	refresh()
+end
+
+-- Local tags or notes changed: refresh what search matches against.
+function View.Retag()
+	Profile.Annotate(state.all)
 	refresh()
 end
 
@@ -322,6 +330,12 @@ end
 function View.MenuItems(e)
 	local items = {
 		{
+			text = "View profile",
+			onClick = function()
+				GL.ProfileView.Open(e.guid)
+			end,
+		},
+		{
 			text = "Link as alt of...",
 			onClick = function()
 				GL.AltsView.OpenPicker(e, state.all)
@@ -377,7 +391,18 @@ local function showMemberTooltip(row)
 	if e.officerNote ~= "" then
 		GameTooltip:AddLine("Officer: " .. e.officerNote, 0.5, 0.8, 1, true)
 	end
-	GameTooltip:AddLine("Right-click for alt options", 0.5, 0.5, 0.5)
+	if (e.tagText or "") ~= "" then
+		GameTooltip:AddLine("Tags: " .. e.tagText, 0.8, 0.6, 1, true)
+	end
+	if (e.localNote or "") ~= "" then
+		GameTooltip:AddLine("My note: " .. e.localNote, 0.7, 1, 0.7, true)
+	end
+	GameTooltip:AddLine(
+		"Click: profile   Right-click: more options",
+		0.5,
+		0.5,
+		0.5
+	)
 	GameTooltip:Show()
 end
 
@@ -409,9 +434,14 @@ local function buildRow(parent, index, width)
 		GameTooltip:Hide()
 	end)
 	row:SetScript("OnClick", function(self, button)
-		if button == "RightButton" and self.entry then
+		if not self.entry then
+			return
+		end
+		if button == "RightButton" then
 			GameTooltip:Hide()
 			UI.OpenMenu(View.MenuItems(self.entry))
+		else
+			GL.ProfileView.Open(self.entry.guid)
 		end
 	end)
 	row:Hide()
@@ -550,6 +580,11 @@ function View.Build(parent)
 	Alts.Subscribe(function()
 		if panel:IsShown() then
 			View.Reload()
+		end
+	end)
+	Profile.Subscribe(function()
+		if panel:IsShown() then
+			View.Retag()
 		end
 	end)
 

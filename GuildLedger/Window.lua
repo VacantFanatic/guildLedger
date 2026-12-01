@@ -91,6 +91,10 @@ local function build()
 	panels.log = GL.LogView.Build(frame)
 	panels.probe = GL.Probe.BuildPanel(frame)
 
+	frame:SetScript("OnHide", function()
+		GL.ProfileView.Close()
+	end)
+
 	-- Escape closes the window.
 	tinsert(UISpecialFrames, "GuildLedgerWindow")
 	frame:Hide()

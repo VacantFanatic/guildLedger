@@ -69,6 +69,9 @@ function Frame:GetText()
 	return self.text or ""
 end
 RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.5, b = 0.04 } }
+function Frame:HasFocus()
+	return false
+end
 function Frame:GetEffectiveScale()
 	return 1
 end
@@ -217,10 +220,12 @@ for _, f in ipairs({
 	"Alts.lua",
 	"Roster.lua",
 	"Changelog.lua",
+	"Profile.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
 	"LogView.lua",
+	"ProfileView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -802,7 +807,7 @@ for _, e in ipairs(V.GetAll()) do
 	end
 end
 check(
-	#V.MenuItems(main1) == 1 and #V.MenuItems(alt2) == 2,
+	#V.MenuItems(main1) == 2 and #V.MenuItems(alt2) == 3,
 	"row menu offers unlink only for alts"
 )
 ns.UI.OpenMenu(V.MenuItems(alt2))
@@ -1155,6 +1160,200 @@ CL.MarkSeen()
 check(
 	ns.Launcher.button.dot.shown == false,
 	"the launcher dot clears once the log is read"
+)
+
+-- member profile ---------------------------------------------------------
+local P = ns.Profile
+GuildLedgerDB.profiles = {}
+GuildLedgerDB.alts = {}
+
+local okTag, tag = P.AddTag("A", "  Tank  ")
+check(okTag and tag == "tank", "AddTag normalizes case and spacing")
+check(
+	select(2, P.AddTag("A", "TANK")) == "duplicate",
+	"AddTag refuses duplicates"
+)
+check(select(2, P.AddTag("A", "   ")) == "empty", "AddTag refuses empty tags")
+local _, odd = P.AddTag("A", "bad|cffff0000 colour tag that is long")
+check(
+	not odd:find("|", 1, true) and #odd <= P.MAX_TAG_LEN,
+	"AddTag strips colour codes and limits length"
+)
+for i = 1, P.MAX_TAGS do
+	P.AddTag("L", "t" .. i)
+end
+check(
+	select(2, P.AddTag("L", "extra")) == "limit",
+	"AddTag enforces the tag limit"
+)
+P.AddTag("PP", "x")
+check(
+	P.RemoveTag("PP", "x") == true and GuildLedgerDB.profiles.PP == nil,
+	"RemoveTag prunes an empty profile"
+)
+check(P.RemoveTag("PP", "x") == false, "RemoveTag of a missing tag is a no-op")
+P.SetNote("PP", "hello")
+check(GuildLedgerDB.profiles.PP.note == "hello", "SetNote stores the note")
+P.SetNote("PP", "   ")
+check(
+	GuildLedgerDB.profiles.PP == nil,
+	"a blank note clears it and prunes the profile"
+)
+P.SetNote("PP", string.rep("a", 400))
+check(
+	#GuildLedgerDB.profiles.PP.note == P.MAX_NOTE,
+	"SetNote limits the length"
+)
+P.SetNote("PP", "")
+local changed = 0
+P.Subscribe(function()
+	changed = changed + 1
+end)
+P.AddTag("PP", "ping")
+P.SetNote("PP", "n")
+check(changed == 2, "profile listeners are told about tag and note changes")
+P.RemoveTag("PP", "ping")
+P.SetNote("PP", "")
+
+resetLog()
+GuildLedgerDB.alts = {}
+local roster1 = {
+	person("A", "Alpha One", 1, "Officer", 16, "pub note", "off note"),
+	person("B", "Bravo Two", 4, "Initiate", 22),
+}
+roster1[1].online = true
+roster1[1].zone = "Orgrimmar"
+roster1[2].hoursOffline = 96
+scanAt(roster1, 1000)
+roster1[2].rankIndex, roster1[2].rank = 3, "Member"
+scanAt(roster1, 2000)
+roster1[2].rankIndex, roster1[2].rank = 2, "Raider"
+scanAt(roster1, 3000)
+local d = person("D", "Delta Four", 4, "Initiate", 5)
+roster1[3] = d
+scanAt(roster1, 4000)
+
+local mb = P.Build("B", roster1)
+check(
+	mb.name == "Bravo Two"
+		and #mb.rankHistory == 2
+		and mb.rankHistory[1].to == "Raider",
+	"Build: rank history is newest first"
+)
+check(
+	mb.firstSeen == 1000 and mb.joinedAt == nil,
+	"Build: a baseline member has a first-seen date but no join"
+)
+check(
+	P.Build("D", roster1).joinedAt == 4000,
+	"Build: a member seen joining has a join date"
+)
+check(P.Build("nobody", roster1) == nil, "Build: unknown GUID gives nil")
+
+local lb, la = P.Lines(mb), P.Lines(P.Build("A", roster1))
+check(lb.subtitle == "Level 22 Druid - Raider", "Lines: subtitle")
+check(la.status == "Online - Orgrimmar", "Lines: online status shows the zone")
+check(lb.status == "Last seen: 4d ago", "Lines: offline status")
+check(
+	lb.joined == "First seen by GuildLedger: " .. date("%Y-%m-%d", 1000),
+	"Lines: first-seen wording"
+)
+check(
+	P.Lines(P.Build("D", roster1)).joined
+		== "Joined: " .. date("%Y-%m-%d", 4000),
+	"Lines: join date wording"
+)
+check(
+	lb.history[1] == date("%m-%d", 3000) .. "  Member -> Raider  (promoted)",
+	"Lines: rank history entry"
+)
+check(la.history[1] == "No rank changes recorded yet", "Lines: no history")
+check(
+	la.notes[1] == "Note: pub note" and la.notes[2] == "Officer: off note",
+	"Lines: guild notes"
+)
+check(lb.notes[1] == "No guild notes", "Lines: no guild notes")
+check(la.alts == "No alts linked", "Lines: no alts")
+A.Link("B", "A")
+check(
+	P.Lines(P.Build("B", roster1)).alts == "Alt of Alpha One",
+	"Lines: alt of a main"
+)
+check(
+	P.Lines(P.Build("A", roster1)).alts == "Alts: Bravo Two",
+	"Lines: a main lists its alts"
+)
+
+GuildLedgerDB.members["E"] = {
+	name = "Echo Five",
+	level = 30,
+	classFile = "HUNTER",
+	rank = "Member",
+	firstSeen = 500,
+	left = 7000,
+}
+local me = P.Build("E", roster1)
+check(
+	me.inRoster == false and me.class == "Hunter",
+	"Build: a member who left is described from memory"
+)
+check(
+	P.Lines(me).status == "Left the guild " .. date("%Y-%m-%d", 7000),
+	"Lines: left status"
+)
+
+P.AddTag("B", "healer")
+P.SetNote("B", "prefers tue")
+P.Annotate(roster1)
+check(
+	#R.Filter(roster1, { search = "healer" }) == 1,
+	"search matches local tags"
+)
+check(
+	#R.Filter(roster1, { search = "prefers" }) == 1,
+	"search matches local notes"
+)
+
+-- the panel
+local PV = ns.ProfileView
+resetLog()
+V.Reload()
+local shownRow
+for _, f in ipairs(frames) do
+	if rawget(f, "cells") and rawget(f, "entry") and not shownRow then
+		shownRow = f
+	end
+end
+check(shownRow ~= nil, "a roster row is painted")
+shownRow.scripts.OnClick(shownRow, "LeftButton")
+check(
+	PV.Current() == shownRow.entry.guid and GuildLedgerProfile.shown == true,
+	"left-click on a row opens that member's profile"
+)
+P.AddTag(shownRow.entry.guid, "officer")
+check(
+	PV.Current() == shownRow.entry.guid,
+	"tag changes refresh the open profile without closing it"
+)
+PV.Close()
+check(PV.Current() == nil, "Close hides the profile")
+GuildLedgerWindow:Show()
+PV.Open("P1")
+GuildLedgerWindow:Hide()
+check(PV.Current() == nil, "hiding the main window closes the profile")
+CL.Add("joined", "P2", "Great Mog", nil, nil, 9)
+LV.Reload()
+local logRow
+for _, f in ipairs(frames) do
+	if rawget(f, "time") and rawget(f, "entry") and f.scripts.OnMouseUp then
+		logRow = f
+	end
+end
+check(logRow ~= nil, "a log row is painted")
+logRow.scripts.OnMouseUp(logRow)
+check(
+	PV.Current() == logRow.entry.guid,
+	"clicking a log entry opens that member's profile"
 )
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
