@@ -898,6 +898,7 @@ check(
 )
 
 -- a failing button handler is reported, not swallowed
+ns.Probe.BuildPanel(CreateFrame("Frame"))
 local loadBtn
 for _, f in ipairs(frames) do
 	if f.text == "Load instances" then
