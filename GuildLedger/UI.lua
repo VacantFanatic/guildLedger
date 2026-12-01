@@ -788,3 +788,21 @@ function UI.MakeFitBars(parent, barWidth)
 	end
 	return box
 end
+
+------------------------------------------------------------------------
+-- Stat tab
+------------------------------------------------------------------------
+
+-- A button showing a big number over a small caption. Set tab.number's text
+-- and use UI.SetButtonActive to mark the selected one.
+function UI.MakeStatTab(parent, width, height, caption, colour, onClick)
+	local tab = UI.MakeButton(parent, width, onClick, height)
+	tab.number = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	tab.number:SetPoint("TOP", 0, -6)
+	UI.SetColor(tab.number, colour)
+	tab.caption = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	tab.caption:SetPoint("BOTTOM", 0, 6)
+	tab.caption:SetText(caption)
+	UI.SetColor(tab.caption, T.textMuted)
+	return tab
+end

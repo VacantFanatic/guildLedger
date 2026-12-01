@@ -42,6 +42,14 @@ local function initDB()
 	db.alts = db.alts or {}
 	db.altDismissed = db.altDismissed or {}
 	db.profiles = db.profiles or {}
+	db.attendance = db.attendance or {}
+	db.attendance.raids = db.attendance.raids or {}
+	db.attendance.seq = db.attendance.seq or 0
+	if db.attendance.auto == nil then
+		db.attendance.auto = true
+	end
+	db.attendance.window = db.attendance.window or 8
+	db.attendance.view = db.attendance.view or "members"
 	db.roles = db.roles or {}
 	db.roles.size = db.roles.size or 10
 	db.roles.targets = db.roles.targets
@@ -98,6 +106,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Launcher.Init()
 	GL.Changelog.Init()
 	GL.Schedule.Init()
+	GL.Attendance.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

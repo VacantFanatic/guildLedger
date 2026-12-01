@@ -225,6 +225,7 @@ for _, f in ipairs({
 	"Schedule.lua",
 	"Signups.lua",
 	"Roles.lua",
+	"Attendance.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
@@ -233,6 +234,8 @@ for _, f in ipairs({
 	"ScheduleView.lua",
 	"SignupView.lua",
 	"RolesView.lua",
+	"AttendanceView.lua",
+	"RaidView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -3307,6 +3310,543 @@ function RunSpacingTests()
 	)
 end
 RunSpacingTests()
+
+-- attendance -------------------------------------------------------------
+function RunAttendanceTests()
+	local At = ns.Attendance
+	local function invite(guid, name, class, status, extra)
+		local inv = {
+			guid = guid,
+			name = name,
+			classFilename = class,
+			className = class:sub(1, 1) .. class:sub(2):lower(),
+			level = 60,
+			inviteStatus = status,
+			inviteIsMine = false,
+			notes = "",
+			modStatus = "",
+			type = 1,
+		}
+		for k, v in pairs(extra or {}) do
+			inv[k] = v
+		end
+		return inv
+	end
+	local DAY = 1000000
+	local function fresh()
+		GuildLedgerDB.attendance =
+			{ raids = {}, seq = 0, auto = true, window = 8, view = "members" }
+		GuildLedgerDB.log = { entries = {}, seq = 0, seen = 0 }
+	end
+	local function unitsOf(...)
+		local out = {}
+		for _, guid in ipairs({ ... }) do
+			out[#out + 1] = {
+				guid = guid,
+				name = "Name " .. guid,
+				classFile = "DRUID",
+				level = 20,
+			}
+		end
+		return out
+	end
+
+	-- the fake group the game reports
+	local group = { raid = false, members = {} }
+	local function member(guid, name, class, level)
+		return { guid = guid, name = name, class = class, level = level or 20 }
+	end
+	local function unit(token)
+		if token == "player" then
+			return group.members[1]
+		end
+		local kind, n = token:match("^(%a+)(%d+)$")
+		n = tonumber(n)
+		if kind == "raid" then
+			return group.members[n]
+		elseif kind == "party" then
+			return group.members[n + 1]
+		end
+	end
+	IsInGroup = function()
+		return #group.members > 0
+	end
+	IsInRaid = function()
+		return group.raid
+	end
+	GetNumGroupMembers = function()
+		return #group.members
+	end
+	UnitExists = function(t)
+		return unit(t) ~= nil
+	end
+	UnitGUID = function(t)
+		local u = unit(t)
+		return u and u.guid
+	end
+	UnitName = function(t)
+		local u = unit(t)
+		return u and u.name
+	end
+	UnitLevel = function(t)
+		local u = unit(t)
+		return u and u.level
+	end
+	UnitClass = function(t)
+		local u = unit(t)
+		return u and (u.class:sub(1, 1) .. u.class:sub(2):lower()),
+			u and u.class
+	end
+
+	-- recording
+	fresh()
+	local raid, updated = At.Record(unitsOf("A", "B"), {
+		title = "MC",
+		eventId = 7,
+		t = 2 * DAY,
+		signedUp = { A = true, B = true, C = true },
+	})
+	check(
+		raid.id == 1 and updated == false and raid.present.A and raid.present.B,
+		"Record stores a new raid"
+	)
+	check(
+		At.FindByEvent(7) == raid
+			and At.FindByEvent(99) == nil
+			and At.FindByEvent(nil) == nil,
+		"FindByEvent"
+	)
+	local raid2, updated2 = At.Record(
+		unitsOf("D"),
+		{ title = "MC", eventId = 7, t = 2 * DAY, signedUp = { D = true } }
+	)
+	check(
+		raid2 == raid
+			and updated2 == true
+			and raid.present.D
+			and raid.present.A
+			and raid.signedUp.C
+			and raid.signedUp.D,
+		"a second capture adds people and never removes anyone"
+	)
+	At.Record(unitsOf("A"), { title = "Earlier", t = DAY })
+	check(
+		At.Raids()[1].title == "Earlier" and At.Raids()[2].title == "MC",
+		"raids are kept oldest first"
+	)
+	check(
+		At.SetPresent(raid.id, "B", false) == true and raid.present.B == nil,
+		"SetPresent can remove someone"
+	)
+	check(
+		At.SetPresent(
+			raid.id,
+			"C",
+			true,
+			{ name = "Cee", classFile = "MAGE", level = 30 }
+		)
+				== true
+			and raid.present.C.name == "Cee",
+		"SetPresent can add someone"
+	)
+	check(
+		At.SetPresent(999, "C", true) == false,
+		"SetPresent on an unknown raid is refused"
+	)
+	local sum = At.Summary(raid, { A = true, C = true })
+	check(
+		sum.present == 3
+			and sum.inGuild == 2
+			and sum.guests == 1
+			and sum.signedUp == 4,
+		"Summary counts"
+	)
+	check(
+		#sum.absent == 1 and sum.absent[1] == "B",
+		"Summary lists who signed up and did not come"
+	)
+	local heard = 0
+	At.Subscribe(function()
+		heard = heard + 1
+	end)
+	check(
+		At.Delete(raid.id) == true and At.Get(raid.id) == nil and heard == 1,
+		"Delete removes a raid and notifies"
+	)
+	check(At.Delete(raid.id) == false, "Delete of a missing raid is a no-op")
+	fresh()
+	local oldCap = At.CAP
+	At.CAP = 2
+	At.Record(unitsOf("A"), { title = "R1", t = 10 })
+	At.Record(unitsOf("A"), { title = "R2", t = 20 })
+	At.Record(unitsOf("A"), { title = "R3", t = 30 })
+	check(
+		#At.Raids() == 2 and At.Raids()[1].title == "R2",
+		"the oldest raids are dropped past the cap"
+	)
+	At.CAP = oldCap
+
+	-- numbers
+	fresh()
+	local roster = {
+		{ guid = "GA", name = "Alpha", classFile = "WARRIOR", level = 60 },
+		{ guid = "GA2", name = "Alpha Alt", classFile = "MAGE", level = 30 },
+		{ guid = "GB", name = "Bravo", classFile = "PRIEST", level = 60 },
+		{ guid = "GC", name = "Charlie", classFile = "ROGUE", level = 60 },
+	}
+	local joined = { GA = 0, GA2 = 0, GB = 2.5 * DAY, GC = 9 * DAY }
+	local ctx = {
+		alts = { GA2 = "GA" },
+		joinedAt = function(guid)
+			return joined[guid]
+		end,
+	}
+	At.Record(unitsOf("GA"), { title = "R1", t = 1 * DAY })
+	At.Record(unitsOf("GA", "GA2"), { title = "R2", t = 2 * DAY })
+	At.Record(unitsOf("GA", "GB"), { title = "R3", t = 3 * DAY })
+	At.Record(unitsOf("GB", "GA2"), { title = "R4", t = 4 * DAY })
+	local rows, counted = At.Compute(At.Raids(), roster, ctx, {})
+	check(
+		#counted == 4 and #rows == 2,
+		"Compute: members who joined after every raid are left out"
+	)
+	check(
+		rows[1].eligible == 4 and rows[1].attended == 4 and rows[1].pct == 100,
+		"Compute: a raid attended on an alt counts for the main"
+	)
+	local byName = {}
+	for _, r in ipairs(rows) do
+		byName[r.name] = r
+	end
+	check(
+		byName.Bravo.eligible == 2 and byName.Bravo.attended == 2,
+		"Compute: raids before a member joined do not count"
+	)
+	check(
+		byName.Bravo.recent[1] == "na" and byName.Bravo.recent[3] == "yes",
+		"Compute: recent marks raids before joining as not applicable"
+	)
+	check(byName.Alpha.last == 4 * DAY, "Compute: last attended")
+	local split = At.Compute(At.Raids(), roster, ctx, { groupAlts = false })
+	local splitBy = {}
+	for _, r in ipairs(split) do
+		splitBy[r.name] = r
+	end
+	check(
+		splitBy.Alpha.attended == 3
+			and splitBy["Alpha Alt"].attended == 2
+			and splitBy["Alpha Alt"].pct == 50,
+		"Compute: alts count separately when grouping is off"
+	)
+	local recentOnly, recentList =
+		At.Compute(At.Raids(), roster, ctx, { window = 2 })
+	check(
+		#recentList == 2 and recentList[1].title == "R3",
+		"Compute: the window keeps the latest raids"
+	)
+	check(recentOnly[1].eligible == 2, "Compute: rates follow the window")
+	joined.GC = 0
+	local withMiss = At.Compute(At.Raids(), roster, ctx, {})
+	check(
+		withMiss[#withMiss].name == "Charlie" and withMiss[#withMiss].pct == 0,
+		"Compute: someone who never came is last at 0%"
+	)
+
+	-- when somebody joined
+	GuildLedgerDB.members = { X = { firstSeen = 500 }, Y = { firstSeen = 700 } }
+	GuildLedgerDB.log.entries =
+		{ { id = 1, t = 900, kind = "joined", guid = "Y" } }
+	check(
+		At.JoinedAt("Y") == 900
+			and At.JoinedAt("X") == 500
+			and At.JoinedAt("nobody") == 0,
+		"JoinedAt: the log, then first seen, then zero"
+	)
+
+	-- reading the group
+	group.members = {}
+	local none, noneErr = At.ReadGroup()
+	check(
+		none == nil and noneErr == "You are not in a party or raid.",
+		"ReadGroup: not in a group"
+	)
+	group.members = {
+		member("G1", "One", "DRUID"),
+		member("G2", "Two", "MAGE"),
+		member("G3", "Three", "ROGUE"),
+	}
+	local party = At.ReadGroup()
+	check(
+		#party == 3 and party[1].guid == "G1" and party[3].classFile == "ROGUE",
+		"ReadGroup: a party includes you and the others"
+	)
+	group.raid = true
+	local rd = At.ReadGroup()
+	check(
+		#rd == 3 and rd[2].name == "Two",
+		"ReadGroup: a raid is read by raid number"
+	)
+	group.raid = false
+	group.members[2].guid = nil
+	check(
+		#At.ReadGroup() == 2,
+		"ReadGroup: members the game gives no id for are skipped"
+	)
+	group.members[2].guid = "G2"
+
+	fresh()
+	group.members = {}
+	local noRaid, noErr = At.RecordGroup({ title = "X" })
+	check(
+		noRaid == nil and noErr == "You are not in a party or raid.",
+		"RecordGroup: refuses outside a group"
+	)
+	group.members =
+		{ member("G1", "One", "DRUID"), member("G2", "Two", "MAGE") }
+	local made, madeErr, madeUpdated =
+		At.RecordGroup({ title = "Y", eventId = 5 })
+	check(
+		made and madeErr == nil and madeUpdated == false and made.present.G2,
+		"RecordGroup: records the group"
+	)
+	local _, _, again = At.RecordGroup({ title = "Y", eventId = 5 })
+	check(again == true, "RecordGroup: the same event is an update")
+
+	-- auto-record
+	fresh()
+	newCalendar()
+	clockBase = T0
+	put("Auto raid", T0 - 700)
+	group.members =
+		{ member("G1", "One", "DRUID"), member("G2", "Two", "MAGE") }
+	local auto = At.CheckAuto(T0)
+	check(
+		auto
+			and auto.title == "Auto raid"
+			and auto.source == "auto"
+			and auto.present.G1,
+		"CheckAuto records the group ten minutes after the event starts"
+	)
+	check(At.CheckAuto(T0) == nil, "CheckAuto records an event only once")
+	fresh()
+	check(
+		At.NearestEvent(T0).title == "Auto raid",
+		"NearestEvent finds the event around now"
+	)
+	newCalendar()
+	put("Too soon", T0 - 100)
+	check(At.CheckAuto(T0) == nil, "CheckAuto waits ten minutes")
+	newCalendar()
+	put("Auto raid", T0 - 700)
+	GuildLedgerDB.attendance.auto = false
+	check(At.CheckAuto(T0) == nil, "CheckAuto respects the switch")
+	GuildLedgerDB.attendance.auto = true
+	group.members = { member("G1", "One", "DRUID") }
+	check(At.CheckAuto(T0) == nil, "CheckAuto needs at least two people")
+	group.members = {}
+	check(At.CheckAuto(T0) == nil, "CheckAuto needs a group")
+	At.frame.scripts.OnUpdate(At.frame, 31)
+	check(true, "the periodic tick runs without error")
+	clockBase = T0 + 5 * 3600
+	check(
+		At.NearestEvent(T0 + 5 * 3600) == nil,
+		"NearestEvent ignores events hours away"
+	)
+	clockBase = T0
+
+	-- settings
+	fresh()
+	At.CycleWindow()
+	check(GuildLedgerDB.attendance.window == 20, "CycleWindow: 8 to 20")
+	At.CycleWindow()
+	check(GuildLedgerDB.attendance.window == 0, "CycleWindow: 20 to all")
+	At.CycleWindow()
+	check(GuildLedgerDB.attendance.window == 8, "CycleWindow wraps")
+	At.ToggleAuto()
+	check(GuildLedgerDB.attendance.auto == false, "ToggleAuto")
+	At.SetView("raids")
+	check(GuildLedgerDB.attendance.view == "raids", "SetView")
+
+	-- the tab
+	fresh()
+	local AV = ns.AttendanceView
+	GuildLedgerDB.alts = {}
+	ns.Roster.Scan()
+	for _, m in pairs(GuildLedgerDB.members) do
+		m.firstSeen = 0
+	end
+	GuildLedgerDB.log = { entries = {}, seq = 0, seen = 0 }
+	At.Record(unitsOf("P1", "P2"), { title = "First", t = 100 })
+	At.Record(unitsOf("P1"), { title = "Second", t = 200 })
+	AV.Reload()
+	local members = AV.GetMembers()
+	check(
+		members[1].pct == 100
+			and members[1].eligible == 2
+			and members[2].pct == 50,
+		"the tab ranks members by attendance"
+	)
+	check(
+		#AV.GetRaids() == 2 and AV.GetRaids()[1].title == "Second",
+		"the raids list is newest first"
+	)
+	AV.SetView("raids")
+	check(GuildLedgerDB.attendance.view == "raids", "the tab can show raids")
+	AV.SetView("members")
+
+	group.members = {
+		member("P1", "Larien Fallwind", "DRUID"),
+		member("P3", "Irogan Deadhand", "HUNTER"),
+	}
+	newCalendar()
+	put("Tuesday MC", T0 + 600)
+	local okNow = AV.RecordNow()
+	local recorded = At.Raids()[#At.Raids()]
+	check(
+		okNow == true
+			and recorded.title == "Tuesday MC"
+			and recorded.eventId ~= nil,
+		"Record now links the nearby event"
+	)
+	check(
+		At.Raids()[1].title == "First" and #At.Raids() == 3,
+		"Record now adds a raid"
+	)
+	group.members = {}
+	local okNone, errNone = AV.RecordNow()
+	check(
+		okNone == false and errNone == "You are not in a party or raid.",
+		"Record now explains when there is no group"
+	)
+
+	-- the raid panel
+	local RVw = ns.RaidView
+	fresh()
+	group.members = {}
+	local R = At.Record({
+		{
+			guid = "P1",
+			name = "Larien Fallwind",
+			classFile = "DRUID",
+			level = 16,
+		},
+		{
+			guid = "XX",
+			name = "Guest Person",
+			classFile = "MAGE",
+			level = 20,
+		},
+	}, { title = "Raid panel", t = 300, signedUp = { P1 = true, P2 = true } })
+	RVw.Open(R.id)
+	local lists = RVw.GetState().lists
+	check(
+		GuildLedgerRaid.shown == true and RVw.Current() == R.id,
+		"the raid panel opens"
+	)
+	check(
+		#lists.guild == 1 and lists.guild[1].note == "signed up",
+		"present guild members are listed with their sign-up status"
+	)
+	check(
+		#lists.guests == 1 and lists.guests[1].name == "Guest Person",
+		"players outside the guild are guests"
+	)
+	check(
+		#lists.absent == 1
+			and lists.absent[1].name == "Great Mog"
+			and lists.absent[1].action == "add",
+		"no-shows come from the sign-ups"
+	)
+	RVw.Toggle(lists.absent[1])
+	check(
+		R.present.P2 ~= nil and #RVw.GetState().lists.absent == 0,
+		"adding a no-show moves them to present"
+	)
+	for _, row in ipairs(RVw.GetState().lists.guild) do
+		if row.guid == "P1" then
+			RVw.Toggle(row)
+		end
+	end
+	check(R.present.P1 == nil, "removing someone updates the record")
+	RVw.SetFilter(2)
+	check(RVw.GetState().filter == 2, "the raid panel switches lists")
+	RVw.SetFilter(9)
+	check(RVw.GetState().filter == 2, "an unknown tab is ignored")
+	RVw.Delete()
+	check(
+		At.Get(R.id) ~= nil and RVw.GetState().deleteAsked ~= nil,
+		"deleting a raid needs a second click"
+	)
+	RVw.Delete()
+	check(
+		At.Get(R.id) == nil and RVw.Current() == nil,
+		"a confirmed delete removes the raid and closes the panel"
+	)
+	PV.Open("P1")
+	RVw.Open(At.Record(unitsOf("P1"), { title = "Another", t = 400 }).id)
+	check(
+		PV.Current() == nil and GuildLedgerRaid.shown == true,
+		"opening a raid closes other side panels"
+	)
+	GuildLedgerRaid:Hide()
+
+	-- Start raid in the sign-up panel
+	fresh()
+	newCalendar()
+	GuildLedgerDB.schedule.meta = {}
+	local evStart = put("Start me", T0 + 86400)
+	cal.invites = {
+		invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }),
+		invite("P3", "Irogan Deadhand", "HUNTER", 6),
+		invite("P6", "Zed Zero", "ROGUE", 8),
+		invite("P5", "Old Timer", "MAGE", 2),
+	}
+	GuildLedgerDB.alts = {}
+	V.Reload()
+	local SUv = ns.SignupView
+	SUv.Open(evStart)
+	S.OnOpenEvent()
+	group.members = {
+		member("P1", "Larien Fallwind", "DRUID"),
+		member("P3", "Irogan Deadhand", "HUNTER"),
+		member("P4", "Alacer Gloomhaunt", "MAGE"),
+	}
+	SUv.StartRaid()
+	local started = At.FindByEvent(evStart)
+	check(
+		started
+			and started.title == "Start me"
+			and started.present.P4
+			and started.source == "manual",
+		"Start raid records the group against the event"
+	)
+	check(
+		started.signedUp.P1
+			and started.signedUp.P3
+			and started.signedUp.P6
+			and not started.signedUp.P5,
+		"Start raid keeps who had signed up or answered tentative"
+	)
+	check(
+		SUv.GetState().message
+			:find("Recorded attendance for Start me: 3 in the group.", 1, true),
+		"Start raid says what it recorded"
+	)
+	SUv.StartRaid()
+	check(
+		SUv.GetState().message:find("Updated attendance", 1, true)
+			and #At.Raids() == 1,
+		"Start raid again updates instead of adding a second record"
+	)
+	group.members = {}
+	SUv.StartRaid()
+	check(
+		SUv.GetState().message == "You are not in a party or raid.",
+		"Start raid explains when you are not in a group"
+	)
+	GuildLedgerSignups:Hide()
+end
+RunAttendanceTests()
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

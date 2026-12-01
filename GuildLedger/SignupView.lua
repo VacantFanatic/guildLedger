@@ -9,6 +9,7 @@ local _, GL = ...
 local Schedule = GL.Schedule
 local Signups = GL.Signups
 local Roster = GL.Roster
+local Attendance = GL.Attendance
 local UI = GL.UI
 local T = UI.TOKENS
 
@@ -314,6 +315,44 @@ function SignupView.Respond(kind)
 	respond(kind)
 end
 
+-- Records the people in your group as this event's attendance, keeping who
+-- had signed up so the raid record can show no-shows.
+function SignupView.StartRaid()
+	if not (state.data and state.model) then
+		return
+	end
+	local signedUp = {}
+	for _, r in ipairs(state.model.rows) do
+		if (r.group == "yes" or r.group == "maybe") and r.guid then
+			signedUp[r.guid] = true
+		end
+	end
+	local event = state.data.event
+	local title = state.data.info.title or "Raid"
+	local raid, err, updated = Attendance.RecordGroup({
+		eventId = state.eventId,
+		title = title,
+		t = event and event.ts,
+		signedUp = signedUp,
+		source = "manual",
+	})
+	if raid then
+		local count = 0
+		for _ in pairs(raid.present) do
+			count = count + 1
+		end
+		state.message = string.format(
+			"%s attendance for %s: %d in the group.",
+			updated and "Updated" or "Recorded",
+			title,
+			count
+		)
+	else
+		state.message = err
+	end
+	paint()
+end
+
 function SignupView.SetFilter(index)
 	if FILTERS[index] then
 		state.filter = index
@@ -423,11 +462,17 @@ local function buildRow(parent, index)
 	return row
 end
 
--- One of the four stat tabs: a big number over a small caption.
 local function buildTab(parent, index, filter)
-	local tab = UI.MakeButton(parent, TAB_W, function()
-		SignupView.SetFilter(index)
-	end, TAB_H)
+	local tab = UI.MakeStatTab(
+		parent,
+		TAB_W,
+		TAB_H,
+		filter.label,
+		filter.colour,
+		function()
+			SignupView.SetFilter(index)
+		end
+	)
 	tab:SetPoint(
 		"TOPLEFT",
 		parent,
@@ -435,13 +480,6 @@ local function buildTab(parent, index, filter)
 		(index - 1) * (TAB_W + TAB_GAP),
 		0
 	)
-	tab.number = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	tab.number:SetPoint("TOP", 0, -6)
-	UI.SetColor(tab.number, filter.colour)
-	tab.caption = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	tab.caption:SetPoint("BOTTOM", 0, 6)
-	tab.caption:SetText(filter.label)
-	UI.SetColor(tab.caption, T.textMuted)
 	return tab
 end
 
@@ -540,9 +578,14 @@ local function build()
 	ui.message:SetJustifyH("LEFT")
 	UI.SetColor(ui.message, T.warning)
 
-	ui.deleteBtn = UI.MakeButton(frame, 160, SignupView.Delete, 26)
+	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
 	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
-	local refresh = UI.MakeButton(frame, 90, function()
+	local startBtn =
+		UI.MakeButton(frame, 100, SignupView.StartRaid, 26, "primary")
+	startBtn:SetText("Start raid")
+	startBtn:SetPoint("LEFT", ui.deleteBtn, "RIGHT", 8, 0)
+	ui.startBtn = startBtn
+	local refresh = UI.MakeButton(frame, 70, function()
 		reread()
 	end, 26)
 	refresh:SetText("Refresh")
