@@ -80,6 +80,13 @@ function ScheduleView.BuildRows(events, offset)
 	return rows
 end
 
+-- Hides the New event button for ranks that may not create events.
+function ScheduleView.ApplyPermissions()
+	if ui.newBtn then
+		ui.newBtn:SetShown(GL.Permissions.Can("createEvent"))
+	end
+end
+
 function ScheduleView.GetRows()
 	return state.rows
 end
@@ -572,6 +579,7 @@ function ScheduleView.Build(parent)
 
 	local newBtn =
 		UI.MakeButton(panel, 104, ScheduleView.OpenDialog, 24, "primary")
+	ui.newBtn = newBtn
 	newBtn:SetText("+ New event")
 	newBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 	local calBtn = UI.MakeButton(panel, 150, function()

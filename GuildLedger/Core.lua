@@ -66,6 +66,10 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.permissions = db.permissions or {}
+	if db.permissions.enabled == nil then
+		db.permissions.enabled = true
+	end
 	db.log = db.log or {}
 	db.log.entries = db.log.entries or {}
 	db.log.seq = db.log.seq or 0
@@ -79,6 +83,7 @@ local function printHelp()
 	print("  /gl button     show or hide the floating button")
 	print("  /gl lock       lock or unlock dragging the button")
 	print("  /gl reset      move the button back to its default spot")
+	print("  /gl perms      turn hiding features by rank on or off")
 end
 
 SLASH_GUILDLEDGER1 = "/gl"
@@ -93,6 +98,14 @@ SlashCmdList["GUILDLEDGER"] = function(msg)
 		GL.Launcher.SetLocked(not GL.db.launcher.locked)
 	elseif cmd == "reset" then
 		GL.Launcher.ResetPosition()
+	elseif cmd == "perms" then
+		local on = not GL.Permissions.Enabled()
+		GL.Permissions.SetEnabled(on)
+		GL.Print(
+			on and "Hiding features by rank is on."
+				or "Hiding features by rank is off: everything is visible."
+		)
+		GL.Window.Refresh()
 	else
 		printHelp()
 	end

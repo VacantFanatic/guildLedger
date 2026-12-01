@@ -14,14 +14,59 @@ local tabButtons = {}
 local TABS = {
 	{ key = "roster", label = "Roster" },
 	{ key = "alts", label = "Alts" },
-	{ key = "roles", label = "Roles" },
-	{ key = "raids", label = "Raids" },
+	{ key = "roles", label = "Roles", feature = "tabRoles" },
+	{ key = "raids", label = "Raids", feature = "tabRaids" },
 	{ key = "schedule", label = "Schedule" },
 	{ key = "polls", label = "Polls" },
 	{ key = "log", label = "Log" },
 }
 
+local function allowed(tab)
+	return not tab.feature or GL.Permissions.Can(tab.feature)
+end
+
+-- Shows the tabs this character may use, spread across the content width.
+local function layoutTabs()
+	local TAB_GAP = 4
+	local visible = {}
+	for _, tab in ipairs(TABS) do
+		if allowed(tab) then
+			visible[#visible + 1] = tab
+		else
+			tabButtons[tab.key]:Hide()
+			if panels[tab.key] then
+				panels[tab.key]:Hide()
+			end
+		end
+	end
+	local width =
+		math.floor((UI.CONTENT_W - TAB_GAP * (#visible - 1)) / #visible)
+	local previous
+	for _, tab in ipairs(visible) do
+		local b = tabButtons[tab.key]
+		b:SetWidth(width)
+		b:ClearAllPoints()
+		if previous then
+			b:SetPoint("LEFT", previous, "RIGHT", TAB_GAP, 0)
+		else
+			b:SetPoint("TOPLEFT", frame, "TOPLEFT", UI.GUTTER, -44)
+		end
+		b:Show()
+		previous = b
+	end
+end
+
+local function visibleKey(key)
+	for _, tab in ipairs(TABS) do
+		if tab.key == key and allowed(tab) and panels[key] then
+			return key
+		end
+	end
+	return DEFAULT_TAB
+end
+
 local function selectTab(key)
+	key = visibleKey(key)
 	if not panels[key] then
 		key = DEFAULT_TAB
 	end
@@ -51,23 +96,13 @@ local function build()
 	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
 	frame.title:SetText("GuildLedger " .. (GL.version or ""))
 
-	-- Tabs span the content width, edge to edge with the panels below.
-	local TAB_GAP = 4
-	local tabWidth = math.floor((UI.CONTENT_W - TAB_GAP * (#TABS - 1)) / #TABS)
-	local previous
 	for _, tab in ipairs(TABS) do
-		local b = UI.MakeButton(frame, tabWidth, nil, 24)
-		if previous then
-			b:SetPoint("LEFT", previous, "RIGHT", TAB_GAP, 0)
-		else
-			b:SetPoint("TOPLEFT", UI.GUTTER, -44)
-		end
+		local b = UI.MakeButton(frame, 60, nil, 24)
 		b:SetText(tab.label)
 		b:SetScript("OnClick", function()
 			selectTab(tab.key)
 		end)
 		tabButtons[tab.key] = b
-		previous = b
 	end
 
 	panels.roster = GL.RosterView.Build(frame)
@@ -86,6 +121,16 @@ local function build()
 	frame:Hide()
 end
 
+-- Re-applies who sees what, for the open window.
+function Window.Refresh()
+	if frame then
+		layoutTabs()
+		selectTab(GL.db.ui.tab or DEFAULT_TAB)
+		GL.ScheduleView.ApplyPermissions()
+		GL.SignupView.ApplyPermissions()
+	end
+end
+
 function Window.Toggle()
 	if not frame then
 		build()
@@ -94,6 +139,6 @@ function Window.Toggle()
 		frame:Hide()
 	else
 		frame:Show()
-		selectTab(GL.db.ui.tab or DEFAULT_TAB)
+		Window.Refresh()
 	end
 end

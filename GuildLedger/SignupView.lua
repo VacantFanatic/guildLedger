@@ -317,6 +317,13 @@ end
 
 -- Records the people in your group as this event's attendance, keeping who
 -- had signed up so the raid record can show no-shows.
+-- Hides Start raid for ranks that may not record raids.
+function SignupView.ApplyPermissions()
+	if ui.startBtn then
+		ui.startBtn:SetShown(GL.Permissions.Can("startRaid"))
+	end
+end
+
 function SignupView.StartRaid()
 	if not (state.data and state.model) then
 		return
@@ -599,6 +606,7 @@ function SignupView.Open(eventId)
 	if not frame then
 		build()
 	end
+	SignupView.ApplyPermissions()
 	state.eventId, state.data, state.model = eventId, nil, nil
 	state.loading, state.message, state.deleteAsked = true, "", nil
 	state.removing, state.removeMethod = false, 1
