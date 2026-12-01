@@ -4,6 +4,7 @@ local _, GL = ...
 local Roster = GL.Roster
 local Alts = GL.Alts
 local UI = GL.UI
+local T = UI.TOKENS
 local Profile = GL.Profile
 local View = {}
 GL.RosterView = View
@@ -27,10 +28,10 @@ local COLUMNS = {
 }
 
 local LAST_COLORS = {
-	online = { 0.25, 1, 0.25 },
-	warn = { 1, 0.65, 0.2 },
-	bad = { 1, 0.35, 0.35 },
-	default = { 0.7, 0.7, 0.7 },
+	online = T.success,
+	warn = T.warning,
+	bad = T.danger,
+	default = T.textMuted,
 }
 
 local state = {
@@ -83,7 +84,7 @@ local function classColor(e)
 	if c then
 		return { c.r, c.g, c.b }
 	end
-	return { 1, 1, 1 }
+	return T.text
 end
 
 local function altsText(e)
@@ -111,16 +112,12 @@ local function paintRow(row, e)
 	cells.level:SetText(tostring(e.level))
 	cells.rank:SetText(e.rank)
 	cells.zone:SetText(e.zone)
-	setColor(
-		cells.zone,
-		e.online and { 1, 1, 1 } or LAST_COLORS.default,
-		factor
-	)
+	setColor(cells.zone, e.online and T.text or T.textMuted, factor)
 	local text, severity = Roster.LastSeen(e)
 	cells.last:SetText(text)
 	setColor(cells.last, LAST_COLORS[severity or "default"], factor)
 	cells.alts:SetText(altsText(e))
-	setColor(cells.alts, { 0.6, 0.8, 1 }, factor)
+	setColor(cells.alts, T.info, factor)
 	row:Show()
 end
 
@@ -551,7 +548,7 @@ function View.Build(parent)
 	track:SetColorTexture(1, 1, 1, 0.08)
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
 	thumb:SetSize(10, 28)
-	thumb:SetColorTexture(0.8, 0.7, 0.3, 0.8)
+	thumb:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 0.8)
 	slider:SetThumbTexture(thumb)
 	slider:SetMinMaxValues(0, 0)
 	slider:SetScript("OnValueChanged", function(_, value)
@@ -565,7 +562,7 @@ function View.Build(parent)
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
-	ui.footer:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(ui.footer, T.textMuted)
 
 	-- Live updates while the tab is open
 	local events = CreateFrame("Frame")

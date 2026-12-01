@@ -7,19 +7,95 @@ GL.UI = UI
 
 local unpack = table.unpack or unpack
 
+-- Tailwind's palette translated to WoW's 0-1 colour values. One accent
+-- (amber), semantic colours for state, grays for everything else.
+local function hex(h)
+	return {
+		tonumber(h:sub(2, 3), 16) / 255,
+		tonumber(h:sub(4, 5), 16) / 255,
+		tonumber(h:sub(6, 7), 16) / 255,
+	}
+end
+UI.Hex = hex
+
+local function alpha(c, a)
+	return { c[1], c[2], c[3], a }
+end
+UI.Alpha = alpha
+
+local TW = {
+	gray200 = hex("#e5e7eb"),
+	gray300 = hex("#d1d5db"),
+	gray400 = hex("#9ca3af"),
+	gray500 = hex("#6b7280"),
+	gray600 = hex("#4b5563"),
+	gray700 = hex("#374151"),
+	gray800 = hex("#1f2937"),
+	gray900 = hex("#111827"),
+	gray950 = hex("#030712"),
+	amber300 = hex("#fcd34d"),
+	amber400 = hex("#fbbf24"),
+	amber500 = hex("#f59e0b"),
+	amber600 = hex("#d97706"),
+	emerald400 = hex("#34d399"),
+	rose400 = hex("#fb7185"),
+	sky400 = hex("#38bdf8"),
+	violet400 = hex("#a78bfa"),
+}
+UI.TW = TW
+
+-- What the colours mean; views use these names, not raw values.
+UI.TOKENS = {
+	text = TW.gray200, -- primary text
+	textMuted = TW.gray400, -- supporting text
+	textFaint = TW.gray500, -- hints and empty states
+	accent = TW.amber400, -- the one accent
+	success = TW.emerald400,
+	warning = TW.amber500,
+	danger = TW.rose400,
+	info = TW.sky400,
+	tag = TW.violet400,
+	surface = TW.gray900,
+	raised = TW.gray800,
+	border = TW.gray700,
+}
+local T = UI.TOKENS
+
+function UI.SetColor(fontString, rgb, factor)
+	factor = factor or 1
+	fontString:SetTextColor(rgb[1] * factor, rgb[2] * factor, rgb[3] * factor)
+end
+
+-- Fills a texture with an rgb or rgba colour table.
+function UI.Fill(texture, c)
+	texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+end
+
+-- "|cffRRGGBB" for coloured runs inside a string.
+function UI.ColorCode(rgb)
+	return string.format(
+		"|cff%02x%02x%02x",
+		math.floor(rgb[1] * 255 + 0.5),
+		math.floor(rgb[2] * 255 + 0.5),
+		math.floor(rgb[3] * 255 + 0.5)
+	)
+end
+
 local COLORS = {
-	bg = { 0.13, 0.13, 0.17, 0.95 },
-	bgHover = { 0.21, 0.21, 0.27, 0.95 },
-	bgDown = { 0.08, 0.08, 0.11, 0.95 },
-	border = { 0.32, 0.28, 0.17, 1 },
-	borderActive = { 0.85, 0.7, 0.25, 1 },
-	text = { 0.92, 0.88, 0.75 },
-	textActive = { 1, 0.82, 0 },
-	textDisabled = { 0.42, 0.42, 0.42 },
-	primary = { 0.42, 0.3, 0.07, 0.95 },
-	primaryHover = { 0.56, 0.41, 0.1, 0.95 },
-	primaryDown = { 0.3, 0.21, 0.05, 0.95 },
-	panel = { 0.05, 0.05, 0.08, 0.97 },
+	bg = alpha(TW.gray800, 0.95),
+	bgHover = alpha(TW.gray700, 0.95),
+	bgDown = alpha(TW.gray900, 0.95),
+	border = TW.gray700,
+	borderStrong = TW.gray600,
+	borderActive = TW.amber500,
+	text = TW.gray200,
+	textActive = TW.amber300,
+	textDisabled = TW.gray600,
+	primary = alpha(TW.amber500, 0.95),
+	primaryHover = alpha(TW.amber400, 0.95),
+	primaryDown = alpha(TW.amber600, 0.95),
+	primaryText = TW.gray950,
+	panel = alpha(TW.gray900, 0.97),
 }
 UI.COLORS = COLORS
 
@@ -35,7 +111,7 @@ local function paintButton(b)
 	elseif b.style == "primary" then
 		bg = b.down and c.primaryDown
 			or (b.hover and c.primaryHover or c.primary)
-		border, text = c.borderActive, c.textActive
+		border, text = c.primaryHover, c.primaryText
 	else
 		bg = b.down and c.bgDown or (b.hover and c.bgHover or c.bg)
 		border = (b.active or b.hover) and c.borderActive or c.border
@@ -100,43 +176,42 @@ end
 -- Text input
 ------------------------------------------------------------------------
 
--- Uses the standard input template when it exists, otherwise a plain box.
-function UI.MakeEditBox(parent, width)
-	local ok, box =
-		pcall(CreateFrame, "EditBox", nil, parent, "InputBoxTemplate")
-	if not ok then
-		box = CreateFrame("EditBox", nil, parent)
-		local bg = box:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(0, 0, 0, 0.5)
-		if ChatFontNormal then
-			box:SetFontObject(ChatFontNormal)
-		else
-			box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
-		end
-		box:SetTextInsets(6, 6, 0, 0)
-	end
-	box:SetSize(width, 22)
+-- A flat input: dark field, quiet edge that lights up with focus.
+local function styleInput(box)
+	local border = box:CreateTexture(nil, "BACKGROUND")
+	border:SetAllPoints()
+	UI.Fill(border, COLORS.border)
+	local bg = box:CreateTexture(nil, "BORDER")
+	bg:SetPoint("TOPLEFT", 1, -1)
+	bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	UI.Fill(bg, alpha(TW.gray950, 0.6))
+	box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	box:SetTextColor(T.text[1], T.text[2], T.text[3])
 	box:SetAutoFocus(false)
+	box:HookScript("OnEditFocusGained", function()
+		UI.Fill(border, COLORS.borderActive)
+	end)
+	box:HookScript("OnEditFocusLost", function()
+		UI.Fill(border, COLORS.border)
+	end)
+end
+
+function UI.MakeEditBox(parent, width)
+	local box = CreateFrame("EditBox", nil, parent)
+	styleInput(box)
+	box:SetTextInsets(8, 8, 0, 0)
+	box:SetSize(width, 24)
 	box:SetMaxLetters(40)
 	return box
 end
 
--- A multi-line text box with a plain dark background.
+-- A multi-line text box in the same style.
 function UI.MakeTextArea(parent, width, height)
 	local box = CreateFrame("EditBox", nil, parent)
-	local bg = box:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0, 0, 0, 0.5)
+	styleInput(box)
 	box:SetMultiLine(true)
-	if ChatFontNormal then
-		box:SetFontObject(ChatFontNormal)
-	else
-		box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
-	end
-	box:SetTextInsets(6, 6, 4, 4)
+	box:SetTextInsets(8, 8, 6, 6)
 	box:SetSize(width, height)
-	box:SetAutoFocus(false)
 	box:SetScript("OnEscapePressed", function(self)
 		self:ClearFocus()
 	end)
@@ -253,7 +328,7 @@ local function popupFrame(name, width, height)
 	frame:EnableMouse(true)
 	local border = frame:CreateTexture(nil, "BACKGROUND")
 	border:SetAllPoints()
-	border:SetColorTexture(unpack(COLORS.borderActive))
+	border:SetColorTexture(unpack(COLORS.borderStrong))
 	local bg = frame:CreateTexture(nil, "BORDER")
 	bg:SetPoint("TOPLEFT", 1, -1)
 	bg:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -417,7 +492,7 @@ function UI.MakeDropdown(parent, width, getItems, onSelect)
 	local arrow = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	arrow:SetPoint("RIGHT", -8, 0)
 	arrow:SetText("v")
-	arrow:SetTextColor(unpack(COLORS.borderActive))
+	arrow:SetTextColor(unpack(T.textMuted))
 	if getItems then
 		b:SetScript("OnClick", function()
 			UI.OpenDropdownList(b, getItems(), b.selectedValue, function(item)
@@ -512,7 +587,7 @@ local function paintDates()
 					sameDay(dp.today, dp.year, dp.month, day)
 					and not btn.active
 				then
-					btn:GetFontString():SetTextColor(0.5, 0.8, 1)
+					btn:GetFontString():SetTextColor(unpack(T.info))
 				end
 				btn:Show()
 			else
@@ -573,7 +648,7 @@ local function buildPicker()
 		fs:SetPoint("TOPLEFT", 8 + (i - 1) * DAY_W, -38)
 		fs:SetWidth(DAY_W)
 		fs:SetText(label)
-		fs:SetTextColor(0.6, 0.6, 0.6)
+		fs:SetTextColor(unpack(T.textFaint))
 	end
 	picker.days = {}
 	for row = 1, 6 do

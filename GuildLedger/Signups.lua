@@ -113,6 +113,8 @@ function Signups.RoleFit(needs, have)
 			need = need,
 			have = got,
 			short = math.max(0, need - got),
+			-- how full the bar is, 0 to 1
+			fraction = need > 0 and math.min(1, got / need) or 1,
 		}
 	end
 	return rows

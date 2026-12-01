@@ -87,7 +87,7 @@ local function buildMenu()
 	menu:SetClampedToScreen(true)
 	menu.bg = menu:CreateTexture(nil, "BACKGROUND")
 	menu.bg:SetAllPoints()
-	menu.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+	GL.UI.Fill(menu.bg, GL.UI.COLORS.panel)
 
 	menu.lock = makeMenuItem(menu, 1, function()
 		Launcher.SetLocked(not cfg().locked)

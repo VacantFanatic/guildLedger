@@ -4,6 +4,7 @@ local _, GL = ...
 local Schedule = GL.Schedule
 local Instances = GL.Instances
 local UI = GL.UI
+local T = UI.TOKENS
 
 local ScheduleView = {}
 GL.ScheduleView = ScheduleView
@@ -332,7 +333,7 @@ local function buildDialog()
 	colon:SetPoint("TOPLEFT", 140, -194)
 	colon:SetText(":")
 	local timeHint = labelAt(frame, "calendar time, 24-hour", 196, -194)
-	timeHint:SetTextColor(0.5, 0.5, 0.5)
+	UI.SetColor(timeHint, T.textFaint)
 
 	labelAt(frame, "Repeat", 14, -228)
 	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
@@ -363,13 +364,13 @@ local function buildDialog()
 	dialog.info:SetPoint("TOPLEFT", 14, -362)
 	dialog.info:SetWidth(352)
 	dialog.info:SetJustifyH("LEFT")
-	dialog.info:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(dialog.info, T.textMuted)
 
 	dialog.error = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	dialog.error:SetPoint("TOPLEFT", 14, -408)
 	dialog.error:SetWidth(352)
 	dialog.error:SetJustifyH("LEFT")
-	dialog.error:SetTextColor(1, 0.35, 0.35)
+	UI.SetColor(dialog.error, T.danger)
 
 	local create = UI.MakeButton(frame, 120, ScheduleView.Submit, 26, "primary")
 	create:SetText("Create event")
@@ -562,11 +563,11 @@ function ScheduleView.Build(parent)
 
 	ui.info = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.info:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -34)
-	ui.info:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(ui.info, T.textMuted)
 
 	ui.pendingText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ui.pendingText:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
-	ui.pendingText:SetTextColor(1, 0.82, 0)
+	UI.SetColor(ui.pendingText, T.accent)
 	ui.nextBtn = UI.MakeButton(panel, 100, function()
 		Schedule.CreateNext()
 	end, 24, "primary")
@@ -587,7 +588,7 @@ function ScheduleView.Build(parent)
 	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -98)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
-	ui.empty:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(ui.empty, T.textMuted)
 	ui.empty:SetText(
 		"No guild events in the next 30 days. Create one with + New event, "
 			.. "or press Refresh if you just opened the game."
@@ -596,13 +597,13 @@ function ScheduleView.Build(parent)
 	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
 	ui.scan:SetWidth(560)
 	ui.scan:SetJustifyH("LEFT")
-	ui.scan:SetTextColor(0.5, 0.5, 0.5)
+	UI.SetColor(ui.scan, T.textFaint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
 	ui.status:SetWidth(PANEL_WIDTH - 8)
 	ui.status:SetJustifyH("LEFT")
-	ui.status:SetTextColor(0.6, 0.9, 0.6)
+	UI.SetColor(ui.status, T.success)
 
 	panel:SetScript("OnShow", function()
 		Schedule.RequestData()

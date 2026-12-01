@@ -3,6 +3,7 @@ local _, GL = ...
 
 local Changelog = GL.Changelog
 local UI = GL.UI
+local T = UI.TOKENS
 
 local LogView = {}
 GL.LogView = LogView
@@ -13,15 +14,15 @@ local PANEL_WIDTH = 612 -- window width 640 minus the panel margins
 local WHEEL_STEP = 3
 
 local KIND_COLORS = {
-	joined = { 0.4, 1, 0.4 },
-	rejoined = { 0.4, 1, 0.4 },
-	left = { 1, 0.4, 0.4 },
-	promoted = { 0.5, 0.8, 1 },
-	demoted = { 1, 0.65, 0.2 },
-	level = { 0.8, 0.8, 0.8 },
-	renamed = { 1, 0.9, 0.4 },
-	note = { 0.9, 0.9, 0.6 },
-	officerNote = { 0.6, 0.85, 1 },
+	joined = T.success,
+	rejoined = T.success,
+	left = T.danger,
+	promoted = T.info,
+	demoted = T.warning,
+	level = T.textMuted,
+	renamed = UI.TW.amber300,
+	note = UI.TW.gray300,
+	officerNote = T.info,
 }
 
 local state = { category = 1, offset = 0, rows = {} }
@@ -42,7 +43,7 @@ local function paint()
 			row.entry = e
 			row.time:SetText(date("%m-%d %H:%M", e.t))
 			row.text:SetText(Changelog.Describe(e))
-			local c = KIND_COLORS[e.kind] or { 1, 1, 1 }
+			local c = KIND_COLORS[e.kind] or T.text
 			row.text:SetTextColor(c[1], c[2], c[3])
 			row:Show()
 		else
@@ -122,7 +123,7 @@ local function buildRow(parent, index)
 	row.time:SetPoint("LEFT", 4, 0)
 	row.time:SetWidth(90)
 	row.time:SetJustifyH("LEFT")
-	row.time:SetTextColor(0.6, 0.6, 0.6)
+	UI.SetColor(row.time, T.textFaint)
 	row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	row.text:SetPoint("LEFT", 100, 0)
 	row.text:SetWidth(PANEL_WIDTH - 110)
@@ -161,7 +162,7 @@ function LogView.Build(parent)
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", ui.filterBtn, "RIGHT", 10, 0)
 	hint:SetText("Click an entry to open that member. Hover for details.")
-	hint:SetTextColor(0.6, 0.6, 0.6)
+	UI.SetColor(hint, T.textFaint)
 
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -34)
@@ -179,11 +180,11 @@ function LogView.Build(parent)
 			.. "joins, leaves, rank changes, level-ups and note edits are "
 			.. "recorded from then on, even while this window is closed."
 	)
-	ui.empty:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(ui.empty, T.textMuted)
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)
-	ui.footer:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(ui.footer, T.textMuted)
 
 	panel:SetScript("OnShow", function()
 		LogView.Reload()

@@ -5,6 +5,7 @@ local Profile = GL.Profile
 local Alts = GL.Alts
 local Changelog = GL.Changelog
 local UI = GL.UI
+local T = UI.TOKENS
 
 local ProfileView = {}
 GL.ProfileView = ProfileView
@@ -27,7 +28,7 @@ local function classColor(classFile)
 	if c then
 		return c.r, c.g, c.b
 	end
-	return 1, 1, 1
+	return T.text[1], T.text[2], T.text[3]
 end
 
 ------------------------------------------------------------------------
@@ -128,9 +129,9 @@ local function build()
 
 	ui.title = text("GameFontNormalLarge")
 	ui.subtitle = text("GameFontHighlight", 2)
-	ui.status = text("GameFontHighlightSmall", 6, { 0.7, 0.9, 0.7 })
-	ui.joined = text("GameFontHighlightSmall", 2, { 0.7, 0.7, 0.7 })
-	ui.alts = text("GameFontHighlight", 10, { 0.6, 0.8, 1 })
+	ui.status = text("GameFontHighlightSmall", 6, T.success)
+	ui.joined = text("GameFontHighlightSmall", 2, T.textMuted)
+	ui.alts = text("GameFontHighlight", 10, T.info)
 
 	local function heading(label, gap)
 		text("GameFontNormalSmall", gap):SetText(label)
@@ -140,7 +141,7 @@ local function build()
 	ui.history = text("GameFontHighlightSmall", 4)
 
 	heading("Guild notes", 10)
-	ui.notes = text("GameFontHighlightSmall", 4, { 0.9, 0.9, 0.6 })
+	ui.notes = text("GameFontHighlightSmall", 4, T.text)
 
 	heading("Tags (click a tag to remove it)", 10)
 	local tagArea = CreateFrame("Frame", nil, frame)
@@ -167,7 +168,7 @@ local function build()
 		tagArea:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.noTags:SetPoint("TOPLEFT", 2, -4)
 	ui.noTags:SetText("No tags yet")
-	ui.noTags:SetTextColor(0.5, 0.5, 0.5)
+	UI.SetColor(ui.noTags, T.textFaint)
 
 	ui.tagBox = UI.MakeEditBox(frame, 180)
 	ui.tagBox:SetPoint("TOPLEFT", tagArea, "BOTTOMLEFT", 0, -6)

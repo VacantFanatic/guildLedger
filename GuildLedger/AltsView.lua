@@ -4,6 +4,7 @@ local _, GL = ...
 local Alts = GL.Alts
 local Roster = GL.Roster
 local UI = GL.UI
+local T = UI.TOKENS
 
 local AltsView = {}
 GL.AltsView = AltsView
@@ -102,11 +103,11 @@ local function paint()
 			row.model = m
 			row.label:SetText(m.text)
 			if m.kind == "header" then
-				row.label:SetTextColor(1, 0.82, 0)
+				UI.SetColor(row.label, T.accent)
 			elseif m.kind == "note" then
-				row.label:SetTextColor(0.6, 0.6, 0.6)
+				UI.SetColor(row.label, T.textFaint)
 			else
-				row.label:SetTextColor(1, 1, 1)
+				UI.SetColor(row.label, T.text)
 			end
 			if m.kind == "suggestion" then
 				row.primary:SetText("Accept")
@@ -200,7 +201,7 @@ function AltsView.Build(parent)
 	intro:SetText(
 		"Alt links are stored in this addon only. Your guild notes are not changed."
 	)
-	intro:SetTextColor(0.7, 0.7, 0.7)
+	UI.SetColor(intro, T.textMuted)
 
 	local acceptAll = UI.MakeButton(panel, 190, acceptAllHigh)
 	acceptAll:SetText("Accept all full-name matches")
@@ -306,7 +307,7 @@ local function buildPicker()
 	picker:EnableMouseWheel(true)
 	local bg = picker:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
-	bg:SetColorTexture(0.05, 0.05, 0.08, 0.97)
+	UI.Fill(bg, UI.COLORS.panel)
 
 	picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	picker.title:SetPoint("TOPLEFT", 12, -12)

@@ -7,6 +7,7 @@ local Schedule = GL.Schedule
 local Signups = GL.Signups
 local Roster = GL.Roster
 local UI = GL.UI
+local T = UI.TOKENS
 
 local SignupView = {}
 GL.SignupView = SignupView
@@ -30,7 +31,8 @@ local ANSWERS = {
 	{ kind = "decline", label = "Decline", group = "no" },
 }
 
-local GREEN, ORANGE = "|cff40ff40", "|cffffa030"
+local BAR_W, BAR_H, BAR_ROW = 180, 8, 18
+local FIT_H = 3 * BAR_ROW
 
 local frame
 local ui = { rows = {}, answerBtns = {} }
@@ -52,7 +54,7 @@ local function classColor(classFile)
 	if c then
 		return c.r, c.g, c.b
 	end
-	return 1, 1, 1
+	return T.text[1], T.text[2], T.text[3]
 end
 
 ------------------------------------------------------------------------
@@ -136,25 +138,42 @@ local function maxOffset()
 	return math.max(0, #state.rows - VISIBLE)
 end
 
-local function fitText(model)
+-- The line under the role bars: what is missing or unknown.
+function SignupView.FitNote(model)
 	if not model.fit then
 		return "No role needs are set on this event."
 	end
-	local parts = {}
-	for _, r in ipairs(model.fit) do
-		local colour = r.short == 0 and GREEN or ORANGE
-		parts[#parts + 1] =
-			string.format("%s%s %d/%d|r", colour, r.label, r.have, r.need)
-	end
-	local text = table.concat(parts, "   ")
 	if model.roles.unassigned > 0 then
-		text = text
-			.. string.format(
-				"\n%d without a known role. Tag them tank, healer or dps in their profile.",
-				model.roles.unassigned
-			)
+		return string.format(
+			"%d without a known role. Tag them tank, healer or dps in their profile.",
+			model.roles.unassigned
+		)
 	end
-	return text
+	return ""
+end
+
+local function paintFit(model)
+	if not (model and model.fit) then
+		ui.fitBox:Hide()
+		ui.fitBox:SetHeight(1)
+		return
+	end
+	ui.fitBox:Show()
+	ui.fitBox:SetHeight(FIT_H)
+	for i, r in ipairs(model.fit) do
+		local w = ui.fitRows[i]
+		local colour = r.short == 0 and T.success or T.warning
+		w.label:SetText(r.label)
+		w.count:SetText(string.format("%d/%d", r.have, r.need))
+		UI.SetColor(w.count, colour)
+		UI.Fill(w.fill, colour)
+		if r.fraction > 0 then
+			w.fill:SetWidth(math.max(1, BAR_W * r.fraction))
+			w.fill:Show()
+		else
+			w.fill:Hide()
+		end
+	end
 end
 
 local function paint()
@@ -165,6 +184,7 @@ local function paint()
 		ui.desc:SetText("")
 		ui.counts:SetText(state.loading and "Loading sign-ups..." or "")
 		ui.fit:SetText("")
+		paintFit(nil)
 		ui.mine:SetText("")
 		for _, b in pairs(ui.answerBtns) do
 			b:Disable()
@@ -197,7 +217,8 @@ local function paint()
 			#model.notSignedUp
 		)
 	)
-	ui.fit:SetText(fitText(model))
+	paintFit(model)
+	ui.fit:SetText(SignupView.FitNote(model))
 
 	local mine = model.mine
 	if mine then
@@ -399,9 +420,37 @@ local function build()
 
 	ui.title = text("GameFontNormalLarge", 0, INNER - 24)
 	ui.when = text("GameFontHighlight", 2)
-	ui.desc = text("GameFontHighlightSmall", 4, INNER, { 0.7, 0.7, 0.7 })
-	ui.counts = text("GameFontHighlight", 10, INNER, { 1, 0.82, 0 })
-	ui.fit = text("GameFontHighlightSmall", 6)
+	ui.desc = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
+	ui.counts = text("GameFontHighlight", 10, INNER, T.accent)
+	ui.fitBox = CreateFrame("Frame", nil, frame)
+	ui.fitBox:SetSize(INNER, FIT_H)
+	ui.fitBox:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -8)
+	last = ui.fitBox
+	ui.fitRows = {}
+	for i = 1, 3 do
+		local y = -(i - 1) * BAR_ROW
+		local w = {}
+		w.label =
+			ui.fitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		w.label:SetPoint("TOPLEFT", 0, y - 2)
+		w.label:SetWidth(56)
+		w.label:SetJustifyH("LEFT")
+		UI.SetColor(w.label, T.textMuted)
+		w.track = ui.fitBox:CreateTexture(nil, "BACKGROUND")
+		w.track:SetPoint("TOPLEFT", 60, y - 4)
+		w.track:SetSize(BAR_W, BAR_H)
+		UI.Fill(w.track, UI.Alpha(UI.TW.gray700, 0.8))
+		w.fill = ui.fitBox:CreateTexture(nil, "ARTWORK")
+		w.fill:SetPoint("TOPLEFT", w.track, "TOPLEFT", 0, 0)
+		w.fill:SetSize(1, BAR_H)
+		w.count =
+			ui.fitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		w.count:SetPoint("TOPLEFT", 60 + BAR_W + 8, y - 2)
+		w.count:SetWidth(60)
+		w.count:SetJustifyH("LEFT")
+		ui.fitRows[i] = w
+	end
+	ui.fit = text("GameFontHighlightSmall", 4, INNER, T.textMuted)
 	ui.mine = text("GameFontHighlight", 10)
 
 	local anchor = ui.mine
@@ -445,7 +494,7 @@ local function build()
 	ui.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 48)
 	ui.message:SetWidth(INNER)
 	ui.message:SetJustifyH("LEFT")
-	ui.message:SetTextColor(0.9, 0.8, 0.5)
+	UI.SetColor(ui.message, T.warning)
 
 	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
 	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 12)
