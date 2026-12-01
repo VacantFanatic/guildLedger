@@ -1,4 +1,4 @@
--- Main window: tab bar plus panels (Roster, Alts, Probe).
+-- Main window: tab bar plus one panel per tab.
 local _, GL = ...
 
 local UI = GL.UI
@@ -19,7 +19,6 @@ local TABS = {
 	{ key = "schedule", label = "Schedule" },
 	{ key = "polls", label = "Polls" },
 	{ key = "log", label = "Log" },
-	{ key = "probe", label = "Probe" },
 }
 
 local function selectTab(key)
@@ -78,7 +77,6 @@ local function build()
 	panels.schedule = GL.ScheduleView.Build(frame)
 	panels.polls = GL.PollsView.Build(frame)
 	panels.log = GL.LogView.Build(frame)
-	panels.probe = GL.Probe.BuildPanel(frame)
 
 	frame:SetScript("OnHide", function()
 		UI.CloseSidecar()
