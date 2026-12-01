@@ -73,6 +73,10 @@ function Roster.Remember(list, now)
 		m.rank = e.rank
 		m.rankIndex = e.rankIndex
 		m.lastScan = now
+		m.classFile = e.classFile
+		m.note = e.note
+		m.officerNote = e.officerNote
+		m.missing, m.missingSince, m.left = nil, nil, nil
 	end
 end
 
@@ -84,6 +88,11 @@ function Roster.Scan()
 		if e then
 			list[#list + 1] = e
 		end
+	end
+	-- The change log compares against the remembered members, so it must
+	-- run before Remember overwrites them.
+	if GL.Changelog then
+		GL.Changelog.Process(list)
 	end
 	Roster.Remember(list)
 	return list

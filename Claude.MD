@@ -2,7 +2,7 @@
 
 Personal guild management addon for WoW: Forever (realmless; member key is `Name-Surname`).
 
-Plan: see `docs/PLAN.md`. Status: 0.0.5 has the launcher, roster view, alt linking (local store, note suggestions, grouping) and the probe tab. Next: change log, member profile, scheduler.
+Plan: see `docs/PLAN.md`. Status: 0.0.6 has the launcher, roster view, alt linking, change log (background scan, Log tab) and the probe tab. Next: member profile, scheduler.
 
 ## Rules
 

@@ -41,6 +41,10 @@ local function initDB()
 	db.members = db.members or {}
 	db.alts = db.alts or {}
 	db.altDismissed = db.altDismissed or {}
+	db.log = db.log or {}
+	db.log.entries = db.log.entries or {}
+	db.log.seq = db.log.seq or 0
+	db.log.seen = db.log.seen or 0
 	GL.db = db
 end
 
@@ -78,6 +82,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.version = readVersion()
 	initDB()
 	GL.Launcher.Init()
+	GL.Changelog.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

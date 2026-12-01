@@ -216,9 +216,11 @@ for _, f in ipairs({
 	"UI.lua",
 	"Alts.lua",
 	"Roster.lua",
+	"Changelog.lua",
 	"Launcher.lua",
 	"RosterView.lua",
 	"AltsView.lua",
+	"LogView.lua",
 	"Window.lua",
 	"Probe.lua",
 }) do
@@ -904,6 +906,255 @@ check(
 check(
 	logTail[#logTail - 1]:find("Load instances clicked", 1, true) ~= nil,
 	"every click is logged"
+)
+
+-- change log -------------------------------------------------------------
+local CL = ns.Changelog
+local function resetLog()
+	GuildLedgerDB.members = {}
+	GuildLedgerDB.log = { entries = {}, seq = 0, seen = 0 }
+end
+local function person(guid, name, rankIndex, rank, level, note, officer)
+	return {
+		guid = guid,
+		name = name,
+		rankIndex = rankIndex,
+		rank = rank,
+		level = level,
+		class = "Druid",
+		classFile = "DRUID",
+		note = note or "",
+		officerNote = officer or "",
+		zone = "",
+		online = false,
+	}
+end
+-- One scan as the addon does it: diff first, then remember.
+local function scanAt(list, now)
+	local added = CL.Process(list, now)
+	R.Remember(list, now)
+	return added
+end
+local function kinds()
+	local out = {}
+	for _, e in ipairs(CL.Entries()) do
+		out[#out + 1] = e.kind
+	end
+	return table.concat(out, ",")
+end
+
+resetLog()
+local pa = person("A", "Alpha One", 4, "Initiate", 10)
+local pb = person("B", "Bravo Two", 4, "Initiate", 20)
+local pc = person("C", "Charlie Three", 4, "Initiate", 30)
+check(
+	scanAt({ pa, pb, pc }, 1000) == 0 and #CL.Entries() == 0,
+	"first scan is a baseline and records nothing"
+)
+check(scanAt({ pa, pb, pc }, 1100) == 0, "an unchanged scan records nothing")
+
+local pd = person("D", "Delta Four", 4, "Initiate", 5)
+scanAt({ pa, pb, pc, pd }, 2000)
+check(
+	kinds() == "joined" and CL.Entries()[1].name == "Delta Four",
+	"a new GUID is recorded as a join"
+)
+scanAt({ pa, pb, pc, pd }, 2100)
+check(#CL.Entries() == 1, "the same join is not recorded twice")
+
+pb.rankIndex, pb.rank = 2, "Raider"
+scanAt({ pa, pb, pc, pd }, 2200)
+check(kinds() == "joined,promoted", "a lower rank index is a promotion")
+check(
+	CL.Entries()[2].from == "Initiate" and CL.Entries()[2].to == "Raider",
+	"promotion keeps old and new rank names"
+)
+pb.rankIndex, pb.rank = 3, "Member"
+scanAt({ pa, pb, pc, pd }, 2300)
+check(kinds() == "joined,promoted,demoted", "a higher rank index is a demotion")
+
+pa.level = 13
+scanAt({ pa, pb, pc, pd }, 2400)
+check(
+	CL.Entries()[4].kind == "level"
+		and CL.Entries()[4].from == 10
+		and CL.Entries()[4].to == 13,
+	"level-ups are coalesced into one entry"
+)
+
+pc.name = "Charlie Renamed"
+scanAt({ pa, pb, pc, pd }, 2500)
+check(
+	CL.Entries()[5].kind == "renamed"
+		and CL.Entries()[5].from == "Charlie Three",
+	"a changed name for the same GUID is a rename"
+)
+
+pa.note = "Cailas Alt"
+scanAt({ pa, pb, pc, pd }, 2600)
+check(
+	CL.Entries()[6].kind == "note" and CL.Entries()[6].to == "Cailas Alt",
+	"public note edits are recorded"
+)
+pa.officerNote = "watch loot"
+scanAt({ pa, pb, pc, pd }, 2700)
+check(CL.Entries()[7].kind == "officerNote", "officer note edits are recorded")
+
+-- members saved by older versions have no stored notes: no false note edits
+GuildLedgerDB.members["B"].note = nil
+GuildLedgerDB.members["B"].officerNote = nil
+pb.note = "hello"
+local before = #CL.Entries()
+scanAt({ pa, pb, pc, pd }, 2800)
+check(
+	#CL.Entries() == before,
+	"records without stored notes are filled silently"
+)
+check(
+	GuildLedgerDB.members["B"].note == "hello",
+	"the note is remembered for next time"
+)
+
+-- leaving needs time and repeated scans
+local base = #CL.Entries()
+scanAt({ pa, pb, pd }, 3000)
+check(#CL.Entries() == base, "a first missing scan is not a leave")
+scanAt({ pa, pb, pd }, 3050)
+check(#CL.Entries() == base, "a leave inside the grace period is not reported")
+scanAt({ pa, pb, pd }, 3200)
+check(
+	#CL.Entries() == base + 1 and CL.Entries()[base + 1].kind == "left",
+	"missing long enough is a leave"
+)
+scanAt({ pa, pb, pd }, 3300)
+check(#CL.Entries() == base + 1, "a leave is only recorded once")
+scanAt({ pa, pb, pc, pd }, 4000)
+check(
+	CL.Entries()[base + 2].kind == "rejoined",
+	"coming back is recorded as a rejoin"
+)
+check(
+	GuildLedgerDB.members["C"].left == nil
+		and GuildLedgerDB.members["C"].missing == nil,
+	"returning clears the missing markers"
+)
+
+-- an incomplete roster must not look like mass departures
+local guardBase = #CL.Entries()
+scanAt({ pa }, 5000)
+scanAt({ pa }, 5200)
+scanAt({ pa }, 5400)
+check(
+	#CL.Entries() == guardBase and GuildLedgerDB.members["D"].missing == nil,
+	"a tiny scan is ignored for leave detection"
+)
+
+-- cap
+resetLog()
+for i = 1, CL.CAP + 5 do
+	CL.Add("joined", "G" .. i, "Name " .. i, nil, nil, i)
+end
+check(
+	#CL.Entries() == CL.CAP and CL.Entries()[1].id == 6,
+	"the log keeps only the newest entries"
+)
+
+-- descriptions, filtering, unseen counter
+check(
+	CL.Describe({ kind = "joined", name = "Zed" }) == "Zed joined the guild",
+	"Describe: join"
+)
+check(
+	CL.Describe({ kind = "promoted", name = "Zed", from = "A", to = "B" })
+		== "Zed promoted: A -> B",
+	"Describe: promotion"
+)
+check(
+	CL.Describe({ kind = "level", name = "Zed", from = 4, to = 7 })
+		== "Zed reached level 7 (was 4)",
+	"Describe: level"
+)
+check(
+	CL.Describe({ kind = "renamed", name = "New", from = "Old", to = "New" })
+		== "Old was renamed to New",
+	"Describe: rename"
+)
+check(
+	CL.Describe({ kind = "note", name = "Zed", from = "", to = "hi" })
+		== 'Zed note: "(empty)" -> "hi"',
+	"Describe: empty notes are labelled"
+)
+local long = string.rep("x", 100)
+check(
+	#CL.Describe({ kind = "note", name = "Z", from = "", to = long }) < 100,
+	"Describe: long notes are shortened"
+)
+
+resetLog()
+CL.Add("joined", "A", "Alpha", nil, nil, 1)
+CL.Add("level", "A", "Alpha", 1, 2, 2)
+CL.Add("promoted", "A", "Alpha", "x", "y", 3)
+CL.Add("note", "A", "Alpha", "", "n", 4)
+check(
+	#CL.Filtered("all") == 4 and CL.Filtered("all")[1].kind == "note",
+	"Filtered: newest first"
+)
+check(
+	#CL.Filtered("levels") == 1
+		and #CL.Filtered("ranks") == 1
+		and #CL.Filtered("notes") == 1
+		and #CL.Filtered("members") == 1,
+	"Filtered: categories"
+)
+check(CL.Unseen() == 4, "Unseen counts new entries")
+local notified = 0
+CL.Subscribe(function()
+	notified = notified + 1
+end)
+CL.MarkSeen()
+check(
+	CL.Unseen() == 0 and notified == 1,
+	"MarkSeen clears the counter and notifies"
+)
+CL.MarkSeen()
+check(notified == 1, "MarkSeen does nothing when already seen")
+
+-- log view and launcher dot
+local LV = ns.LogView
+check(LV ~= nil, "LogView is loaded")
+LV.Reload()
+check(
+	#LV.GetRows() == 4 and LV.GetRows()[1].kind == "note",
+	"log view lists entries newest first"
+)
+LV.CycleCategory()
+check(
+	#LV.GetRows() == 1 and LV.GetRows()[1].kind == "joined",
+	"log view filter button cycles categories"
+)
+for _ = 1, #CL.CATEGORIES - 1 do
+	LV.CycleCategory()
+end
+check(#LV.GetRows() == 4, "log view filter wraps back to all")
+CL.Add("joined", "B", "Bravo", nil, nil, 9)
+CL.Process({
+	person("A", "Alpha", 4, "Initiate", 1),
+	person("Z", "Zulu", 4, "Initiate", 1),
+}, 10)
+GuildLedgerDB.members =
+	{ A = { name = "Alpha", rankIndex = 4, rank = "Initiate", level = 1 } }
+CL.Process({
+	person("A", "Alpha", 4, "Initiate", 1),
+	person("Q", "Quebec", 4, "Initiate", 1),
+}, 11)
+check(
+	ns.Launcher.button.dot.shown == true,
+	"the launcher dot shows when entries are unread"
+)
+CL.MarkSeen()
+check(
+	ns.Launcher.button.dot.shown == false,
+	"the launcher dot clears once the log is read"
 )
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
