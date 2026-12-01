@@ -2013,18 +2013,18 @@ check(
 		and picked.needs.dps == 26,
 	"picking an instance fills the default needs"
 )
-SV.CycleType()
+SV.SelectType(2)
 check(
 	SV.ReadSpec().type == 1 and SV.ReadSpec().instance == nil,
 	"changing the type clears the instance"
 )
-SV.CycleType()
+SV.SelectType(3)
 check(
 	SV.ReadSpec().type == 4 and SV.PickInstance("Anything") == false,
 	"types without instances have nothing to pick"
 )
-SV.CycleType()
-check(SV.ReadSpec().type == 0, "the type list wraps around")
+SV.SelectType(1)
+check(SV.ReadSpec().type == 0, "selecting the first type again")
 SV.PickInstance("Onyxia's Lair")
 check(
 	SV.ReadSpec().title == "Onyxia's Lair",
@@ -2048,7 +2048,7 @@ check(
 	"an invalid event is not queued"
 )
 SV.SetField("title", "Weekly MC")
-SV.CycleRepeat()
+SV.SelectRepeat(2)
 local submitted = SV.Submit()
 check(
 	submitted == true
@@ -2063,23 +2063,211 @@ check(
 S.OnNewEvent()
 check(S.PendingCount() == 3, "confirming the first leaves three queued")
 
--- list picker
-local chosen
-ns.UI.OpenListPicker("Pick", {
-	{ text = "Alpha", value = 1 },
-	{ text = "Bravo", value = 2 },
-	{ text = "Alphabet", value = 3 },
-}, function(item)
-	chosen = item.value
-end)
-check(#ns.UI.ListPickerResults() == 3, "list picker shows every item")
-GuildLedgerListPicker.search:SetText("alph")
-GuildLedgerListPicker.search.scripts.OnTextChanged(GuildLedgerListPicker.search)
-check(#ns.UI.ListPickerResults() == 2, "list picker search narrows the items")
-ns.UI.ChooseListItem(ns.UI.ListPickerResults()[2])
+-- month grid and date picker
+local grid = ns.UI.MonthGrid(2026, 12)
+local firstWday =
+	date("*t", time({ year = 2026, month = 12, day = 1, hour = 12 })).wday
 check(
-	chosen == 3 and GuildLedgerListPicker.shown == false,
-	"choosing an item calls back and closes the picker"
+	grid.title == "December 2026"
+		and grid.days == 31
+		and grid.firstWeekday == firstWday,
+	"MonthGrid: title, length and first weekday"
+)
+check(
+	grid.weeks[1][firstWday] == 1
+		and (firstWday == 1 or grid.weeks[1][firstWday - 1] == nil),
+	"MonthGrid: day 1 sits under its weekday"
+)
+local lastPos = (firstWday - 1) + 31
+check(
+	grid.weeks[math.ceil(lastPos / 7)][(lastPos - 1) % 7 + 1] == 31,
+	"MonthGrid: the last day lands in the right cell"
+)
+check(
+	ns.UI.MonthGrid(2028, 2).days == 29 and ns.UI.MonthGrid(2027, 2).days == 28,
+	"MonthGrid: leap years"
+)
+
+local picked3
+local anchorFrame = CreateFrame("Frame")
+local today = { year = 2026, month = 12, day = 15 }
+ns.UI.OpenDatePicker(
+	anchorFrame,
+	{ year = 2026, month = 12, day = 20 },
+	today,
+	function(y, m, d)
+		picked3 = { y, m, d }
+	end
+)
+local py, pm = ns.UI.DatePickerMonth()
+check(
+	py == 2026 and pm == 12 and GuildLedgerDatePicker.shown == true,
+	"the date picker opens on the selected month"
+)
+check(
+	GuildLedgerDatePicker.days[firstWday].text == "1",
+	"date picker cells show day numbers in the right column"
+)
+check(
+	ns.UI.PickDay(10) == false and picked3 == nil,
+	"days before today cannot be picked"
+)
+ns.UI.StepMonth(1)
+py, pm = ns.UI.DatePickerMonth()
+check(py == 2027 and pm == 1, "stepping forward crosses into the next year")
+ns.UI.StepMonth(-1)
+py, pm = ns.UI.DatePickerMonth()
+check(py == 2026 and pm == 12, "stepping back returns to the month")
+check(
+	ns.UI.PickDay(24) == true
+		and picked3[1] == 2026
+		and picked3[2] == 12
+		and picked3[3] == 24,
+	"picking a day calls back with year, month, day"
+)
+check(GuildLedgerDatePicker.shown == false, "picking a day closes the picker")
+
+-- dropdown list
+local chosenItem
+ns.UI.OpenDropdownList(
+	anchorFrame,
+	{
+		{ text = "Alpha", value = 1 },
+		{ text = "Bravo", value = 2 },
+		{ text = "Charlie", value = 3 },
+	},
+	2,
+	function(item)
+		chosenItem = item.value
+	end
+)
+check(
+	GuildLedgerDropdown.shown == true and #ns.UI.DropdownItems() == 3,
+	"the dropdown opens with its items"
+)
+ns.UI.ChooseDropdownItem(3)
+check(
+	chosenItem == 3 and GuildLedgerDropdown.shown == false,
+	"choosing an item calls back and closes the list"
+)
+
+-- only one popup at a time
+ns.UI.OpenDropdownList(
+	anchorFrame,
+	{ { text = "x", value = 1 } },
+	nil,
+	function() end
+)
+ns.UI.OpenDatePicker(anchorFrame, nil, today, function() end)
+check(
+	GuildLedgerDropdown.shown == false and GuildLedgerDatePicker.shown == true,
+	"opening a popup closes the previous one"
+)
+ns.UI.ClosePopups()
+check(GuildLedgerDatePicker.shown == false, "ClosePopups hides the open popup")
+
+-- the event panel uses the dropdowns and the picker
+SV.SetDate(2027, 1, 5)
+local movedDate = SV.ReadSpec()
+check(
+	movedDate.year == 2027 and movedDate.month == 1 and movedDate.day == 5,
+	"the event panel keeps the chosen date"
+)
+check(
+	#SV.InstanceItems() == 7
+		and SV.InstanceItems()[1].value == "Molten Core"
+		and SV.InstanceItems()[1].size == 40,
+	"instance dropdown items come from the instance list"
+)
+
+-- side panels: one at a time, closed with the window
+SV.OpenDialog()
+check(
+	GuildLedgerEventDialog.shown == true,
+	"the event panel opens beside the window"
+)
+PV.Open("P1")
+check(
+	GuildLedgerEventDialog.shown == false and PV.Current() == "P1",
+	"opening the profile closes the event panel"
+)
+SV.OpenDialog()
+check(
+	PV.Current() == nil and GuildLedgerEventDialog.shown == true,
+	"opening the event panel closes the profile"
+)
+GuildLedgerWindow:Show()
+GuildLedgerWindow:Hide()
+check(
+	GuildLedgerEventDialog.shown == false,
+	"hiding the main window closes side panels"
+)
+
+-- button styling
+local styled = ns.UI.MakeButton(UIParent, 80, nil, 22)
+check(styled.active == false, "buttons start inactive")
+ns.UI.SetButtonActive(styled, true)
+check(styled.active == true, "SetButtonActive lights a button")
+V.ToggleOnlineOnly()
+local onlineBtn
+for _, f in ipairs(frames) do
+	if rawget(f, "text") == "Online only: on" then
+		onlineBtn = f
+	end
+end
+check(
+	onlineBtn ~= nil and onlineBtn.active == true,
+	"an active filter lights its button"
+)
+V.ToggleOnlineOnly()
+check(onlineBtn.active == false, "switching a filter off clears the light")
+
+-- the scan follows the month the game calendar is showing
+newCalendar()
+C_Calendar.GetMonthInfo = function(o)
+	local idx = cal.viewMonth - 1 + o
+	return { month = (idx % 12) + 1, year = cal.viewYear + math.floor(idx / 12) }
+end
+put("Browsing test", T0 + 2 * 86400)
+local function viewBack(months)
+	local idx = cal.viewMonth - 1 - months
+	cal.viewMonth, cal.viewYear =
+		(idx % 12) + 1, cal.viewYear + math.floor(idx / 12)
+end
+check(
+	#S.Native.Upcoming(30, T0, 10800) == 1,
+	"Upcoming: viewing the current month"
+)
+viewBack(1)
+check(
+	#S.Native.Upcoming(30, T0, 10800) == 1,
+	"Upcoming: still finds events when the game calendar shows an earlier month"
+)
+viewBack(-2)
+check(
+	#S.Native.Upcoming(30, T0, 10800) == 1,
+	"Upcoming: still finds events when the game calendar shows a later month"
+)
+check(
+	S.lastScan.guild == 1
+		and S.lastScan.inRange == 1
+		and S.lastScan.viewed ~= nil,
+	"the scan records what it saw"
+)
+check(
+	S.ScanText():find("Last scan: ", 1, true)
+		and S.ScanText():find(S.lastScan.viewed, 1, true),
+	"ScanText reports the viewed month"
+)
+check(
+	GuildLedgerDB.schedule.lastScan ~= nil,
+	"the last scan is saved for diagnosis"
+)
+C_Calendar.GetMonthInfo = nil
+check(
+	#S.Native.Upcoming(30, T0, 10800) >= 0
+		and S.ScanText():find("unknown month", 1, true),
+	"Upcoming copes with an unknown viewed month"
 )
 
 -- probe v3

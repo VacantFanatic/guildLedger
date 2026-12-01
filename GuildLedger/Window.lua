@@ -1,6 +1,7 @@
 -- Main window: tab bar plus panels (Roster, Alts, Probe).
 local _, GL = ...
 
+local UI = GL.UI
 local Window = {}
 GL.Window = Window
 
@@ -30,6 +31,11 @@ local function selectTab(key)
 			else
 				panel:Hide()
 			end
+		end
+	end
+	for _, tab in ipairs(TABS) do
+		if tabButtons[tab.key] then
+			UI.SetButtonActive(tabButtons[tab.key], tab.key == key)
 		end
 	end
 	GL.db.ui.tab = key
@@ -72,8 +78,7 @@ local function build()
 
 	local previous
 	for _, tab in ipairs(TABS) do
-		local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-		b:SetSize(90, 22)
+		local b = UI.MakeButton(frame, 90, nil, 24)
 		if previous then
 			b:SetPoint("LEFT", previous, "RIGHT", 4, 0)
 		else
@@ -94,7 +99,8 @@ local function build()
 	panels.probe = GL.Probe.BuildPanel(frame)
 
 	frame:SetScript("OnHide", function()
-		GL.ProfileView.Close()
+		UI.CloseSidecar()
+		UI.ClosePopups()
 	end)
 
 	-- Escape closes the window.

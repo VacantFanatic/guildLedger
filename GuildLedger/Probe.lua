@@ -732,10 +732,8 @@ local function guarded(label, fn, quiet)
 end
 
 local function makeButton(parent, label, width, onClick)
-	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width, 24)
+	local b = GL.UI.MakeButton(parent, width, onClick, 24)
 	b:SetText(label)
-	b:SetScript("OnClick", onClick)
 	return b
 end
 

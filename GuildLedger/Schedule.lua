@@ -346,8 +346,51 @@ function Native.CreateOne(spec, occ)
 	return true
 end
 
+-- The calendar's own idea of today: { year, month, day }.
+function Schedule.Today(now)
+	if C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime then
+		local ok, c = pcall(C_DateAndTime.GetCurrentCalendarTime)
+		if ok and type(c) == "table" and c.year then
+			return { year = c.year, month = c.month, day = c.monthDay }
+		end
+	end
+	local t = date("*t", now or time())
+	return { year = t.year, month = t.month, day = t.day }
+end
+
+-- The month the game's calendar is showing (the API counts months from
+-- there, and the player can page away from the current month).
+local function viewedMonth()
+	if C_Calendar and type(C_Calendar.GetMonthInfo) == "function" then
+		local ok, info = pcall(C_Calendar.GetMonthInfo, 0)
+		if ok and type(info) == "table" and info.month and info.year then
+			return info.year, info.month
+		end
+	end
+	return nil
+end
+
+local function monthIndex(y, m)
+	return y * 12 + m
+end
+
+-- What the last scan saw, for the empty-list hint and the saved variables.
+function Schedule.ScanText()
+	local s = Schedule.lastScan
+	if not s then
+		return ""
+	end
+	return string.format(
+		"Last scan: %d calendar entries, %d guild events, %d in range. Viewing %s.",
+		s.entries,
+		s.guild,
+		s.inRange,
+		s.viewed or "unknown month"
+	)
+end
+
 -- Guild events in the next `days` days (and the last hour), earliest first.
--- Each: id, title, type, ts, wall, by, clubID.
+-- Each: id, title, type, ts, wall, by, clubID, ref.
 function Native.Upcoming(days, now, offset)
 	local out = {}
 	if
@@ -364,14 +407,32 @@ function Native.Upcoming(days, now, offset)
 		offset = Schedule.CalendarOffset(now)
 	end
 	local from, to = now - 3600, now + (days or UPCOMING_DAYS) * DAY
-	for monthOffset = 0, 1 do
+
+	-- This month and the next, as month offsets from the viewed month.
+	local today = Schedule.Today(now)
+	local vy, vm = viewedMonth()
+	local base = vy
+			and (monthIndex(today.year, today.month) - monthIndex(vy, vm))
+		or 0
+	local scan = {
+		at = now,
+		viewed = vy and string.format("%04d-%02d", vy, vm) or nil,
+		offsets = { base, base + 1 },
+		entries = 0,
+		guild = 0,
+		inRange = 0,
+	}
+
+	for _, monthOffset in ipairs(scan.offsets) do
 		for day = 1, 31 do
 			local okN, n = pcall(C_Calendar.GetNumDayEvents, monthOffset, day)
 			for i = 1, (okN and tonumber(n) or 0) do
+				scan.entries = scan.entries + 1
 				local okE, info =
 					pcall(C_Calendar.GetDayEvent, monthOffset, day, i)
 				local st = okE and type(info) == "table" and info.startTime
 				if st and info.calendarType == "GUILD_EVENT" then
+					scan.guild = scan.guild + 1
 					local wall = {
 						year = st.year,
 						month = st.month,
@@ -381,6 +442,7 @@ function Native.Upcoming(days, now, offset)
 					}
 					local ts = Schedule.WallToTimestamp(wall, offset)
 					if ts >= from and ts <= to then
+						scan.inRange = scan.inRange + 1
 						out[#out + 1] = {
 							id = info.eventID,
 							title = info.title or "?",
@@ -400,6 +462,10 @@ function Native.Upcoming(days, now, offset)
 				end
 			end
 		end
+	end
+	Schedule.lastScan = scan
+	if GL.db and GL.db.schedule then
+		GL.db.schedule.lastScan = scan
 	end
 	table.sort(out, function(a, b)
 		if a.ts ~= b.ts then

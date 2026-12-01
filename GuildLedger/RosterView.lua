@@ -188,6 +188,10 @@ local function updateButtons()
 			or "Inactive: any"
 	)
 	ui.groupBtn:SetText(state.group and "Group alts: on" or "Group alts: off")
+	UI.SetButtonActive(ui.onlineBtn, state.onlineOnly)
+	UI.SetButtonActive(ui.rankBtn, state.rankIndex ~= nil)
+	UI.SetButtonActive(ui.inactiveBtn, state.inactiveDays ~= nil)
+	UI.SetButtonActive(ui.groupBtn, state.group)
 end
 
 local function updateFooter()

@@ -103,21 +103,7 @@ local function addTagFromBox()
 end
 
 local function build()
-	frame = CreateFrame("Frame", "GuildLedgerProfile", UIParent)
-	frame:SetSize(WIDTH, HEIGHT)
-	frame:SetFrameStrata("DIALOG")
-	frame:SetClampedToScreen(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	local bg = frame:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.05, 0.05, 0.08, 0.96)
-
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
+	frame = UI.MakePanel("GuildLedgerProfile", WIDTH, HEIGHT)
 
 	local last
 	local function stack(fs, gap)
@@ -224,9 +210,6 @@ local function build()
 	ui.unlinkBtn:SetText("Unlink alt")
 	ui.unlinkBtn:SetPoint("LEFT", ui.linkBtn, "RIGHT", 6, 0)
 
-	tinsert(UISpecialFrames, "GuildLedgerProfile")
-	frame:Hide()
-
 	-- Stay in step with the data behind it.
 	Alts.Subscribe(ProfileView.Refresh)
 	Changelog.Subscribe(ProfileView.Refresh)
@@ -242,16 +225,7 @@ function ProfileView.Open(guid)
 		build()
 	end
 	current = guid
-	if not frame:IsShown() then
-		frame:ClearAllPoints()
-		local window = _G["GuildLedgerWindow"]
-		if window and window:IsShown() then
-			frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
-		else
-			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-		end
-	end
-	frame:Show()
+	UI.OpenSidecar(frame)
 	refresh()
 end
 

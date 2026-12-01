@@ -1,19 +1,104 @@
--- Small shared UI helpers: buttons, edit boxes and a right-click popup menu.
+-- Shared UI: styled buttons, edit boxes, side panels, popups (menu,
+-- dropdown list, date picker) and a month grid helper.
 local _, GL = ...
 
 local UI = {}
 GL.UI = UI
 
-local MENU_W, ITEM_H = 190, 22
+local unpack = table.unpack or unpack
 
-function UI.MakeButton(parent, width, onClick, height)
-	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+local COLORS = {
+	bg = { 0.13, 0.13, 0.17, 0.95 },
+	bgHover = { 0.21, 0.21, 0.27, 0.95 },
+	bgDown = { 0.08, 0.08, 0.11, 0.95 },
+	border = { 0.32, 0.28, 0.17, 1 },
+	borderActive = { 0.85, 0.7, 0.25, 1 },
+	text = { 0.92, 0.88, 0.75 },
+	textActive = { 1, 0.82, 0 },
+	textDisabled = { 0.42, 0.42, 0.42 },
+	primary = { 0.42, 0.3, 0.07, 0.95 },
+	primaryHover = { 0.56, 0.41, 0.1, 0.95 },
+	primaryDown = { 0.3, 0.21, 0.05, 0.95 },
+	panel = { 0.05, 0.05, 0.08, 0.97 },
+}
+UI.COLORS = COLORS
+
+------------------------------------------------------------------------
+-- Buttons
+------------------------------------------------------------------------
+
+local function paintButton(b)
+	local c = COLORS
+	local bg, border, text
+	if not b:IsEnabled() then
+		bg, border, text = c.bg, c.border, c.textDisabled
+	elseif b.style == "primary" then
+		bg = b.down and c.primaryDown
+			or (b.hover and c.primaryHover or c.primary)
+		border, text = c.borderActive, c.textActive
+	else
+		bg = b.down and c.bgDown or (b.hover and c.bgHover or c.bg)
+		border = (b.active or b.hover) and c.borderActive or c.border
+		text = b.active and c.textActive or c.text
+	end
+	b.bg:SetColorTexture(unpack(bg))
+	b.border:SetColorTexture(unpack(border))
+	b:GetFontString():SetTextColor(unpack(text))
+end
+
+-- A flat dark button with a gold edge. style: nil or "primary".
+function UI.MakeButton(parent, width, onClick, height, style)
+	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(width, height or 22)
+	b.style, b.active, b.hover, b.down = style, false, false, false
+	b.border = b:CreateTexture(nil, "BACKGROUND")
+	b.border:SetAllPoints()
+	b.bg = b:CreateTexture(nil, "BORDER")
+	b.bg:SetPoint("TOPLEFT", 1, -1)
+	b.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	fs:SetPoint("LEFT", 6, 0)
+	fs:SetPoint("RIGHT", -6, 0)
+	b:SetFontString(fs)
+	-- HookScript keeps these working when callers set their own handlers.
+	b:HookScript("OnEnter", function()
+		b.hover = true
+		paintButton(b)
+	end)
+	b:HookScript("OnLeave", function()
+		b.hover, b.down = false, false
+		paintButton(b)
+	end)
+	b:HookScript("OnMouseDown", function()
+		b.down = true
+		paintButton(b)
+	end)
+	b:HookScript("OnMouseUp", function()
+		b.down = false
+		paintButton(b)
+	end)
+	b:HookScript("OnEnable", function()
+		paintButton(b)
+	end)
+	b:HookScript("OnDisable", function()
+		paintButton(b)
+	end)
 	if onClick then
 		b:SetScript("OnClick", onClick)
 	end
+	paintButton(b)
 	return b
 end
+
+-- Marks a button as selected or switched on (gold edge and text).
+function UI.SetButtonActive(b, on)
+	b.active = on and true or false
+	paintButton(b)
+end
+
+------------------------------------------------------------------------
+-- Text input
+------------------------------------------------------------------------
 
 -- Uses the standard input template when it exists, otherwise a plain box.
 function UI.MakeEditBox(parent, width)
@@ -59,49 +144,138 @@ function UI.MakeTextArea(parent, width, height)
 end
 
 ------------------------------------------------------------------------
+-- Side panels (one open beside the main window at a time)
+------------------------------------------------------------------------
+
+-- A dark panel with a thin gold edge, a close button and drag-to-move.
+function UI.MakePanel(name, width, height)
+	local frame = CreateFrame("Frame", name, UIParent)
+	frame:SetSize(width, height)
+	frame:SetFrameStrata("DIALOG")
+	frame:SetClampedToScreen(true)
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	local border = frame:CreateTexture(nil, "BACKGROUND")
+	border:SetAllPoints()
+	border:SetColorTexture(unpack(COLORS.border))
+	local bg = frame:CreateTexture(nil, "BORDER")
+	bg:SetPoint("TOPLEFT", 1, -1)
+	bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	bg:SetColorTexture(unpack(COLORS.panel))
+	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+	if name then
+		tinsert(UISpecialFrames, name)
+	end
+	frame:Hide()
+	return frame
+end
+
+local sidecar
+
+-- Shows a panel docked to the right of the main window, hiding any other.
+function UI.OpenSidecar(frame)
+	if sidecar and sidecar ~= frame then
+		sidecar:Hide()
+	end
+	sidecar = frame
+	if not frame:IsShown() then
+		frame:ClearAllPoints()
+		local window = _G["GuildLedgerWindow"]
+		if window and window:IsShown() then
+			frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+		else
+			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+		end
+	end
+	frame:Show()
+end
+
+function UI.CloseSidecar()
+	if sidecar then
+		sidecar:Hide()
+	end
+end
+
+------------------------------------------------------------------------
+-- Popups: one at a time, closed by clicking anywhere else
+------------------------------------------------------------------------
+
+local catcher
+local activePopup
+
+local function closePopup()
+	local popup = activePopup
+	activePopup = nil
+	if catcher then
+		catcher:Hide()
+	end
+	if popup then
+		popup:Hide()
+	end
+end
+UI.ClosePopups = closePopup
+
+local function openPopup(frame)
+	if not catcher then
+		catcher = CreateFrame("Button", nil, UIParent)
+		catcher:SetAllPoints(UIParent)
+		catcher:SetFrameStrata("FULLSCREEN")
+		catcher:RegisterForClicks("AnyUp")
+		catcher:SetScript("OnClick", closePopup)
+		catcher:Hide()
+	end
+	if activePopup and activePopup ~= frame then
+		activePopup:Hide()
+	end
+	if not frame.popupHooked then
+		frame.popupHooked = true
+		frame:SetScript("OnHide", function(self)
+			if activePopup == self then
+				activePopup = nil
+				catcher:Hide()
+			end
+		end)
+	end
+	activePopup = frame
+	catcher:Show()
+	frame:Show()
+end
+
+local function popupFrame(name, width, height)
+	local frame = CreateFrame("Frame", name, UIParent)
+	frame:SetSize(width, height)
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	local border = frame:CreateTexture(nil, "BACKGROUND")
+	border:SetAllPoints()
+	border:SetColorTexture(unpack(COLORS.borderActive))
+	local bg = frame:CreateTexture(nil, "BORDER")
+	bg:SetPoint("TOPLEFT", 1, -1)
+	bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	bg:SetColorTexture(unpack(COLORS.panel))
+	tinsert(UISpecialFrames, name)
+	frame:Hide()
+	return frame
+end
+
+------------------------------------------------------------------------
 -- Popup menu opened at the mouse cursor
 ------------------------------------------------------------------------
 
+local MENU_W, ITEM_H = 190, 22
 local menu
-local catcher
 local menuButtons = {}
-
-local function closeMenu()
-	if menu then
-		menu:Hide()
-	end
-end
-UI.CloseMenu = closeMenu
-
-local function ensureMenu()
-	if menu then
-		return
-	end
-	catcher = CreateFrame("Button", nil, UIParent)
-	catcher:SetAllPoints(UIParent)
-	catcher:SetFrameStrata("FULLSCREEN")
-	catcher:RegisterForClicks("AnyUp")
-	catcher:SetScript("OnClick", closeMenu)
-	catcher:Hide()
-
-	menu = CreateFrame("Frame", "GuildLedgerPopupMenu", UIParent)
-	menu:SetFrameStrata("FULLSCREEN_DIALOG")
-	menu:SetClampedToScreen(true)
-	local bg = menu:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
-	menu:SetScript("OnShow", function()
-		catcher:Show()
-	end)
-	menu:SetScript("OnHide", function()
-		catcher:Hide()
-	end)
-	menu:Hide()
-end
 
 -- items: array of { text = string, onClick = function }
 function UI.OpenMenu(items)
-	ensureMenu()
+	if not menu then
+		menu = popupFrame("GuildLedgerPopupMenu", MENU_W, 40)
+	end
 	for i, item in ipairs(items) do
 		local b = menuButtons[i]
 		if not b then
@@ -118,7 +292,7 @@ function UI.OpenMenu(items)
 		end
 		b.text:SetText(item.text)
 		b:SetScript("OnClick", function()
-			closeMenu()
+			closePopup()
 			item.onClick()
 		end)
 		b:Show()
@@ -131,32 +305,29 @@ function UI.OpenMenu(items)
 	local scale = UIParent:GetEffectiveScale()
 	menu:ClearAllPoints()
 	menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-	menu:Show()
+	openPopup(menu)
 end
 
 ------------------------------------------------------------------------
--- List picker: a searchable list of choices in a small popup
+-- Dropdown
 ------------------------------------------------------------------------
 
-local LIST_ROWS, LIST_ROW_H = 8, 20
-local listPicker
-local lp = { items = {}, results = {}, offset = 0, onChoose = nil }
+local DROP_ROWS, DROP_ROW_H = 10, 20
+local drop
+local dd = { items = {}, offset = 0, selected = nil, onSelect = nil }
 
-local function paintList()
-	local needle = (listPicker.search:GetText() or ""):lower()
-	lp.results = {}
-	for _, item in ipairs(lp.items) do
-		if needle == "" or item.text:lower():find(needle, 1, true) then
-			lp.results[#lp.results + 1] = item
-		end
-	end
-	local maxOff = math.max(0, #lp.results - LIST_ROWS)
-	lp.offset = math.min(lp.offset, maxOff)
-	for i, row in ipairs(listPicker.rows) do
-		local item = lp.results[lp.offset + i]
-		if item then
+local function paintDrop()
+	local visible = math.min(#dd.items, DROP_ROWS)
+	for i, row in ipairs(drop.rows) do
+		local item = dd.items[dd.offset + i]
+		if item and i <= visible then
 			row.item = item
 			row.text:SetText(item.text)
+			if item.value == dd.selected then
+				row.text:SetTextColor(unpack(COLORS.textActive))
+			else
+				row.text:SetTextColor(unpack(COLORS.text))
+			end
 			row:Show()
 		else
 			row.item = nil
@@ -165,91 +336,287 @@ local function paintList()
 	end
 end
 
-local function chooseFromList(item)
-	listPicker:Hide()
-	if lp.onChoose then
-		lp.onChoose(item)
+local function chooseDropdownItem(item)
+	closePopup()
+	if dd.onSelect then
+		dd.onSelect(item)
 	end
 end
 
-local function buildListPicker()
-	listPicker = CreateFrame("Frame", "GuildLedgerListPicker", UIParent)
-	listPicker:SetSize(300, 62 + LIST_ROWS * LIST_ROW_H + 10)
-	listPicker:SetPoint("CENTER")
-	listPicker:SetFrameStrata("TOOLTIP")
-	listPicker:SetClampedToScreen(true)
-	listPicker:EnableMouse(true)
-	listPicker:EnableMouseWheel(true)
-	local bg = listPicker:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.05, 0.05, 0.08, 0.98)
-
-	listPicker.title =
-		listPicker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	listPicker.title:SetPoint("TOPLEFT", 12, -12)
-	local close = CreateFrame("Button", nil, listPicker, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
-
-	listPicker.search = UI.MakeEditBox(listPicker, 270)
-	listPicker.search:SetPoint("TOPLEFT", 14, -34)
-	listPicker.search:SetScript("OnTextChanged", function()
-		lp.offset = 0
-		paintList()
+local function buildDrop()
+	drop = popupFrame("GuildLedgerDropdown", 200, 40)
+	drop:EnableMouseWheel(true)
+	drop:SetScript("OnMouseWheel", function(_, delta)
+		local maxOff = math.max(0, #dd.items - DROP_ROWS)
+		dd.offset = math.max(0, math.min(maxOff, dd.offset - delta))
+		paintDrop()
 	end)
-	listPicker.search:SetScript("OnEscapePressed", function()
-		listPicker:Hide()
-	end)
-	listPicker.search:SetScript("OnEnterPressed", function()
-		if lp.results[1] then
-			chooseFromList(lp.results[1])
-		end
-	end)
-
-	listPicker.rows = {}
-	for i = 1, LIST_ROWS do
-		local row = CreateFrame("Button", nil, listPicker)
-		row:SetSize(272, LIST_ROW_H)
-		row:SetPoint("TOPLEFT", 14, -62 - (i - 1) * LIST_ROW_H)
+	drop.rows = {}
+	for i = 1, DROP_ROWS do
+		local row = CreateFrame("Button", nil, drop)
+		row:SetHeight(DROP_ROW_H)
+		row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * DROP_ROW_H)
+		row:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * DROP_ROW_H)
 		row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
 		row.text =
 			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.text:SetPoint("LEFT", 4, 0)
+		row.text:SetPoint("LEFT", 6, 0)
 		row:SetScript("OnClick", function(self)
 			if self.item then
-				chooseFromList(self.item)
+				chooseDropdownItem(self.item)
 			end
 		end)
-		listPicker.rows[i] = row
+		drop.rows[i] = row
 	end
-	listPicker:SetScript("OnMouseWheel", function(_, delta)
-		local maxOff = math.max(0, #lp.results - LIST_ROWS)
-		lp.offset = math.max(0, math.min(maxOff, lp.offset - delta))
-		paintList()
-	end)
-	tinsert(UISpecialFrames, "GuildLedgerListPicker")
-	listPicker:Hide()
 end
 
--- items: array of { text = string, value = anything }. onChoose(item) runs
--- when one is clicked (or Enter picks the first match).
-function UI.OpenListPicker(title, items, onChoose)
-	if not listPicker then
-		buildListPicker()
+-- Opens a list under `anchor`. items: { { text, value }, ... }.
+function UI.OpenDropdownList(anchor, items, selectedValue, onSelect)
+	if not drop then
+		buildDrop()
 	end
-	lp.items, lp.onChoose, lp.offset = items, onChoose, 0
-	listPicker.title:SetText(title)
-	listPicker.search:SetText("")
-	paintList()
-	listPicker:Show()
-	listPicker.search:SetFocus()
+	dd.items, dd.selected, dd.onSelect = items, selectedValue, onSelect
+	dd.offset = 0
+	for i, item in ipairs(items) do
+		if item.value == selectedValue then
+			dd.offset = math.max(0, math.min(i - 3, #items - DROP_ROWS))
+		end
+	end
+	drop:SetSize(
+		anchor:GetWidth(),
+		8 + math.min(#items, DROP_ROWS) * DROP_ROW_H
+	)
+	drop:ClearAllPoints()
+	drop:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+	paintDrop()
+	openPopup(drop)
 end
 
--- For the tests: the items currently matching the search box.
-function UI.ListPickerResults()
-	return lp.results
+-- For the tests.
+function UI.DropdownItems()
+	return dd.items
 end
 
--- For the tests: pick an item as if it had been clicked.
-function UI.ChooseListItem(item)
-	chooseFromList(item)
+function UI.ChooseDropdownItem(index)
+	if dd.items[index] then
+		chooseDropdownItem(dd.items[index])
+	end
+end
+
+-- A button showing the current choice that opens a list when clicked.
+-- getItems() returns { { text, value }, ... }; onSelect(item) runs on a pick.
+-- Without getItems it only looks like a dropdown; set OnClick yourself.
+-- Set button.selectedValue and use button:SetText to show the current choice.
+function UI.MakeDropdown(parent, width, getItems, onSelect)
+	local b = UI.MakeButton(parent, width, nil, 24)
+	local fs = b:GetFontString()
+	fs:ClearAllPoints()
+	fs:SetPoint("LEFT", 8, 0)
+	fs:SetPoint("RIGHT", -20, 0)
+	fs:SetJustifyH("LEFT")
+	local arrow = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	arrow:SetPoint("RIGHT", -8, 0)
+	arrow:SetText("v")
+	arrow:SetTextColor(unpack(COLORS.borderActive))
+	if getItems then
+		b:SetScript("OnClick", function()
+			UI.OpenDropdownList(b, getItems(), b.selectedValue, function(item)
+				b.selectedValue = item.value
+				onSelect(item)
+			end)
+		end)
+	end
+	return b
+end
+
+------------------------------------------------------------------------
+-- Month grid and date picker
+------------------------------------------------------------------------
+
+-- Pure helper: { title, weeks, days, firstWeekday }. weeks[row][col] holds a
+-- day number or nil; columns run Sunday to Saturday, six rows.
+function UI.MonthGrid(year, month)
+	local first =
+		date("*t", time({ year = year, month = month, day = 1, hour = 12 }))
+	-- day 0 of the next month is the last day of this one
+	local last =
+		date("*t", time({ year = year, month = month + 1, day = 0, hour = 12 }))
+	local weeks, day = {}, 1
+	for row = 1, 6 do
+		weeks[row] = {}
+		for col = 1, 7 do
+			if (row - 1) * 7 + col >= first.wday and day <= last.day then
+				weeks[row][col] = day
+				day = day + 1
+			end
+		end
+	end
+	return {
+		title = date(
+			"%B %Y",
+			time({ year = year, month = month, day = 1, hour = 12 })
+		),
+		weeks = weeks,
+		days = last.day,
+		firstWeekday = first.wday,
+	}
+end
+
+local WEEKDAYS = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
+local DAY_W, DAY_H = 30, 24
+local picker
+local dp = { year = 0, month = 0, selected = nil, today = nil, onPick = nil }
+
+local function monthIndex(y, m)
+	return y * 12 + m
+end
+
+local function beforeToday(y, m, d)
+	local t = dp.today
+	if not t then
+		return false
+	end
+	if y ~= t.year then
+		return y < t.year
+	end
+	if m ~= t.month then
+		return m < t.month
+	end
+	return d < t.day
+end
+
+local function sameDay(a, y, m, d)
+	return a and a.year == y and a.month == m and a.day == d
+end
+
+local function paintDates()
+	local grid = UI.MonthGrid(dp.year, dp.month)
+	picker.title:SetText(grid.title)
+	for row = 1, 6 do
+		for col = 1, 7 do
+			local btn = picker.days[(row - 1) * 7 + col]
+			local day = grid.weeks[row][col]
+			if day then
+				btn.day = day
+				btn:SetText(tostring(day))
+				if beforeToday(dp.year, dp.month, day) then
+					btn:Disable()
+				else
+					btn:Enable()
+				end
+				UI.SetButtonActive(
+					btn,
+					sameDay(dp.selected, dp.year, dp.month, day)
+				)
+				if
+					sameDay(dp.today, dp.year, dp.month, day)
+					and not btn.active
+				then
+					btn:GetFontString():SetTextColor(0.5, 0.8, 1)
+				end
+				btn:Show()
+			else
+				btn.day = nil
+				btn:Hide()
+			end
+		end
+	end
+	-- Do not page back before the month of the earliest allowed day.
+	if
+		dp.today
+		and monthIndex(dp.year, dp.month)
+			<= monthIndex(dp.today.year, dp.today.month)
+	then
+		picker.prev:Disable()
+	else
+		picker.prev:Enable()
+	end
+end
+
+function UI.StepMonth(delta)
+	local idx = monthIndex(dp.year, dp.month) - 1 + delta
+	dp.year, dp.month = math.floor(idx / 12), (idx % 12) + 1
+	paintDates()
+end
+
+function UI.PickDay(day)
+	if not day or beforeToday(dp.year, dp.month, day) then
+		return false
+	end
+	local y, m = dp.year, dp.month
+	closePopup()
+	if dp.onPick then
+		dp.onPick(y, m, day)
+	end
+	return true
+end
+
+local function buildPicker()
+	local width = 7 * DAY_W + 16
+	picker =
+		popupFrame("GuildLedgerDatePicker", width, 52 + 22 + 6 * DAY_H + 40)
+	picker.prev = UI.MakeButton(picker, 26, function()
+		UI.StepMonth(-1)
+	end, 22)
+	picker.prev:SetText("<")
+	picker.prev:SetPoint("TOPLEFT", 8, -8)
+	local nextBtn = UI.MakeButton(picker, 26, function()
+		UI.StepMonth(1)
+	end, 22)
+	nextBtn:SetText(">")
+	nextBtn:SetPoint("TOPRIGHT", -8, -8)
+	picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	picker.title:SetPoint("TOP", 0, -12)
+	for i, label in ipairs(WEEKDAYS) do
+		local fs =
+			picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		fs:SetPoint("TOPLEFT", 8 + (i - 1) * DAY_W, -38)
+		fs:SetWidth(DAY_W)
+		fs:SetText(label)
+		fs:SetTextColor(0.6, 0.6, 0.6)
+	end
+	picker.days = {}
+	for row = 1, 6 do
+		for col = 1, 7 do
+			local btn = UI.MakeButton(picker, DAY_W - 2, nil, DAY_H - 2)
+			btn:SetPoint(
+				"TOPLEFT",
+				9 + (col - 1) * DAY_W,
+				-56 - (row - 1) * DAY_H
+			)
+			btn:SetScript("OnClick", function(self)
+				UI.PickDay(self.day)
+			end)
+			picker.days[(row - 1) * 7 + col] = btn
+		end
+	end
+	local todayBtn = UI.MakeButton(picker, 70, function()
+		if dp.today then
+			dp.year, dp.month = dp.today.year, dp.today.month
+			paintDates()
+		end
+	end, 22)
+	todayBtn:SetText("Today")
+	todayBtn:SetPoint("BOTTOM", 0, 8)
+end
+
+-- Opens a month calendar under `anchor`. `selected` and `today` are
+-- { year, month, day } tables; days before `today` cannot be picked.
+-- onPick(year, month, day) runs when a day is chosen.
+function UI.OpenDatePicker(anchor, selected, today, onPick)
+	if not picker then
+		buildPicker()
+	end
+	dp.selected, dp.today, dp.onPick = selected, today, onPick
+	local from = selected or today
+	dp.year, dp.month = from.year, from.month
+	picker:ClearAllPoints()
+	picker:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+	paintDates()
+	openPopup(picker)
+end
+
+-- For the tests.
+function UI.DatePickerMonth()
+	return dp.year, dp.month
 end

@@ -1,4 +1,4 @@
--- Schedule tab: upcoming guild events and the "New event" dialog.
+-- Schedule tab: upcoming guild events and the "New event" side panel.
 local _, GL = ...
 
 local Schedule = GL.Schedule
@@ -77,12 +77,13 @@ local function paint()
 		end
 	end
 	ui.empty:SetShown(#state.rows == 0)
+	ui.scan:SetShown(#state.rows == 0)
+	ui.scan:SetText(Schedule.ScanText())
 	ui.info:SetText(calendarInfo())
 	for _, r in ipairs(Schedule.REMINDERS) do
-		ui.reminderBtns[r.key]:SetText(
-			r.label
-				.. ": "
-				.. (Schedule.ReminderEnabled(r.key) and "on" or "off")
+		UI.SetButtonActive(
+			ui.reminderBtns[r.key],
+			Schedule.ReminderEnabled(r.key)
 		)
 	end
 	local pending = Schedule.PendingCount()
@@ -109,33 +110,36 @@ function ScheduleView.Reload()
 end
 
 ------------------------------------------------------------------------
--- New event dialog
+-- New event panel
 ------------------------------------------------------------------------
 
-local dlg = { typeIdx = 1, repeatIdx = 1, instance = nil, autoTitle = nil }
+local dlg = {
+	typeIdx = 1,
+	repeatIdx = 1,
+	instance = nil,
+	autoTitle = nil,
+	year = 0,
+	month = 0,
+	day = 0,
+}
 local dialog
 
 local function types()
 	return Instances.TYPES
 end
 
-local function weekdayText()
-	local y, m, d =
-		tonumber(dialog.year:GetText()),
-		tonumber(dialog.month:GetText()),
-		tonumber(dialog.day:GetText())
-	if y and m and d and m >= 1 and m <= 12 then
-		local t = date("*t", time({ year = y, month = m, day = d, hour = 12 }))
-		if t.year == y and t.month == m and t.day == d then
-			return date("%A", time({ year = y, month = m, day = d, hour = 12 }))
-		end
-	end
-	return ""
+local function dateLabel()
+	return date(
+		"%a %b %d, %Y",
+		time({ year = dlg.year, month = dlg.month, day = dlg.day, hour = 12 })
+	)
 end
 
 local function refreshDialog()
 	local t = types()[dlg.typeIdx]
+	dialog.typeBtn.selectedValue = dlg.typeIdx
 	dialog.typeBtn:SetText(t.name)
+	dialog.instanceBtn.selectedValue = dlg.instance
 	if t.hasInstances then
 		dialog.instanceBtn:Enable()
 		dialog.instanceBtn:SetText(dlg.instance or "Choose an instance...")
@@ -143,8 +147,9 @@ local function refreshDialog()
 		dialog.instanceBtn:Disable()
 		dialog.instanceBtn:SetText("(none for this type)")
 	end
+	dialog.repeatBtn.selectedValue = dlg.repeatIdx
 	dialog.repeatBtn:SetText(Schedule.REPEATS[dlg.repeatIdx].label)
-	dialog.weekday:SetText(weekdayText())
+	dialog.dateBtn:SetText(dateLabel())
 end
 
 local function setNeeds(size)
@@ -156,40 +161,74 @@ end
 
 local function chooseInstance(item)
 	local previousAuto = dlg.autoTitle
-	dlg.instance = item.value.name
+	dlg.instance = item.value
 	local title = dialog.title:GetText()
+	local auto = item.value:sub(1, Schedule.TITLE_MAX)
 	if title == "" or title == previousAuto then
-		dialog.title:SetText(item.value.name:sub(1, Schedule.TITLE_MAX))
+		dialog.title:SetText(auto)
 	end
-	dlg.autoTitle = item.value.name:sub(1, Schedule.TITLE_MAX)
-	dialog.size:SetText(tostring(item.value.size))
-	setNeeds(item.value.size)
+	dlg.autoTitle = auto
+	dialog.size:SetText(tostring(item.size))
+	setNeeds(item.size)
 	refreshDialog()
 end
 
-local function onTypeClick()
-	dlg.typeIdx = dlg.typeIdx % #types() + 1
-	dlg.instance = nil
+local function selectType(index)
+	if dlg.typeIdx ~= index then
+		dlg.instance = nil
+	end
+	dlg.typeIdx = index
 	refreshDialog()
 end
 
-local function onInstanceClick()
+local function typeItems()
+	local items = {}
+	for i, t in ipairs(types()) do
+		items[i] = { text = t.name, value = i }
+	end
+	return items
+end
+
+local function instanceItems()
 	local items = {}
 	for _, inst in ipairs(Instances.For(types()[dlg.typeIdx].value)) do
 		items[#items + 1] = {
 			text = inst.name .. " (" .. inst.size .. ")",
-			value = inst,
+			value = inst.name,
+			size = inst.size,
 		}
 	end
-	UI.OpenListPicker("Choose an instance", items, chooseInstance)
+	return items
 end
 
-local function onRepeatClick()
-	dlg.repeatIdx = dlg.repeatIdx % #Schedule.REPEATS + 1
+local function repeatItems()
+	local items = {}
+	for i, r in ipairs(Schedule.REPEATS) do
+		items[i] = { text = r.label, value = i }
+	end
+	return items
+end
+
+local function selectRepeat(index)
+	dlg.repeatIdx = index
 	refreshDialog()
 end
 
--- The dialog's current values as a spec (strings are converted to numbers).
+local function setDate(year, month, day)
+	dlg.year, dlg.month, dlg.day = year, month, day
+	refreshDialog()
+end
+
+local function openDatePicker()
+	UI.OpenDatePicker(
+		dialog.dateBtn,
+		{ year = dlg.year, month = dlg.month, day = dlg.day },
+		Schedule.Today(),
+		setDate
+	)
+end
+
+-- The panel's current values as a spec (text boxes are read as numbers).
 function ScheduleView.ReadSpec()
 	local function num(box)
 		return tonumber(box:GetText()) or 0
@@ -198,9 +237,9 @@ function ScheduleView.ReadSpec()
 		type = types()[dlg.typeIdx].value,
 		instance = dlg.instance,
 		title = dialog.title:GetText(),
-		year = tonumber(dialog.year:GetText()),
-		month = tonumber(dialog.month:GetText()),
-		day = tonumber(dialog.day:GetText()),
+		year = dlg.year,
+		month = dlg.month,
+		day = dlg.day,
 		hour = tonumber(dialog.hour:GetText()),
 		minute = tonumber(dialog.minute:GetText()),
 		size = num(dialog.size),
@@ -213,7 +252,7 @@ function ScheduleView.ReadSpec()
 	}
 end
 
--- Validates the dialog, queues the event (and its repeats) and creates the
+-- Validates the panel, queues the event (and its repeats) and creates the
 -- first one. Must run inside a click handler. Returns true or false, message.
 function ScheduleView.Submit()
 	local spec = ScheduleView.ReadSpec()
@@ -252,128 +291,102 @@ local function fieldAt(parent, width, x, y, numeric)
 end
 
 local function buildDialog()
-	local frame = CreateFrame("Frame", "GuildLedgerEventDialog", UIParent)
-	frame:SetSize(380, 480)
-	frame:SetPoint("CENTER")
-	frame:SetFrameStrata("FULLSCREEN_DIALOG")
-	frame:SetClampedToScreen(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	local bg = frame:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.05, 0.05, 0.08, 0.97)
+	local frame = UI.MakePanel("GuildLedgerEventDialog", 380, 470)
+	dialog = { frame = frame }
 
 	local heading =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	heading:SetPoint("TOPLEFT", 14, -14)
 	heading:SetText("New event")
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
 
-	dialog = { frame = frame }
+	labelAt(frame, "Type", 14, -54)
+	dialog.typeBtn = UI.MakeDropdown(frame, 250, typeItems, function(item)
+		selectType(item.value)
+	end)
+	dialog.typeBtn:SetPoint("TOPLEFT", 100, -50)
 
-	labelAt(frame, "Type", 14, -52)
-	dialog.typeBtn = UI.MakeButton(frame, 140, onTypeClick)
-	dialog.typeBtn:SetPoint("TOPLEFT", 100, -48)
+	labelAt(frame, "Instance", 14, -88)
+	dialog.instanceBtn =
+		UI.MakeDropdown(frame, 250, instanceItems, chooseInstance)
+	dialog.instanceBtn:SetPoint("TOPLEFT", 100, -84)
 
-	labelAt(frame, "Instance", 14, -84)
-	dialog.instanceBtn = UI.MakeButton(frame, 260, onInstanceClick)
-	dialog.instanceBtn:SetPoint("TOPLEFT", 100, -80)
-
-	labelAt(frame, "Title", 14, -116)
-	dialog.title = fieldAt(frame, 260, 100, -112)
+	labelAt(frame, "Title", 14, -122)
+	dialog.title = fieldAt(frame, 250, 100, -118)
 	dialog.title:SetMaxLetters(Schedule.TITLE_MAX)
 
-	labelAt(frame, "Date", 14, -148)
-	dialog.month = fieldAt(frame, 36, 100, -144, true)
-	dialog.day = fieldAt(frame, 36, 142, -144, true)
-	dialog.year = fieldAt(frame, 56, 184, -144, true)
-	for _, box in ipairs({ dialog.month, dialog.day, dialog.year }) do
-		box:SetMaxLetters(4)
-		box:SetScript("OnTextChanged", function()
-			dialog.weekday:SetText(weekdayText())
-		end)
-	end
-	dialog.weekday =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	dialog.weekday:SetPoint("TOPLEFT", 252, -150)
-	local dateHint = labelAt(frame, "month   day   year", 100, -168)
-	dateHint:SetTextColor(0.5, 0.5, 0.5)
+	labelAt(frame, "Date", 14, -156)
+	dialog.dateBtn = UI.MakeDropdown(frame, 250)
+	dialog.dateBtn:SetScript("OnClick", openDatePicker)
+	dialog.dateBtn:SetPoint("TOPLEFT", 100, -152)
 
-	labelAt(frame, "Time", 14, -196)
-	dialog.hour = fieldAt(frame, 36, 100, -192, true)
-	dialog.minute = fieldAt(frame, 36, 150, -192, true)
+	labelAt(frame, "Time", 14, -192)
+	dialog.hour = fieldAt(frame, 36, 100, -188, true)
+	dialog.minute = fieldAt(frame, 36, 150, -188, true)
 	dialog.hour:SetMaxLetters(2)
 	dialog.minute:SetMaxLetters(2)
 	local colon = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	colon:SetPoint("TOPLEFT", 140, -198)
+	colon:SetPoint("TOPLEFT", 140, -194)
 	colon:SetText(":")
-	local timeHint = labelAt(frame, "calendar time, 24-hour", 196, -198)
+	local timeHint = labelAt(frame, "calendar time, 24-hour", 196, -194)
 	timeHint:SetTextColor(0.5, 0.5, 0.5)
 
-	labelAt(frame, "Repeat", 14, -232)
-	dialog.repeatBtn = UI.MakeButton(frame, 260, onRepeatClick)
-	dialog.repeatBtn:SetPoint("TOPLEFT", 100, -228)
+	labelAt(frame, "Repeat", 14, -228)
+	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
+		selectRepeat(item.value)
+	end)
+	dialog.repeatBtn:SetPoint("TOPLEFT", 100, -224)
 
-	labelAt(frame, "Size", 14, -268)
-	dialog.size = fieldAt(frame, 40, 100, -264, true)
+	labelAt(frame, "Size", 14, -264)
+	dialog.size = fieldAt(frame, 40, 100, -260, true)
 	dialog.size:SetMaxLetters(3)
 
-	labelAt(frame, "Tanks", 14, -300)
-	dialog.tank = fieldAt(frame, 36, 60, -296, true)
-	labelAt(frame, "Healers", 112, -300)
-	dialog.healer = fieldAt(frame, 36, 164, -296, true)
-	labelAt(frame, "DPS", 216, -300)
-	dialog.dps = fieldAt(frame, 36, 246, -296, true)
+	labelAt(frame, "Tanks", 14, -296)
+	dialog.tank = fieldAt(frame, 36, 60, -292, true)
+	labelAt(frame, "Healers", 112, -296)
+	dialog.healer = fieldAt(frame, 36, 164, -292, true)
+	labelAt(frame, "DPS", 216, -296)
+	dialog.dps = fieldAt(frame, 36, 246, -292, true)
 	for _, box in ipairs({ dialog.tank, dialog.healer, dialog.dps }) do
 		box:SetMaxLetters(3)
 	end
 
-	labelAt(frame, "Notes", 14, -336)
-	dialog.description = fieldAt(frame, 260, 100, -332)
+	labelAt(frame, "Notes", 14, -332)
+	dialog.description = fieldAt(frame, 250, 100, -328)
 	dialog.description:SetMaxLetters(100)
 
 	dialog.info =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	dialog.info:SetPoint("TOPLEFT", 14, -366)
+	dialog.info:SetPoint("TOPLEFT", 14, -362)
 	dialog.info:SetWidth(352)
 	dialog.info:SetJustifyH("LEFT")
 	dialog.info:SetTextColor(0.7, 0.7, 0.7)
 
 	dialog.error = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	dialog.error:SetPoint("TOPLEFT", 14, -418)
+	dialog.error:SetPoint("TOPLEFT", 14, -408)
 	dialog.error:SetWidth(352)
 	dialog.error:SetJustifyH("LEFT")
 	dialog.error:SetTextColor(1, 0.35, 0.35)
 
-	local create = UI.MakeButton(frame, 120, ScheduleView.Submit, 24)
+	local create = UI.MakeButton(frame, 120, ScheduleView.Submit, 26, "primary")
 	create:SetText("Create event")
 	create:SetPoint("BOTTOMLEFT", 14, 12)
 	local cancel = UI.MakeButton(frame, 90, function()
 		frame:Hide()
-	end, 24)
+	end, 26)
 	cancel:SetText("Cancel")
 	cancel:SetPoint("LEFT", create, "RIGHT", 8, 0)
-
-	tinsert(UISpecialFrames, "GuildLedgerEventDialog")
-	frame:Hide()
 end
 
--- Opens the dialog with tomorrow's date and 20:00 (calendar time).
+-- Opens the panel beside the main window with tomorrow's date at 20:00.
 function ScheduleView.OpenDialog()
 	if not dialog then
 		buildDialog()
 	end
 	state.calOffset, state.calKnown = Schedule.CalendarOffset()
-	dlg.typeIdx, dlg.repeatIdx, dlg.instance, dlg.autoTitle = 1, 1, nil, nil
 	local tomorrow = date("*t", time() + state.calOffset + DAY)
+	dlg.typeIdx, dlg.repeatIdx, dlg.instance, dlg.autoTitle = 1, 1, nil, nil
+	dlg.year, dlg.month, dlg.day = tomorrow.year, tomorrow.month, tomorrow.day
 	dialog.title:SetText("")
-	dialog.month:SetText(tostring(tomorrow.month))
-	dialog.day:SetText(tostring(tomorrow.day))
-	dialog.year:SetText(tostring(tomorrow.year))
 	dialog.hour:SetText(tostring(DEFAULT_HOUR))
 	dialog.minute:SetText(string.format("%02d", DEFAULT_MINUTE))
 	dialog.size:SetText("")
@@ -388,30 +401,38 @@ function ScheduleView.OpenDialog()
 			.. "on the Schedule tab for each one after it."
 	)
 	refreshDialog()
-	dialog.frame:Show()
+	UI.OpenSidecar(dialog.frame)
 end
 
--- For the tests: choose an instance by name for the current type.
+-- For the tests: the panel's choices without clicking through the popups.
 function ScheduleView.PickInstance(name)
-	for _, inst in ipairs(Instances.For(types()[dlg.typeIdx].value)) do
-		if inst.name == name then
-			chooseInstance({ value = inst })
+	for _, item in ipairs(instanceItems()) do
+		if item.value == name then
+			chooseInstance(item)
 			return true
 		end
 	end
 	return false
 end
 
-function ScheduleView.CycleType()
-	onTypeClick()
+function ScheduleView.SelectType(index)
+	selectType(index)
 end
 
-function ScheduleView.CycleRepeat()
-	onRepeatClick()
+function ScheduleView.SelectRepeat(index)
+	selectRepeat(index)
+end
+
+function ScheduleView.SetDate(year, month, day)
+	setDate(year, month, day)
 end
 
 function ScheduleView.SetField(name, text)
 	dialog[name]:SetText(text)
+end
+
+function ScheduleView.InstanceItems()
+	return instanceItems()
 end
 
 ------------------------------------------------------------------------
@@ -470,6 +491,13 @@ local function buildRow(parent, index)
 	return row
 end
 
+local function showReminderTooltip(chip, reminder)
+	GameTooltip:SetOwner(chip, "ANCHOR_TOP")
+	GameTooltip:AddLine("Remind " .. reminder.label .. " before", 1, 0.82, 0)
+	GameTooltip:AddLine("Click to switch on or off.", 0.7, 0.7, 0.7)
+	GameTooltip:Show()
+end
+
 function ScheduleView.Build(parent)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -64)
@@ -483,69 +511,77 @@ function ScheduleView.Build(parent)
 		paint()
 	end)
 
-	local newBtn = UI.MakeButton(panel, 110, ScheduleView.OpenDialog)
+	local newBtn =
+		UI.MakeButton(panel, 104, ScheduleView.OpenDialog, 24, "primary")
 	newBtn:SetText("+ New event")
 	newBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-	local calBtn = UI.MakeButton(panel, 130, function()
+	local calBtn = UI.MakeButton(panel, 150, function()
 		if not Schedule.OpenBlizzardCalendar() then
 			GL.Print("The game's calendar window could not be opened.")
 		end
-	end)
+	end, 24)
 	calBtn:SetText("Open game calendar")
 	calBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0)
-	local refreshBtn = UI.MakeButton(panel, 80, function()
+	local refreshBtn = UI.MakeButton(panel, 76, function()
 		Schedule.RequestData()
 		ScheduleView.Reload()
-	end)
+	end, 24)
 	refreshBtn:SetText("Refresh")
 	refreshBtn:SetPoint("LEFT", calBtn, "RIGHT", 6, 0)
 
-	-- Reminder switches, right-aligned
+	-- Reminder chips, right-aligned: lit when on
 	ui.reminderBtns = {}
 	local anchor
 	for i = #Schedule.REMINDERS, 1, -1 do
 		local r = Schedule.REMINDERS[i]
-		local b = UI.MakeButton(panel, 70, function()
+		local chip = UI.MakeButton(panel, 46, function()
 			Schedule.ToggleReminder(r.key)
+		end, 24)
+		chip:SetText(r.label)
+		chip:SetScript("OnEnter", function(self)
+			showReminderTooltip(self, r)
+		end)
+		chip:SetScript("OnLeave", function()
+			GameTooltip:Hide()
 		end)
 		if anchor then
-			b:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
+			chip:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
 		else
-			b:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+			chip:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 		end
-		ui.reminderBtns[r.key] = b
-		anchor = b
+		ui.reminderBtns[r.key] = chip
+		anchor = chip
 	end
 	local remLabel =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	remLabel:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+	remLabel:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
 	remLabel:SetText("Remind:")
 
 	ui.info = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.info:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -32)
+	ui.info:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -34)
 	ui.info:SetTextColor(0.7, 0.7, 0.7)
 
 	ui.pendingText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.pendingText:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -52)
+	ui.pendingText:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
 	ui.pendingText:SetTextColor(1, 0.82, 0)
-	ui.nextBtn = UI.MakeButton(panel, 110, function()
+	ui.nextBtn = UI.MakeButton(panel, 100, function()
 		Schedule.CreateNext()
-	end)
+	end, 24, "primary")
 	ui.nextBtn:SetText("Create next")
-	ui.nextBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -92, -46)
-	ui.clearBtn = UI.MakeButton(panel, 86, Schedule.ClearPending)
+	ui.nextBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -84, -48)
+	ui.clearBtn = UI.MakeButton(panel, 76, Schedule.ClearPending, 24)
 	ui.clearBtn:SetText("Discard")
-	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -46)
+	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -48)
 
 	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -80)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
 	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
 	for i = 1, VISIBLE do
 		ui.rows[i] = buildRow(rows, i)
 	end
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -96)
+	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -98)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
 	ui.empty:SetTextColor(0.7, 0.7, 0.7)
@@ -553,6 +589,11 @@ function ScheduleView.Build(parent)
 		"No guild events in the next 30 days. Create one with + New event, "
 			.. "or press Refresh if you just opened the game."
 	)
+	ui.scan = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
+	ui.scan:SetWidth(560)
+	ui.scan:SetJustifyH("LEFT")
+	ui.scan:SetTextColor(0.5, 0.5, 0.5)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 2)

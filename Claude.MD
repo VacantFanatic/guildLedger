@@ -2,7 +2,7 @@
 
 Personal guild management addon for WoW: Forever (realmless; member key is `Name-Surname`).
 
-Plan: see `docs/PLAN.md`. Status: 0.0.8 has the launcher, roster view, alt linking, change log, member profile panel, scheduler (create events and series on the native calendar, upcoming list, reminders) and the probe tab (v1-v3). Next: sign-ups, role fit, Start raid and attendance, once probe v3 shows what the calendar offers.
+Plan: see `docs/PLAN.md`. Status: 0.0.9 has the launcher, roster view, alt linking, change log, member profile, scheduler (events and series on the native calendar, upcoming list, reminders) and probe tab (v1-v3). UI: flat styled buttons, side panels (profile and new event dock beside the window), dropdowns and a date picker. Next: sign-ups, role fit, Start raid and attendance, once probe v3 data is in.
 
 ## Rules
 
