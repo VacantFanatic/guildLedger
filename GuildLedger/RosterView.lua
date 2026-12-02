@@ -254,6 +254,17 @@ end
 -- Public actions (also used by the tests)
 ------------------------------------------------------------------------
 
+-- Opens the shown rows as text to copy (CSV or plain).
+function View.Export()
+	return UI.OpenTextWindow(
+		"Export members",
+		Roster.EXPORT_FORMATS,
+		function(key)
+			return Roster.ExportText(state.shown, key)
+		end
+	)
+end
+
 function View.Reload()
 	state.all = Roster.Scan()
 	Alts.Annotate(state.all)
@@ -623,6 +634,10 @@ function View.Build(parent)
 		updateRows()
 	end)
 	ui.slider = slider
+
+	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, 20)
+	ui.exportBtn:SetText("Export")
+	ui.exportBtn:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)

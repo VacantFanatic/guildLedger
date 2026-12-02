@@ -349,6 +349,76 @@ function UI.ApplyFonts(frame, face, textScale, headingScale)
 end
 
 local sidecar
+local textWindow
+
+-- A side panel with text to copy. formats: { { key, label }, ... };
+-- getText(key) returns the text and a count. Ctrl+C copies it.
+function UI.OpenTextWindow(title, formats, getText)
+	local w = textWindow
+	if not w then
+		w = UI.MakePanel("GuildLedgerText", 460, 520)
+		textWindow = w
+		w.head = w:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		w.head:SetPoint("TOPLEFT", 16, -16)
+		w.formatBtns = {}
+		w.hint = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		w.hint:SetPoint("BOTTOMLEFT", 16, 16)
+		UI.SetColor(w.hint, T.textMuted)
+		local scroll = CreateFrame(
+			"ScrollFrame",
+			"GuildLedgerTextScroll",
+			w,
+			"UIPanelScrollFrameTemplate"
+		)
+		scroll:SetPoint("TOPLEFT", 16, -76)
+		scroll:SetPoint("BOTTOMRIGHT", -34, 44)
+		w.box = UI.MakeTextArea(scroll, 400, 1200)
+		w.box:SetMaxLetters(0)
+		w.box:SetScript("OnTextChanged", function(self, user)
+			if user and w.text then
+				self:SetText(w.text)
+				self:HighlightText()
+			end
+		end)
+		scroll:SetScrollChild(w.box)
+	end
+	local function show(key)
+		local text, count = getText(key)
+		w.text = text
+		w.box:SetText(text)
+		w.box:HighlightText()
+		w.box:SetFocus()
+		w.hint:SetText(
+			string.format(
+				"%d rows. Press Ctrl+C to copy, then close this panel.",
+				count or 0
+			)
+		)
+		for i, f in ipairs(formats) do
+			UI.SetButtonActive(w.formatBtns[i], f.key == key)
+		end
+	end
+	w.head:SetText(title)
+	for i, f in ipairs(formats) do
+		local b = w.formatBtns[i]
+		if not b then
+			b = UI.MakeButton(w, 100, nil, 24)
+			w.formatBtns[i] = b
+			b:SetPoint("TOPLEFT", 16 + (i - 1) * 104, -44)
+		end
+		b:SetText(f.label)
+		b:SetScript("OnClick", function()
+			show(f.key)
+		end)
+		b:Show()
+	end
+	for i = #formats + 1, #w.formatBtns do
+		w.formatBtns[i]:Hide()
+	end
+	UI.OpenSidecar(w)
+	show(formats[1].key)
+	return w
+end
 
 -- Shows a panel docked to the right of the main window, hiding any other.
 function UI.OpenSidecar(frame)

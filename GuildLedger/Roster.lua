@@ -251,6 +251,88 @@ function Roster.LastSeen(e)
 	return text, severity
 end
 
+Roster.EXPORT_FORMATS = {
+	{ key = "csv", label = "CSV" },
+	{ key = "text", label = "Plain text" },
+}
+
+local EXPORT_HEADERS =
+	{ "Name", "Class", "Level", "Rank", "Last seen", "Days offline", "Note" }
+
+local function exportCells(e)
+	local seen = Roster.LastSeen(e)
+	local days = ""
+	if e.online then
+		days = "0"
+	elseif e.hoursOffline then
+		days = tostring(math.floor(e.hoursOffline / HOURS_PER_DAY))
+	end
+	return {
+		e.name or "",
+		e.class or "",
+		tostring(e.level or ""),
+		e.rank or "",
+		seen,
+		days,
+		e.note or "",
+	}
+end
+
+local function csvCell(value)
+	if value:find('[,"\n\r]') then
+		return '"' .. value:gsub('"', '""') .. '"'
+	end
+	return value
+end
+
+-- The rows as text to copy out of the game. format: "csv" or "text".
+-- Skips rows that are only shown for context (alt grouping).
+function Roster.ExportText(list, format)
+	local rows = {}
+	for _, e in ipairs(list) do
+		if not e.contextOnly then
+			rows[#rows + 1] = exportCells(e)
+		end
+	end
+	local lines = {}
+	if format == "text" then
+		local widths = {}
+		for i, h in ipairs(EXPORT_HEADERS) do
+			widths[i] = #h
+		end
+		for _, r in ipairs(rows) do
+			for i, v in ipairs(r) do
+				widths[i] = math.max(widths[i], #v)
+			end
+		end
+		local function line(cells)
+			local parts = {}
+			for i, v in ipairs(cells) do
+				parts[i] = i == #cells and v
+					or (v .. string.rep(" ", widths[i] - #v))
+			end
+			return table.concat(parts, "  ")
+		end
+		lines[1] = line(EXPORT_HEADERS)
+		for _, r in ipairs(rows) do
+			lines[#lines + 1] = line(r)
+		end
+	else
+		local function line(cells)
+			local parts = {}
+			for i, v in ipairs(cells) do
+				parts[i] = csvCell(v)
+			end
+			return table.concat(parts, ",")
+		end
+		lines[1] = line(EXPORT_HEADERS)
+		for _, r in ipairs(rows) do
+			lines[#lines + 1] = line(r)
+		end
+	end
+	return table.concat(lines, "\n"), #rows
+end
+
 -- Distinct ranks present in the list, ordered by rank index.
 function Roster.Ranks(list)
 	local seen, ranks = {}, {}
