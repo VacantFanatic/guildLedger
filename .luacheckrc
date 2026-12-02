@@ -35,6 +35,7 @@ read_globals = {
 	"UnitLevel",
 	"UnitName",
 	"UnitGUID",
+	"SendChatMessage",
 	"GetNumGroupMembers",
 	"IsInRaid",
 	"IsInGroup",

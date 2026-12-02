@@ -332,9 +332,23 @@ end
 -- had signed up so the raid record can show no-shows.
 -- Hides Start raid for ranks that may not record raids.
 function SignupView.ApplyPermissions()
+	if ui.announceBtn then
+		ui.announceBtn:SetShown(GL.Permissions.Can("announce"))
+	end
 	if ui.startBtn then
 		ui.startBtn:SetShown(GL.Permissions.Can("startRaid"))
 	end
+end
+
+-- Opens the composer filled in for this event.
+function SignupView.Announce()
+	if not (state.data and state.data.info) then
+		return
+	end
+	local offset = Schedule.CalendarOffset()
+	GL.AnnounceView.Open(
+		GL.Announce.EventVars(state.data.info, state.model, offset)
+	)
 end
 
 function SignupView.StartRaid()
@@ -605,6 +619,9 @@ local function build()
 	startBtn:SetText("Start raid")
 	startBtn:SetPoint("LEFT", ui.deleteBtn, "RIGHT", 8, 0)
 	ui.startBtn = startBtn
+	ui.announceBtn = UI.MakeButton(frame, 84, SignupView.Announce, 22)
+	ui.announceBtn:SetText("Announce")
+	ui.announceBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -12)
 	local refresh = UI.MakeButton(frame, 70, function()
 		reread()
 	end, 26)

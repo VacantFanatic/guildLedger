@@ -70,6 +70,24 @@ local function initDB()
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
 	db.absences = db.absences or {}
+	db.announce = db.announce or {}
+	if not db.announce.templates then
+		db.announce.templates = {}
+		for i, t in ipairs(GL.Announce.DEFAULT_TEMPLATES) do
+			db.announce.templates[i] =
+				{ id = t.id, name = t.name, text = t.text }
+		end
+	end
+	db.announce.channel = db.announce.channel or "GUILD"
+	db.announce = db.announce or {}
+	if not db.announce.templates then
+		db.announce.templates = {}
+		for i, t in ipairs(GL.Announce.DEFAULT_TEMPLATES) do
+			db.announce.templates[i] =
+				{ id = t.id, name = t.name, text = t.text }
+		end
+	end
+	db.announce.channel = db.announce.channel or "GUILD"
 	db.review = db.review or {}
 	db.review.rules = db.review.rules or {}
 	for key, value in pairs(GL.Review.DEFAULTS) do
@@ -110,6 +128,7 @@ local function printHelp()
 	print("  /gl lock       lock or unlock dragging the button")
 	print("  /gl reset      move the button back to its default spot")
 	print("  /gl settings   open the settings panel")
+	print("  /gl announce   open the announcement composer")
 	print("  /gl perms      turn hiding features by rank on or off")
 end
 
@@ -127,6 +146,12 @@ SlashCmdList["GUILDLEDGER"] = function(msg)
 		GL.Launcher.ResetPosition()
 	elseif cmd == "settings" then
 		GL.SettingsView.Toggle()
+	elseif cmd == "announce" then
+		if GL.Permissions.Can("announce") then
+			GL.AnnounceView.Open(nil)
+		else
+			GL.Print("Announcements are for officers.")
+		end
 	elseif cmd == "perms" then
 		local on = not GL.Permissions.Enabled()
 		GL.Permissions.SetEnabled(on)
@@ -152,6 +177,8 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Changelog.Init()
 	GL.Schedule.Init()
 	GL.Attendance.Init()
+	GL.Polls.Init()
+	GL.Announce.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)
