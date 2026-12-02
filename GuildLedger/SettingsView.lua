@@ -9,7 +9,7 @@ local T = UI.TOKENS
 local SettingsView = {}
 GL.SettingsView = SettingsView
 
-local WIDTH, HEIGHT, INNER = 380, 790, 340
+local WIDTH, HEIGHT, INNER = 380, 560, 340
 local ROW = 30
 
 local frame
@@ -91,10 +91,12 @@ end
 ------------------------------------------------------------------------
 
 local y
+local host -- the scrolling body that holds the controls
+local rowDefs = {}
 
 local function heading(text)
 	y = y - 8
-	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	fs:SetPoint("TOPLEFT", 16, y)
 	fs:SetText(text)
 	y = y - 20
@@ -103,24 +105,40 @@ end
 -- A row of buttons: { key, text, width, onClick, toggle }. Toggles show
 -- on or off with the active edge.
 local function buttons(list)
-	local x = 16
+	local def = { y = y, buttons = {}, widths = {} }
 	for _, b in ipairs(list) do
-		local btn = UI.MakeButton(frame, b.width, b.onClick, 24)
+		local btn = UI.MakeButton(host, b.width, b.onClick, 24)
 		btn:SetText(b.text or "")
-		btn:SetPoint("TOPLEFT", x, y)
-		x = x + b.width + 4
 		ui[b.toggle and "toggles" or "buttons"][b.key] = btn
+		def.buttons[#def.buttons + 1] = btn
+		def.widths[#def.widths + 1] = b.width
 	end
+	rowDefs[#rowDefs + 1] = def
 	y = y - ROW
 end
 
+-- Places every button row so it fits the body width (UI.FitWidths).
+local function layoutRows(width)
+	for _, def in ipairs(rowDefs) do
+		local widths = UI.FitWidths(def.widths, width - 32, 4, 56)
+		local x = 16
+		for i, btn in ipairs(def.buttons) do
+			btn:SetWidth(widths[i])
+			btn:ClearAllPoints()
+			btn:SetPoint("TOPLEFT", host, "TOPLEFT", x, def.y)
+			x = x + widths[i] + 4
+		end
+	end
+end
+SettingsView.LayoutRows = layoutRows
+
 local function sliderRow(label, key, scaleKey)
-	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	fs:SetPoint("TOPLEFT", 16, y - 4)
 	fs:SetText(label)
 	UI.SetColor(fs, T.textMuted)
 	local s = UI.MakeSlider(
-		frame,
+		host,
 		170,
 		Settings.MIN_SCALE,
 		Settings.MAX_SCALE,
@@ -130,7 +148,7 @@ local function sliderRow(label, key, scaleKey)
 		end
 	)
 	s:SetPoint("TOPLEFT", 130, y - 4)
-	s.value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	s.value = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
 	ui[key] = s
 	y = y - ROW
@@ -158,35 +176,42 @@ function SettingsView.LoadFile()
 end
 
 local function build()
-	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT)
+	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
+		minW = 380,
+		minH = 420,
+		maxH = 900,
+	})
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 16, -16)
 	title:SetText("Settings")
-	y = -44
+	local scroll
+	scroll, host = UI.MakeScrollBody(frame, 44, 44)
+	rowDefs = {}
+	y = 0
 
 	heading("Appearance")
 	local label =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	label:SetPoint("TOPLEFT", 16, y - 6)
 	label:SetText("Font")
 	UI.SetColor(label, T.textMuted)
-	ui.font = UI.MakeDropdown(frame, 210, fontItems, function(item)
+	ui.font = UI.MakeDropdown(host, 210, fontItems, function(item)
 		SettingsView.PickFont(item.value)
 	end)
 	ui.font:SetPoint("TOPLEFT", 130, y)
 	y = y - ROW
 	local fileLabel =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	fileLabel:SetPoint("TOPLEFT", 16, y - 6)
 	fileLabel:SetText("Your font file")
 	UI.SetColor(fileLabel, T.textMuted)
-	ui.file = UI.MakeEditBox(frame, 140)
+	ui.file = UI.MakeEditBox(host, 140)
 	ui.file:SetMaxLetters(60)
 	ui.file:SetPoint("TOPLEFT", 130, y)
 	ui.file:SetScript("OnEnterPressed", function()
 		SettingsView.LoadFile()
 	end)
-	local load = UI.MakeButton(frame, 64, SettingsView.LoadFile, 24)
+	local load = UI.MakeButton(host, 64, SettingsView.LoadFile, 24)
 	load:SetText("Load")
 	load:SetPoint("LEFT", ui.file, "RIGHT", 6, 0)
 	y = y - ROW
@@ -387,6 +412,10 @@ local function build()
 			onClick = GL.Review.ClearDismissed,
 		},
 	})
+
+	scroll:SetContentHeight(-y + 16)
+	scroll.onResize = layoutRows
+	layoutRows(WIDTH - 12)
 
 	ui.message =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

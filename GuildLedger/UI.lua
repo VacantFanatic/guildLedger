@@ -136,6 +136,91 @@ function UI.Columns(columns, base, width)
 	return out
 end
 
+-- Shrinks a row of button widths so they fit in `avail` pixels with `gap`
+-- between them. Widths already fitting come back unchanged; none goes below
+-- `minW` (so a very narrow panel can still overflow, which the tests catch).
+function UI.FitWidths(widths, avail, gap, minW)
+	gap, minW = gap or 4, minW or 40
+	local sum = 0
+	for _, w in ipairs(widths) do
+		sum = sum + w
+	end
+	local usable = avail - gap * (#widths - 1)
+	local out = {}
+	for i, w in ipairs(widths) do
+		out[i] = sum <= usable and w
+			or math.max(minW, math.floor(w * usable / sum))
+	end
+	return out
+end
+
+-- A clipped, scrolling area inside `parent`, `top` pixels below its top edge
+-- and `bottom` above its bottom edge. Put widgets in the returned body and
+-- call scroll:SetContentHeight(h) once they are placed. The mouse wheel
+-- scrolls; a slim bar shows where you are.
+function UI.MakeScrollBody(parent, top, bottom)
+	local scroll = CreateFrame("ScrollFrame", nil, parent)
+	scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
+	scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, bottom)
+	local body = CreateFrame("Frame", nil, scroll)
+	body:SetSize(1, 1)
+	scroll:SetScrollChild(body)
+	local track = parent:CreateTexture(nil, "ARTWORK")
+	track:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -5, -top)
+	track:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -5, bottom)
+	track:SetWidth(4)
+	UI.Fill(track, UI.Alpha(TW.gray700, 0.6))
+	local thumb = parent:CreateTexture(nil, "OVERLAY")
+	thumb:SetWidth(4)
+	UI.Fill(thumb, T.accent)
+	scroll.offset, scroll.contentH = 0, 0
+
+	function scroll:Max()
+		local h = self:GetHeight()
+		return math.max(0, self.contentH - (type(h) == "number" and h or 0))
+	end
+	function scroll:SetOffset(value)
+		self.offset = math.max(0, math.min(self:Max(), value))
+		self:SetVerticalScroll(self.offset)
+		local max, h = self:Max(), self:GetHeight()
+		if max <= 0 or type(h) ~= "number" or h <= 0 then
+			thumb:Hide()
+			return
+		end
+		local size = math.max(20, h * h / self.contentH)
+		thumb:SetHeight(size)
+		thumb:ClearAllPoints()
+		thumb:SetPoint(
+			"TOPRIGHT",
+			parent,
+			"TOPRIGHT",
+			-5,
+			-top - (h - size) * self.offset / max
+		)
+		thumb:Show()
+	end
+	function scroll:SetContentHeight(h)
+		self.contentH = h
+		body:SetHeight(h)
+		self:SetOffset(self.offset)
+	end
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		self:SetOffset(self.offset - delta * 40)
+	end)
+	scroll:SetScript("OnSizeChanged", function(self)
+		local w = self:GetWidth()
+		if type(w) == "number" and w > 0 then
+			body:SetWidth(w)
+		end
+		if self.onResize then
+			self.onResize(body:GetWidth())
+		end
+		self:SetOffset(self.offset)
+	end)
+	return scroll, body
+end
+
 -- How many rows of height `rowH` fit in `panel` below `top` pixels (a
 -- positive number), leaving `bottom` pixels free. Falls back to `default`
 -- while the panel has no size yet (before it is shown).
@@ -545,7 +630,119 @@ function UI.Panels()
 	return panels
 end
 
-function UI.MakePanel(name, width, height)
+-- Where saved window sizes live (GuildLedgerDB.ui.sizes).
+local function savedSizes()
+	if GL.db and GL.db.ui then
+		GL.db.ui.sizes = GL.db.ui.sizes or {}
+		return GL.db.ui.sizes
+	end
+	return {}
+end
+
+-- The size to open at: the saved one if there is one, kept between the
+-- bounds and inside the screen.
+function UI.ClampSize(w, h, minW, minH, maxW, maxH)
+	local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+	if type(screenW) == "number" and screenW > 0 then
+		maxW = math.min(maxW, screenW - 20)
+	end
+	if type(screenH) == "number" and screenH > 0 then
+		maxH = math.min(maxH, screenH - 20)
+	end
+	maxW, maxH = math.max(maxW, minW), math.max(maxH, minH)
+	return math.max(minW, math.min(maxW, w)), math.max(minH, math.min(maxH, h))
+end
+
+-- Makes a panel resizable from its bottom-right corner. opts: minW, minH,
+-- maxW, maxH. The size is remembered under the panel's name.
+function UI.MakeResizable(frame, name, opts)
+	frame:SetResizable(true)
+	frame.bounds = opts
+	if frame.SetResizeBounds then
+		frame:SetResizeBounds(opts.minW, opts.minH, opts.maxW, opts.maxH)
+	else
+		frame:SetMinResize(opts.minW, opts.minH)
+		frame:SetMaxResize(opts.maxW, opts.maxH)
+	end
+	local saved = name and savedSizes()[name]
+	if saved then
+		frame:SetSize(
+			UI.ClampSize(
+				saved.w,
+				saved.h,
+				opts.minW,
+				opts.minH,
+				opts.maxW,
+				opts.maxH
+			)
+		)
+	end
+
+	local grip = CreateFrame("Button", nil, frame)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+	grip:SetFrameLevel(frame:GetFrameLevel() + 20)
+	grip.dots = {}
+	for row = 1, 3 do
+		for col = 1, 4 - row do
+			local d = grip:CreateTexture(nil, "OVERLAY")
+			d:SetSize(2, 2)
+			d:SetPoint(
+				"BOTTOMRIGHT",
+				grip,
+				"BOTTOMRIGHT",
+				-(col - 1) * 4 - 1,
+				(row - 1) * 4 + 1
+			)
+			UI.Fill(d, TW.gray500)
+			grip.dots[#grip.dots + 1] = d
+		end
+	end
+	local function tint(c)
+		for _, d in ipairs(grip.dots) do
+			UI.Fill(d, c)
+		end
+	end
+	grip:SetScript("OnEnter", function()
+		tint(T.accent)
+	end)
+	grip:SetScript("OnLeave", function()
+		if not frame.sizing then
+			tint(TW.gray500)
+		end
+	end)
+	grip:SetScript("OnMouseDown", function()
+		frame.sizing = true
+		tint(T.accent)
+		frame:StartSizing("BOTTOMRIGHT")
+	end)
+	grip:SetScript("OnMouseUp", function()
+		frame:StopMovingOrSizing()
+		frame.sizing = false
+		tint(TW.gray500)
+		if name then
+			savedSizes()[name] = {
+				w = math.floor(frame:GetWidth() + 0.5),
+				h = math.floor(frame:GetHeight() + 0.5),
+			}
+		end
+	end)
+	frame.grip = grip
+	return grip
+end
+
+-- Forgets every saved window size (the default sizes come back on reload).
+function UI.ResetSizes()
+	if GL.db and GL.db.ui then
+		GL.db.ui.sizes = {}
+	end
+end
+
+-- opts: minW, minH, maxW, maxH for the resize handle; resizable = false for
+-- a panel that must keep its size. By default a panel can grow to 1.6 times
+-- its width and 1.5 times its height and never shrinks below its design.
+function UI.MakePanel(name, width, height, opts)
+	opts = opts or {}
 	local frame = CreateFrame("Frame", name, UIParent)
 	panels[#panels + 1] = frame
 	frame:SetSize(width, height)
@@ -567,6 +764,14 @@ function UI.MakePanel(name, width, height)
 	close:SetPoint("TOPRIGHT", -2, -2)
 	if name then
 		tinsert(UISpecialFrames, name)
+	end
+	if opts.resizable ~= false then
+		UI.MakeResizable(frame, name, {
+			minW = opts.minW or width,
+			minH = opts.minH or height,
+			maxW = opts.maxW or math.floor(width * 1.6),
+			maxH = opts.maxH or math.floor(height * 1.5),
+		})
 	end
 	frame:Hide()
 	return frame

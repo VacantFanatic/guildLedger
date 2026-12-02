@@ -5,7 +5,8 @@ local UI = GL.UI
 local Window = {}
 GL.Window = Window
 
-local WIDTH, HEIGHT = 640, 520
+local WIDTH, HEIGHT = 740, 520
+local MIN_W, MIN_H, MAX_W, MAX_H = 700, 440, 1100, 860
 local DEFAULT_TAB = "roster"
 local frame
 local panels = {}
@@ -42,8 +43,12 @@ local function layoutTabs()
 			end
 		end
 	end
-	local width =
-		math.floor((UI.CONTENT_W - TAB_GAP * (#visible - 1)) / #visible)
+	local inner = frame:GetWidth()
+	if type(inner) ~= "number" or inner <= 0 then
+		inner = WIDTH
+	end
+	inner = inner - 2 * UI.GUTTER
+	local width = math.floor((inner - TAB_GAP * (#visible - 1)) / #visible)
 	local previous
 	for _, tab in ipairs(visible) do
 		local b = tabButtons[tab.key]
@@ -92,7 +97,15 @@ local function selectTab(key)
 end
 
 local function build()
-	frame = UI.MakePanel("GuildLedgerWindow", WIDTH, HEIGHT)
+	frame = UI.MakePanel("GuildLedgerWindow", WIDTH, HEIGHT, {
+		minW = MIN_W,
+		minH = MIN_H,
+		maxW = MAX_W,
+		maxH = MAX_H,
+	})
+	frame:SetScript("OnSizeChanged", function()
+		layoutTabs()
+	end)
 	frame:SetPoint("CENTER")
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -105,6 +118,10 @@ local function build()
 		b:SetScript("OnClick", function()
 			selectTab(tab.key)
 		end)
+		b:SetScript("OnEnter", function(self)
+			UI.ShowTooltip(self, "ANCHOR_BOTTOM", { { tab.label } })
+		end)
+		b:SetScript("OnLeave", UI.HideTooltip)
 		tabButtons[tab.key] = b
 	end
 

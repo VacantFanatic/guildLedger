@@ -144,6 +144,8 @@ SlashCmdList["GUILDLEDGER"] = function(msg)
 		GL.Launcher.SetLocked(not GL.db.launcher.locked)
 	elseif cmd == "reset" then
 		GL.Launcher.ResetPosition()
+		GL.UI.ResetSizes()
+		GL.Print("window sizes reset. Reload the UI to apply them.")
 	elseif cmd == "settings" then
 		GL.SettingsView.Toggle()
 	elseif cmd == "announce" then

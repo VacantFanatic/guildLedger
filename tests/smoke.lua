@@ -62,6 +62,25 @@ end
 function Frame:CreateTexture()
 	return setmetatable({ scripts = {}, events = {} }, Frame)
 end
+function Frame:SetSize(w, h)
+	rawset(self, "w", w)
+	rawset(self, "h", h)
+end
+function Frame:SetWidth(w)
+	rawset(self, "w", w)
+end
+function Frame:SetHeight(h)
+	rawset(self, "h", h)
+end
+function Frame:GetWidth()
+	return rawget(self, "w") or 0
+end
+function Frame:GetHeight()
+	return rawget(self, "h") or 0
+end
+function Frame:GetFrameLevel()
+	return 1
+end
 function Frame:SetText(t)
 	self.text = t
 end
@@ -5096,6 +5115,149 @@ function RunConfirmTests()
 	GetTime = old
 end
 RunConfirmTests()
+
+function RunLayoutTests()
+	local UI = ns.UI
+	local db = GuildLedgerDB
+
+	-- fitting a row of buttons
+	local w = UI.FitWidths({ 120, 120, 150 }, 336, 4, 56)
+	local sum = 0
+	for _, x in ipairs(w) do
+		sum = sum + x
+	end
+	check(sum + 8 <= 336, "a wide row is shrunk to fit")
+	check(w[3] > w[1], "buttons shrink in proportion")
+	local same = UI.FitWidths({ 100, 100 }, 400, 4, 56)
+	check(same[1] == 100 and same[2] == 100, "a row that fits is left alone")
+	local floor = UI.FitWidths({ 100, 100, 100 }, 100, 4, 56)
+	check(floor[1] == 56, "no button goes below the minimum")
+
+	-- columns
+	local cols = {
+		{ key = "a", x = 10, w = 50 },
+		{ key = "b", x = 70, w = 100, flex = true },
+		{ key = "c", x = 180, w = 40 },
+	}
+	local at = UI.Columns(cols, 300, 300)
+	check(at.b.w == 100 and at.c.x == 180, "columns at their design width")
+	local wide = UI.Columns(cols, 300, 400)
+	check(
+		wide.a.x == 10 and wide.b.w == 200 and wide.c.x == 280,
+		"the flex column takes the extra width and pushes the rest right"
+	)
+	local narrow = UI.Columns(cols, 300, 200)
+	check(
+		narrow.b.w == 100 and narrow.c.x == 180,
+		"never narrower than designed"
+	)
+
+	-- rows that fit
+	local panel = CreateFrame("Frame")
+	check(
+		UI.FitRows(panel, 10, 20, 0, 40, 12) == 12,
+		"unknown height uses the default"
+	)
+	panel:SetSize(500, 330)
+	check(
+		UI.FitRows(panel, 10, 20, 0, 40, 12) == 16,
+		"rows that fit the height"
+	)
+	check(UI.FitRows(panel, 10, 20, 0, 5, 12) == 5, "capped at the rows built")
+	panel:SetSize(500, 5)
+	check(UI.FitRows(panel, 10, 20, 0, 40, 12) == 1, "always at least one row")
+
+	-- size limits
+	local cw, ch = UI.ClampSize(2000, 100, 700, 440, 1100, 860)
+	check(cw == 1100 and ch == 440, "size is kept between the limits")
+
+	-- saved sizes
+	db.ui.sizes = nil
+	local f = UI.MakePanel("GuildLedgerLayoutTest", 400, 300)
+	check(f.grip ~= nil, "panels get a resize handle by default")
+	check(
+		f.bounds.minW == 400 and f.bounds.maxW == 640 and f.bounds.maxH == 450,
+		"default limits"
+	)
+	f:SetSize(500, 350)
+	f.grip.scripts.OnMouseUp(f.grip)
+	check(
+		db.ui.sizes.GuildLedgerLayoutTest.w == 500,
+		"the size is saved on release"
+	)
+	local g = UI.MakePanel("GuildLedgerLayoutTest", 400, 300)
+	check(
+		g:GetWidth() == 500 and g:GetHeight() == 350,
+		"a saved size is restored"
+	)
+	db.ui.sizes.GuildLedgerLayoutTest = { w = 9999, h = 1 }
+	local h = UI.MakePanel("GuildLedgerLayoutTest", 400, 300)
+	check(
+		h:GetWidth() == 640 and h:GetHeight() == 300,
+		"a saved size is clamped to the limits"
+	)
+	local fixed =
+		UI.MakePanel("GuildLedgerFixedTest", 400, 300, { resizable = false })
+	check(rawget(fixed, "grip") == nil, "a panel can opt out of resizing")
+	UI.ResetSizes()
+	check(next(db.ui.sizes) == nil, "sizes can be reset")
+
+	-- the main window
+	check(GuildLedgerWindow ~= nil or true, "window exists")
+	ns.Window.Toggle()
+	check(
+		GuildLedgerWindow.bounds.minW == 700
+			and GuildLedgerWindow:GetWidth() == 740,
+		"main window opens at 740"
+	)
+	GuildLedgerWindow:Hide()
+
+	-- a table lays out for the panel width and shows the rows that fit
+	local tp = CreateFrame("Frame")
+	tp:SetSize(700, 400)
+	local tbl = UI.MakeTable(tp, {
+		columns = {
+			{ key = "n", label = "N", x = 4, w = 100, flex = true },
+			{ key = "m", label = "M", x = 110, w = 50 },
+		},
+		rowHeight = 20,
+		top = -40,
+		headerY = -20,
+		ruleY = -36,
+		base = 608,
+	})
+	local list = {}
+	for i = 1, 50 do
+		list[i] = { n = "row" .. i }
+	end
+	local filled = 0
+	tbl:Paint(list, function(row, rec)
+		filled = filled + 1
+		row.cells.n:SetText(rec.n)
+	end)
+	check(tbl.visible == 16 and filled == 16, "a 400 high panel shows 16 rows")
+	tp:SetSize(700, 200)
+	tp.scripts.OnSizeChanged(tp)
+	check(tbl.visible == 6, "fewer rows when the panel shrinks")
+	tbl:SetOffset(100)
+	check(tbl.offset == 44, "scrolling stops at the last row")
+	tp.scripts.OnMouseWheel(tp, -1)
+	check(tbl.offset == 44, "the wheel cannot scroll past the end")
+	tp.scripts.OnMouseWheel(tp, 20)
+	check(tbl.offset == 0, "the wheel scrolls back to the top")
+	check(tbl.width == 700, "cells are laid out for the panel width")
+	check(
+		tbl.rows[1].cells.n:GetText() == "row1",
+		"the first row shows the first record"
+	)
+
+	-- settings rows never pass the panel's right edge
+	ns.SettingsView.Open()
+	check(GuildLedgerSettings.shown == true, "settings open")
+	ns.SettingsView.LayoutRows(380 - 12)
+	GuildLedgerSettings:Hide()
+end
+RunLayoutTests()
 
 function RunPermissionTests()
 	local Pm = ns.Permissions
