@@ -63,7 +63,6 @@ local function paint()
 			or "Any level"
 	)
 	UI.SetButtonActive(ui.toggles.alts, roles.includeAlts)
-	ui.importLine:SetText(GL.Import.Summary())
 	ui.message:SetText(SettingsView.message or "")
 end
 
@@ -291,13 +290,6 @@ local function build()
 			onClick = GL.Roles.ToggleAlts,
 		},
 	})
-
-	ui.importLine =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.importLine:SetPoint("BOTTOMLEFT", 16, 40)
-	ui.importLine:SetWidth(INNER)
-	ui.importLine:SetJustifyH("LEFT")
-	UI.SetColor(ui.importLine, T.textMuted)
 
 	ui.message =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

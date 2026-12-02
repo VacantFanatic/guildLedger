@@ -3,7 +3,6 @@ max_line_length = 100
 exclude_files = { "tests/" }
 globals = {
 	"GuildLedgerDB",
-	"GuildLedgerImport",
 	"SlashCmdList",
 	"SLASH_GUILDLEDGER1",
 	"SLASH_GUILDLEDGER2",
