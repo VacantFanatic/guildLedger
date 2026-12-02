@@ -86,6 +86,48 @@ function UI.SetColor(fontString, rgb, factor)
 	fontString:SetTextColor(rgb[1] * factor, rgb[2] * factor, rgb[3] * factor)
 end
 
+-- Tooltip colours used across the addon.
+UI.TIP = {
+	title = { 1, 0.82, 0 },
+	text = { 1, 1, 1 },
+	muted = { 0.7, 0.7, 0.7 },
+	good = { 0.5, 0.8, 0.5 },
+	bad = { 0.8, 0.5, 0.5 },
+	warn = { 1, 0.5, 0.5 },
+}
+
+-- Shows a tooltip. lines: array of { text, colour, wrap } (colour: a UI.TIP
+-- entry or { r, g, b }; default white; wrap: wrap long text).
+function UI.ShowTooltip(owner, anchor, lines)
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+	for _, l in ipairs(lines) do
+		local c = l[2] or UI.TIP.text
+		GameTooltip:AddLine(l[1], c[1], c[2], c[3], l[3] and true or false)
+	end
+	GameTooltip:Show()
+end
+
+function UI.HideTooltip()
+	GameTooltip:Hide()
+end
+
+-- The class colour as { r, g, b }; `fallback` (default: normal text) for an
+-- unknown class.
+function UI.ClassColorTable(classFile, fallback)
+	local colors = RAID_CLASS_COLORS
+	local c = colors and classFile and colors[classFile]
+	if c then
+		return { c.r, c.g, c.b }
+	end
+	return fallback or UI.TOKENS.text
+end
+
+-- The class colour as r, g, b for SetTextColor.
+function UI.ClassColor(classFile, fallback)
+	local c = UI.ClassColorTable(classFile, fallback)
+	return c[1], c[2], c[3]
+end
+
 -- Fills a texture with an rgb or rgba colour table.
 function UI.Fill(texture, c)
 	texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1)

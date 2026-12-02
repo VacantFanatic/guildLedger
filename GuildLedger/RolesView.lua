@@ -28,14 +28,7 @@ local function levelText(n)
 	return n == 0 and "any" or tostring(n)
 end
 
-local function classColor(classFile)
-	local colors = RAID_CLASS_COLORS
-	local c = colors and classFile and colors[classFile]
-	if c then
-		return c.r, c.g, c.b
-	end
-	return T.text[1], T.text[2], T.text[3]
-end
+local classColor = UI.ClassColor
 
 ------------------------------------------------------------------------
 -- Model

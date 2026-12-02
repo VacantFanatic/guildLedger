@@ -54,14 +54,7 @@ local state = {
 	removeMethod = 1,
 }
 
-local function classColor(classFile)
-	local colors = RAID_CLASS_COLORS
-	local c = colors and classFile and colors[classFile]
-	if c then
-		return c.r, c.g, c.b
-	end
-	return T.text[1], T.text[2], T.text[3]
-end
+local classColor = UI.ClassColor
 
 ------------------------------------------------------------------------
 -- Model and rows
@@ -453,12 +446,11 @@ local function showRowTooltip(row)
 	if not r then
 		return
 	end
-	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(r.name, classColor(r.classFile))
+	local lines = { { r.name, { classColor(r.classFile) } } }
 	for _, line in ipairs(r.tooltip or {}) do
-		GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true)
+		lines[#lines + 1] = { line, { 0.8, 0.8, 0.8 }, true }
 	end
-	GameTooltip:Show()
+	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
 local function buildRow(parent, index)
@@ -490,7 +482,7 @@ local function buildRow(parent, index)
 	end
 	row:SetScript("OnEnter", showRowTooltip)
 	row:SetScript("OnLeave", function()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 	end)
 	row:Hide()
 	return row

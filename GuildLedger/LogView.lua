@@ -141,26 +141,17 @@ local function showTooltip(row)
 	if not e then
 		return
 	end
-	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(date("%Y-%m-%d %H:%M:%S", e.t), 0.7, 0.7, 0.7)
-	GameTooltip:AddLine(Changelog.Describe(e), 1, 1, 1, true)
+	local lines = {
+		{ date("%Y-%m-%d %H:%M:%S", e.t), UI.TIP.muted },
+		{ Changelog.Describe(e), UI.TIP.text, true },
+	}
 	if (e.kind == "note" or e.kind == "officerNote") and (e.from or e.to) then
-		GameTooltip:AddLine(
-			"Before: " .. tostring(e.from or ""),
-			0.8,
-			0.5,
-			0.5,
-			true
-		)
-		GameTooltip:AddLine(
-			"After: " .. tostring(e.to or ""),
-			0.5,
-			0.8,
-			0.5,
-			true
-		)
+		lines[#lines + 1] =
+			{ "Before: " .. tostring(e.from or ""), UI.TIP.bad, true }
+		lines[#lines + 1] =
+			{ "After: " .. tostring(e.to or ""), UI.TIP.good, true }
 	end
-	GameTooltip:Show()
+	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
 local function cell(row, col, template, colour)
@@ -205,7 +196,7 @@ local function buildRow(parent, index)
 	end)
 	row:SetScript("OnLeave", function(self)
 		self.hover:Hide()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 	end)
 	row:Hide()
 	return row

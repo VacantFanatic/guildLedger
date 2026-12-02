@@ -17,14 +17,7 @@ local WHEEL_STEP = 2
 local ui = { cols = {} }
 local state = { offset = 0, model = { promote = {}, review = {} } }
 
-local function classColor(classFile)
-	local colors = RAID_CLASS_COLORS
-	local c = colors and classFile and colors[classFile]
-	if c then
-		return c.r, c.g, c.b
-	end
-	return T.text[1], T.text[2], T.text[3]
-end
+local classColor = UI.ClassColor
 
 function ReviewView.GetModel()
 	return state.model

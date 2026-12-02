@@ -1,6 +1,8 @@
 -- Floating launcher button: draggable, position saved, opens the main window.
 local _, GL = ...
 
+local UI = GL.UI
+
 local Launcher = {}
 GL.Launcher = Launcher
 
@@ -34,23 +36,19 @@ local function closeMenu()
 end
 
 local function showTooltip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-	GameTooltip:AddLine("GuildLedger", 0.2, 1, 0.6)
+	local lines = { { "GuildLedger", { 0.2, 1, 0.6 } } }
 	if IsInGuild() then
 		local total, online = GetNumGuildMembers()
-		GameTooltip:AddLine(
-			string.format("%d / %d online", online or 0, total or 0),
-			1,
-			1,
-			1
-		)
+		lines[2] = { string.format("%d / %d online", online or 0, total or 0) }
 	else
-		GameTooltip:AddLine("Not in a guild", 1, 0.5, 0.5)
+		lines[2] = { "Not in a guild", UI.TIP.warn }
 	end
-	local hint = cfg().locked and "Left-click: open   Right-click: menu"
-		or "Left-click: open   Right-click: menu   Drag: move"
-	GameTooltip:AddLine(hint, 0.7, 0.7, 0.7)
-	GameTooltip:Show()
+	lines[3] = {
+		cfg().locked and "Left-click: open   Right-click: menu"
+			or "Left-click: open   Right-click: menu   Drag: move",
+		UI.TIP.muted,
+	}
+	UI.ShowTooltip(self, "ANCHOR_BOTTOM", lines)
 end
 
 local function makeMenuItem(parent, index, onClick)
@@ -181,7 +179,7 @@ function Launcher.Init()
 			return
 		end
 		closeMenu()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 		self:StartMoving()
 	end)
 	button:SetScript("OnDragStop", function(self)
@@ -198,7 +196,7 @@ function Launcher.Init()
 	end)
 	button:SetScript("OnEnter", showTooltip)
 	button:SetScript("OnLeave", function()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 	end)
 
 	applyPosition()

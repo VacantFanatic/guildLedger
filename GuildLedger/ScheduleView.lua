@@ -493,21 +493,19 @@ local function showRowTooltip(row)
 		return
 	end
 	local ev = r.event
-	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(ev.title, 1, 0.82, 0)
-	GameTooltip:AddLine(
-		Schedule.DateText(ev.wall)
-			.. "  "
-			.. Schedule.TimeText(ev.wall, state.calOffset),
-		1,
-		1,
-		1
-	)
+	local lines = {
+		{ ev.title, UI.TIP.title },
+		{
+			Schedule.DateText(ev.wall)
+				.. "  "
+				.. Schedule.TimeText(ev.wall, state.calOffset),
+		},
+	}
 	if ev.by then
-		GameTooltip:AddLine("Created by " .. ev.by, 0.7, 0.7, 0.7)
+		lines[#lines + 1] = { "Created by " .. ev.by, UI.TIP.muted }
 	end
-	GameTooltip:AddLine("Click for sign-ups.", 0.5, 0.8, 0.5)
-	GameTooltip:Show()
+	lines[#lines + 1] = { "Click for sign-ups.", UI.TIP.good }
+	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
 local function cell(row, col, template, colour)
@@ -548,7 +546,7 @@ local function buildRow(parent, index)
 	end)
 	row:SetScript("OnLeave", function(self)
 		self.hover:Hide()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 	end)
 	row:SetScript("OnMouseUp", function(self)
 		if self.model and self.model.event.id then
@@ -560,10 +558,10 @@ local function buildRow(parent, index)
 end
 
 local function showReminderTooltip(chip, reminder)
-	GameTooltip:SetOwner(chip, "ANCHOR_TOP")
-	GameTooltip:AddLine("Remind " .. reminder.label .. " before", 1, 0.82, 0)
-	GameTooltip:AddLine("Click to switch on or off.", 0.7, 0.7, 0.7)
-	GameTooltip:Show()
+	UI.ShowTooltip(chip, "ANCHOR_TOP", {
+		{ "Remind " .. reminder.label .. " before", UI.TIP.title },
+		{ "Click to switch on or off.", UI.TIP.muted },
+	})
 end
 
 function ScheduleView.Build(parent)
@@ -609,7 +607,7 @@ function ScheduleView.Build(parent)
 			showReminderTooltip(self, r)
 		end)
 		chip:SetScript("OnLeave", function()
-			GameTooltip:Hide()
+			UI.HideTooltip()
 		end)
 		if anchor then
 			chip:SetPoint("RIGHT", anchor, "LEFT", -4, 0)

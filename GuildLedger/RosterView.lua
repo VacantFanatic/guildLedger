@@ -94,12 +94,7 @@ local function setColor(fontString, rgb, factor)
 end
 
 local function classColor(e)
-	local colors = RAID_CLASS_COLORS
-	local c = colors and e.classFile and colors[e.classFile]
-	if c then
-		return { c.r, c.g, c.b }
-	end
-	return T.text
+	return UI.ClassColorTable(e.classFile)
 end
 
 local function altsText(e)
@@ -526,14 +521,14 @@ local function buildRow(parent, index, width)
 	end
 	row:SetScript("OnEnter", showMemberTooltip)
 	row:SetScript("OnLeave", function()
-		GameTooltip:Hide()
+		UI.HideTooltip()
 	end)
 	row:SetScript("OnClick", function(self, button)
 		if not self.entry then
 			return
 		end
 		if button == "RightButton" then
-			GameTooltip:Hide()
+			UI.HideTooltip()
 			UI.OpenMenu(View.MenuItems(self.entry))
 		else
 			GL.ProfileView.Open(self.entry.guid)

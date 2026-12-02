@@ -20,12 +20,7 @@ local ui = { stats = {}, bars = {}, cols = {} }
 local state = {}
 
 local function classColor(classFile)
-	local colors = RAID_CLASS_COLORS
-	local c = colors and classFile and colors[classFile]
-	if c then
-		return { c.r, c.g, c.b }
-	end
-	return T.textMuted
+	return UI.ClassColorTable(classFile, T.textMuted)
 end
 
 local function className(key)
