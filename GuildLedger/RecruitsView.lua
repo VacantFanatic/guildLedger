@@ -11,18 +11,36 @@ local T = UI.TOKENS
 local RecruitsView = {}
 GL.RecruitsView = RecruitsView
 
-local VISIBLE, ROW_H = 10, 28
-local WHEEL_STEP = 3
 local FORM_W, FORM_H, INNER = 380, 500, 340
 local TAB_W, TAB_H, TAB_GAP = 96, 44, 4
 
-local COL = {
-	name = { x = 12, w = 150 },
-	class = { x = 168, w = 90 },
-	level = { x = 262, w = 36 },
-	role = { x = 302, w = 60 },
-	updated = { x = 366, w = 70 },
-	notes = { x = 442, w = 160 },
+-- Columns: name, class, level, role, updated, notes (notes stretch).
+local COLUMNS = {
+	{
+		key = "name",
+		label = "Name",
+		x = 12,
+		w = 150,
+		font = "GameFontHighlight",
+	},
+	{ key = "class", label = "Class", x = 168, w = 90, color = T.textMuted },
+	{ key = "level", label = "Lvl", x = 262, w = 36, color = T.textMuted },
+	{ key = "role", label = "Role", x = 302, w = 60, color = T.textMuted },
+	{
+		key = "updated",
+		label = "Updated",
+		x = 366,
+		w = 70,
+		color = T.textFaint,
+	},
+	{
+		key = "notes",
+		label = "Notes",
+		x = 442,
+		w = 160,
+		flex = true,
+		color = T.textMuted,
+	},
 }
 
 local STATUS_COLOURS = {
@@ -41,15 +59,15 @@ end
 
 local state = {
 	filter = 1,
-	offset = 0,
 	list = {},
 	editId = nil,
 	confirm = UI.MakeConfirm(),
 	message = "",
 	draft = { status = "contacted" },
 }
-local ui = { rows = {}, tabs = {}, form = {} }
+local ui = { tabs = {}, form = {} }
 local form
+local tbl
 
 local classColor = UI.ClassColor
 
@@ -68,10 +86,6 @@ function RecruitsView.GetState()
 	return state
 end
 
-local function maxOffset()
-	return math.max(0, #state.list - VISIBLE)
-end
-
 local function needsText()
 	local s = Roles.Settings()
 	local model = Roles.Compose(Roster.Scan(), {
@@ -85,6 +99,18 @@ local function needsText()
 	return Recruits.NeedsText(model.fit, Recruits.Pipeline())
 end
 
+-- One table row for a prospect.
+local function fill(row, r)
+	row.cells.name:SetText(r.name)
+	row.cells.name:SetTextColor(classColor(r.class))
+	row.cells.class:SetText(Recruits.ClassLabel(r.class))
+	row.cells.level:SetText(r.level and tostring(r.level) or "")
+	row.cells.role:SetText(roleLabel(r.role))
+	row.cells.updated:SetText(date("%m-%d", r.updated))
+	row.cells.notes:SetText(r.notes)
+	UI.Fill(row.bar, STATUS_COLOURS[r.status] or T.textMuted)
+end
+
 local function paintList()
 	local counts = Recruits.Counts()
 	for i, tab in ipairs(ui.tabs) do
@@ -92,37 +118,20 @@ local function paintList()
 		tab.number:SetText(tostring(key and counts[key] or counts.total))
 		UI.SetButtonActive(tab, i == state.filter)
 	end
-	for i, row in ipairs(ui.rows) do
-		local r = state.list[state.offset + i]
-		if r then
-			row.rec = r
-			row.name:SetText(r.name)
-			row.name:SetTextColor(classColor(r.class))
-			row.class:SetText(Recruits.ClassLabel(r.class))
-			row.level:SetText(r.level and tostring(r.level) or "")
-			row.role:SetText(roleLabel(r.role))
-			row.updated:SetText(date("%m-%d", r.updated))
-			row.notes:SetText(r.notes)
-			UI.Fill(row.bar, STATUS_COLOURS[r.status] or T.textMuted)
-			row:Show()
-		else
-			row.rec = nil
-			row:Hide()
-		end
-	end
+	tbl:Paint(state.list, fill)
 	ui.empty:SetShown(#state.list == 0)
 	ui.needs:SetText(needsText())
 end
 
 local function refresh()
 	state.list = Recruits.List(TABS[state.filter].key)
-	state.offset = math.min(state.offset, maxOffset())
 	paintList()
 end
 
 function RecruitsView.SetFilter(index)
 	if TABS[index] then
-		state.filter, state.offset = index, 0
+		state.filter = index
+		tbl.offset = 0
 		refresh()
 	end
 end
@@ -343,53 +352,6 @@ end
 -- Building the tab
 ------------------------------------------------------------------------
 
-local function cell(row, col, template, colour)
-	local fs = row:CreateFontString(nil, "OVERLAY", template)
-	fs:SetPoint("LEFT", col.x, 0)
-	fs:SetWidth(col.w)
-	fs:SetJustifyH("LEFT")
-	fs:SetWordWrap(false)
-	UI.SetColor(fs, colour)
-	return fs
-end
-
-local function buildRow(parent, index)
-	local row = CreateFrame("Button", nil, parent)
-	row:SetSize(UI.CONTENT_W, ROW_H)
-	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
-	row.hover = row:CreateTexture(nil, "BORDER")
-	row.hover:SetAllPoints()
-	row.hover:SetColorTexture(1, 1, 1, 0.07)
-	row.hover:Hide()
-	row.bar = row:CreateTexture(nil, "ARTWORK")
-	row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-	row.bar:SetSize(3, ROW_H - 12)
-	row.name = cell(row, COL.name, "GameFontHighlight", T.text)
-	row.class = cell(row, COL.class, "GameFontHighlightSmall", T.textMuted)
-	row.level = cell(row, COL.level, "GameFontHighlightSmall", T.textMuted)
-	row.role = cell(row, COL.role, "GameFontHighlightSmall", T.textMuted)
-	row.updated = cell(row, COL.updated, "GameFontHighlightSmall", T.textFaint)
-	row.notes = cell(row, COL.notes, "GameFontHighlightSmall", T.textMuted)
-	row:SetScript("OnEnter", function(self)
-		self.hover:Show()
-	end)
-	row:SetScript("OnLeave", function(self)
-		self.hover:Hide()
-	end)
-	row:SetScript("OnClick", function(self)
-		if self.rec then
-			RecruitsView.OpenForm(self.rec.id)
-		end
-	end)
-	row:Hide()
-	return row
-end
-
 function RecruitsView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
@@ -424,32 +386,21 @@ function RecruitsView.Build(parent)
 	ui.needs:SetJustifyH("LEFT")
 	UI.SetColor(ui.needs, T.textMuted)
 
-	for _, h in ipairs({
-		{ COL.name, "Name" },
-		{ COL.class, "Class" },
-		{ COL.level, "Lvl" },
-		{ COL.role, "Role" },
-		{ COL.updated, "Updated" },
-		{ COL.notes, "Notes" },
-	}) do
-		local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		fs:SetPoint("TOPLEFT", panel, "TOPLEFT", h[1].x, -76)
-		fs:SetText(h[2])
-		UI.SetColor(fs, T.textMuted)
-	end
-	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -92)
-	rule:SetSize(UI.CONTENT_W, 1)
-	UI.Fill(rule, T.border)
+	tbl = UI.MakeTable(panel, {
+		columns = COLUMNS,
+		rowHeight = 28,
+		top = -96,
+		headerY = -76,
+		ruleY = -92,
+		bar = true,
+		onClick = function(r)
+			RecruitsView.OpenForm(r.id)
+		end,
+	})
+	tbl.onScroll = paintList
 
-	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -96)
-	rows:SetSize(UI.CONTENT_W, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
-		ui.rows[i] = buildRow(rows, i)
-	end
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -8)
+	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
 	ui.empty:SetWidth(560)
 	ui.empty:SetJustifyH("LEFT")
 	ui.empty:SetText(
@@ -458,14 +409,6 @@ function RecruitsView.Build(parent)
 	)
 	UI.SetColor(ui.empty, T.textMuted)
 
-	panel:EnableMouseWheel(true)
-	panel:SetScript("OnMouseWheel", function(_, delta)
-		state.offset = math.max(
-			0,
-			math.min(maxOffset(), state.offset - delta * WHEEL_STEP)
-		)
-		paintList()
-	end)
 	panel:SetScript("OnShow", refresh)
 	Recruits.Subscribe(function()
 		if panel:IsShown() then
