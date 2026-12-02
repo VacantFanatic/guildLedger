@@ -497,6 +497,24 @@ local function showMemberTooltip(row)
 	GameTooltip:Show()
 end
 
+-- The x and width of each column for a panel `width` wide. The Zone column
+-- takes whatever the others leave over (room for the scrollbar kept).
+local function columnLayout(width)
+	local used = 4
+	for _, col in ipairs(COLUMNS) do
+		used = used + col.width + COL_GAP
+	end
+	local extra = math.max(0, (width or used) - used - 16)
+	local pos, x = {}, 4
+	for _, col in ipairs(COLUMNS) do
+		local w = col.width + (col.key == "zone" and extra or 0)
+		pos[col.key] = { x = x, w = w }
+		x = x + w + COL_GAP
+	end
+	return pos, x
+end
+View.ColumnLayout = columnLayout
+
 local function buildRow(parent, index, width)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetSize(width, ROW_H)
@@ -653,8 +671,30 @@ function View.Build(parent)
 	-- More or fewer rows as the window is resized.
 	panel:SetScript("OnSizeChanged", function()
 		visible = UI.FitRows(panel, 90, ROW_H, 24, MAX_ROWS, DEFAULT_ROWS)
-		rows:SetHeight(visible * ROW_H)
+		local w = panel:GetWidth()
+		if type(w) ~= "number" or w <= 0 then
+			w = rowsWidth
+		end
+		local pos, right = columnLayout(w)
+		rows:SetSize(math.max(right - COL_GAP, w - 16), visible * ROW_H)
 		slider:SetHeight(visible * ROW_H)
+		for key, h in pairs(ui.headers) do
+			h:SetWidth(pos[key].w)
+			h:ClearAllPoints()
+			h:SetPoint("TOPLEFT", panel, "TOPLEFT", pos[key].x, -68)
+			h:GetFontString():SetWidth(pos[key].w)
+		end
+		for _, row in ipairs(ui.rows) do
+			row:SetWidth(rows:GetWidth())
+			for key, fs in pairs(row.cells) do
+				if key ~= "name" then
+					fs:ClearAllPoints()
+					fs:SetPoint("LEFT", row, "LEFT", pos[key].x, 0)
+				end
+				fs:SetWidth(pos[key].w)
+			end
+		end
+		ui.pos = pos
 		setOffset(state.offset)
 	end)
 

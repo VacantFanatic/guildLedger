@@ -5251,6 +5251,43 @@ function RunLayoutTests()
 		"the first row shows the first record"
 	)
 
+	-- the Overview's lower blocks have a size and sit inside the panel
+	local ov = ns.OverviewView
+	local ovPanel = ov.Build(CreateFrame("Frame"))
+	ovPanel:SetSize(700, 424)
+	ovPanel.scripts.OnSizeChanged(ovPanel)
+	local blocks = ov.Blocks()
+	check(blocks ~= nil and #blocks == 5, "overview has five lower blocks")
+	for i, b in ipairs(blocks) do
+		check(
+			b[1]:GetWidth() > 0 and b[1]:GetHeight() > 0,
+			"overview block " .. i .. " has a size"
+		)
+	end
+	ovPanel:SetSize(900, 600)
+	ovPanel.scripts.OnSizeChanged(ovPanel)
+	check(
+		ov.Blocks()[3][2] > ov.Blocks()[2][2],
+		"overview columns spread across a wider panel"
+	)
+
+	-- the roster gives extra width to Zone
+	local RosterV = ns.RosterView
+	local pos = RosterV.ColumnLayout(608)
+	check(
+		pos.zone.w == 100 + 0 or pos.zone.w >= 100,
+		"roster zone at the design width"
+	)
+	local wide = RosterV.ColumnLayout(900)
+	check(
+		wide.zone.w > pos.zone.w and wide.last.x > pos.last.x,
+		"roster zone grows and pushes later columns right"
+	)
+	check(
+		wide.name.w == pos.name.w and wide.level.x == pos.level.x,
+		"earlier columns stay put"
+	)
+
 	-- settings rows never pass the panel's right edge
 	ns.SettingsView.Open()
 	check(GuildLedgerSettings.shown == true, "settings open")

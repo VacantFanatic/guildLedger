@@ -433,6 +433,19 @@ function UI.MakeTable(panel, spec)
 	return tbl
 end
 
+-- Wraps fn so an error is printed once to chat (with `name`) instead of
+-- silently leaving a tab half drawn.
+function UI.Guard(name, fn)
+	local reported = false
+	return function(...)
+		local ok, err = pcall(fn, ...)
+		if not ok and not reported then
+			reported = true
+			GL.Print("|cffff4040error in " .. name .. ":|r " .. tostring(err))
+		end
+	end
+end
+
 -- Tooltip colours used across the addon.
 UI.TIP = {
 	title = { 1, 0.82, 0 },

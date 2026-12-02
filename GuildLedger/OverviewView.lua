@@ -67,6 +67,11 @@ function OverviewView.Model(list, now)
 	}
 end
 
+-- The five lower blocks as { frame, x, y, height } (for the tests).
+function OverviewView.Blocks()
+	return ui.blocks
+end
+
 function OverviewView.GetModel()
 	return state.model
 end
@@ -293,11 +298,10 @@ function OverviewView.Build(parent)
 	ui.chartNote:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -6)
 	UI.SetColor(ui.chartNote, T.textMuted)
 
-	-- The breakdowns sit in frames so the chart can grow above them.
-	local lower = CreateFrame("Frame", nil, panel)
-	lower:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -178)
+	-- The five lower blocks hang straight off the panel (no zero-size
+	-- container), and Relayout moves them under the chart.
 	local function slot()
-		return CreateFrame("Frame", nil, lower)
+		return CreateFrame("Frame", nil, panel)
 	end
 	local classesF, rolesF, levelsF = slot(), slot(), slot()
 	local attF, awayF = slot(), slot()
@@ -364,28 +368,32 @@ function OverviewView.Build(parent)
 			bar.online:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x + 3, 1)
 			bar.online:SetWidth(math.max(2, barW - 6))
 		end
-		lower:ClearAllPoints()
-		lower:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(98 + chartH))
+		local top = 98 + chartH
 		local colX = math.floor(w / 3)
-		for i, f in ipairs({ classesF, rolesF, levelsF }) do
-			f:ClearAllPoints()
-			f:SetPoint("TOPLEFT", lower, "TOPLEFT", (i - 1) * colX, 0)
-			f:SetSize(COL_W, 150)
+		local blocks = {
+			{ classesF, 0, 0, 150 },
+			{ rolesF, colX, 0, 150 },
+			{ levelsF, 2 * colX, 0, 150 },
+			{ attF, colX, 84, 60 },
+			{ awayF, 2 * colX, 138, 60 },
+		}
+		for _, b in ipairs(blocks) do
+			b[1]:ClearAllPoints()
+			b[1]:SetPoint("TOPLEFT", panel, "TOPLEFT", b[2], -(top + b[3]))
+			b[1]:SetSize(COL_W, b[4])
 		end
-		attF:ClearAllPoints()
-		attF:SetPoint("TOPLEFT", lower, "TOPLEFT", colX, -84)
-		attF:SetSize(COL_W, 60)
-		awayF:ClearAllPoints()
-		awayF:SetPoint("TOPLEFT", lower, "TOPLEFT", 2 * colX, -138)
-		awayF:SetSize(COL_W, 60)
+		ui.blocks = blocks
 		if state.model then
 			paintChart(state.model)
 		end
 	end
-	panel:SetScript("OnSizeChanged", OverviewView.Relayout)
+	panel:SetScript(
+		"OnSizeChanged",
+		UI.Guard("Overview layout", OverviewView.Relayout)
+	)
 	OverviewView.Relayout()
 
-	panel:SetScript("OnShow", OverviewView.Reload)
+	panel:SetScript("OnShow", UI.Guard("Overview", OverviewView.Reload))
 	panel:Hide()
 	return panel
 end
