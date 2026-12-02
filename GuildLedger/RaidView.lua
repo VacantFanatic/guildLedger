@@ -14,7 +14,6 @@ local WIDTH, HEIGHT = 380, 540
 local INNER = 340
 local VISIBLE, ROW_H = 10, 24
 local WHEEL_STEP = 3
-local CONFIRM_SECONDS = 5
 local TAB_W, TAB_H, TAB_GAP = 110, 44, 5
 
 local TABS = {
@@ -31,7 +30,7 @@ local state = {
 	offset = 0,
 	lists = { guild = {}, absent = {}, guests = {} },
 	message = "",
-	deleteAsked = nil,
+	confirm = UI.MakeConfirm(),
 }
 
 local classColor = UI.ClassColor
@@ -164,8 +163,7 @@ local function paint()
 		end
 	end
 	ui.empty:SetShown(#list == 0)
-	local asked = state.deleteAsked
-		and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
+	local asked = state.confirm:Pending("delete")
 	ui.deleteBtn:SetText(asked and "Click again to delete" or "Delete raid")
 	UI.SetButtonStyle(ui.deleteBtn, asked and "danger" or nil)
 	ui.message:SetText(state.message)
@@ -207,19 +205,16 @@ function RaidView.Delete()
 	if not raid then
 		return
 	end
-	local now = GetTime()
-	if state.deleteAsked and now - state.deleteAsked <= CONFIRM_SECONDS then
-		state.deleteAsked = nil
+	if state.confirm:Ask("delete") then
 		Attendance.Delete(state.raidId)
 		GL.Print("Deleted the raid record for " .. raid.title .. ".")
 		frame:Hide()
 		return
 	end
-	state.deleteAsked = now
 	state.message = string.format(
 		'Delete "%s"? Click the red button again within %d seconds.',
 		raid.title,
-		CONFIRM_SECONDS
+		state.confirm.window
 	)
 	paint()
 end
@@ -260,7 +255,8 @@ end
 local function build()
 	frame = UI.MakePanel("GuildLedgerRaid", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
-		state.raidId, state.deleteAsked = nil, nil
+		state.raidId = nil
+		state.confirm:Reset()
 	end)
 	frame:EnableMouseWheel(true)
 	frame:SetScript("OnMouseWheel", function(_, delta)
@@ -335,7 +331,8 @@ function RaidView.Open(raidId)
 		build()
 	end
 	state.raidId, state.filter, state.offset = raidId, 1, 0
-	state.message, state.deleteAsked = "", nil
+	state.message = ""
+	state.confirm:Reset()
 	UI.OpenSidecar(frame)
 	update()
 end

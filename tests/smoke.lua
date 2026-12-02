@@ -2774,7 +2774,7 @@ function RunSignupTests()
 	SU.Delete()
 	check(
 		cal.removed == nil
-			and su.deleteAsked ~= nil
+			and su.confirm:Pending("delete")
 			and su.message:find("Click the red button again", 1, true),
 		"deleting needs a second click and says so"
 	)
@@ -2883,7 +2883,7 @@ function RunSignupTests()
 	S.OnOpenEvent()
 	SU.Delete()
 	check(
-		cal.removed == nil and su.deleteAsked == nil,
+		cal.removed == nil and not su.confirm:Pending("delete"),
 		"without edit rights Delete does nothing"
 	)
 	local closedBefore2 = cal.closed or 0
@@ -3793,7 +3793,7 @@ function RunAttendanceTests()
 	check(RVw.GetState().filter == 2, "an unknown tab is ignored")
 	RVw.Delete()
 	check(
-		At.Get(R.id) ~= nil and RVw.GetState().deleteAsked ~= nil,
+		At.Get(R.id) ~= nil and RVw.GetState().confirm:Pending("delete"),
 		"deleting a raid needs a second click"
 	)
 	RVw.Delete()
@@ -5066,6 +5066,35 @@ function RunUtilTests()
 	check(calls == 11, "event lists are separate")
 end
 RunUtilTests()
+
+function RunConfirmTests()
+	local c = ns.UI.MakeConfirm(5)
+	check(not c:Pending("a"), "nothing pending at first")
+	check(c:Ask("a") == false and c:Pending("a"), "first ask only arms it")
+	check(not c:Pending("b"), "another key is not pending")
+	check(c:Ask("b") == false and not c:Pending("a"), "a different key re-arms")
+	check(
+		c:Ask("b") == true and not c:Pending("b"),
+		"second ask confirms and clears"
+	)
+	c:Ask("x")
+	c:Reset()
+	check(not c:Pending("x"), "reset forgets")
+	local old = GetTime
+	local now = 100
+	GetTime = function()
+		return now
+	end
+	local d = ns.UI.MakeConfirm(5)
+	d:Ask("k")
+	now = 106
+	check(
+		not d:Pending("k") and d:Ask("k") == false,
+		"the second click must come within the window"
+	)
+	GetTime = old
+end
+RunConfirmTests()
 
 function RunPermissionTests()
 	local Pm = ns.Permissions

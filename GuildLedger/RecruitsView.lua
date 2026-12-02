@@ -13,7 +13,6 @@ GL.RecruitsView = RecruitsView
 
 local VISIBLE, ROW_H = 10, 28
 local WHEEL_STEP = 3
-local CONFIRM_SECONDS = 5
 local FORM_W, FORM_H, INNER = 380, 500, 340
 local TAB_W, TAB_H, TAB_GAP = 96, 44, 4
 
@@ -45,7 +44,7 @@ local state = {
 	offset = 0,
 	list = {},
 	editId = nil,
-	deleteAsked = nil,
+	confirm = UI.MakeConfirm(),
 	message = "",
 	draft = { status = "contacted" },
 }
@@ -171,8 +170,7 @@ local function paintForm()
 	f.profile:SetShown(joined and true or false)
 	f.joined:SetText(joined and "Already in the guild." or "")
 	f.delete:SetShown(state.editId ~= nil)
-	local asked = state.deleteAsked
-		and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
+	local asked = state.confirm:Pending("delete")
 	f.delete:SetText(asked and "Click again to delete" or "Delete")
 	UI.SetButtonStyle(f.delete, asked and "danger" or nil)
 end
@@ -221,18 +219,15 @@ function RecruitsView.Delete()
 	if not rec then
 		return
 	end
-	local now = GetTime()
-	if state.deleteAsked and now - state.deleteAsked <= CONFIRM_SECONDS then
-		state.deleteAsked = nil
+	if state.confirm:Ask("delete") then
 		Recruits.Delete(state.editId)
 		form:Hide()
 		return
 	end
-	state.deleteAsked = now
 	state.message = string.format(
 		'Delete "%s"? Click the red button again within %d seconds.',
 		rec.name,
-		CONFIRM_SECONDS
+		state.confirm.window
 	)
 	paintForm()
 end
@@ -256,7 +251,8 @@ end
 local function buildForm()
 	form = UI.MakePanel("GuildLedgerRecruit", FORM_W, FORM_H)
 	form:SetScript("OnHide", function()
-		state.editId, state.deleteAsked, state.message = nil, nil, ""
+		state.editId, state.message = nil, ""
+		state.confirm:Reset()
 	end)
 	local f = ui.form
 	f.head = form:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -324,7 +320,8 @@ function RecruitsView.OpenForm(id)
 	local f = ui.form
 	local rec = id and Recruits.Get(id)
 	state.editId = rec and rec.id or nil
-	state.deleteAsked, state.message = nil, ""
+	state.message = ""
+	state.confirm:Reset()
 	state.blockedOk = nil
 	if rec then
 		state.draft =

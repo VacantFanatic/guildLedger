@@ -11,7 +11,6 @@ GL.PollsView = PollsView
 
 local VISIBLE, ROW_H = 13, 24
 local WHEEL_STEP = 3
-local CONFIRM_SECONDS = 5
 local DETAIL_W, DETAIL_H, INNER = 380, 500, 340
 local BAR_W = 90
 
@@ -26,7 +25,7 @@ local state = {
 	list = {},
 	offset = 0,
 	pollId = nil,
-	deleteAsked = nil,
+	confirm = UI.MakeConfirm(),
 	message = "",
 	draft = { duration = 3, maxRank = Polls.EVERYONE },
 	createMessage = "",
@@ -250,8 +249,7 @@ function PollsView.PaintDetail()
 	local manage = Polls.CanManage(poll)
 	ui.closeBtn:SetShown(manage and status == "open")
 	ui.deleteBtn:SetShown(manage)
-	local asked = state.deleteAsked
-		and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
+	local asked = state.confirm:Pending("delete")
 	ui.deleteBtn:SetText(asked and "Click again to delete" or "Delete poll")
 	UI.SetButtonStyle(ui.deleteBtn, asked and "danger" or nil)
 	ui.dMessage:SetText(state.message)
@@ -275,9 +273,7 @@ function PollsView.Delete()
 	if not poll then
 		return
 	end
-	local now = GetTime()
-	if state.deleteAsked and now - state.deleteAsked <= CONFIRM_SECONDS then
-		state.deleteAsked = nil
+	if state.confirm:Ask("delete") then
 		local ok, err = Polls.Delete(state.pollId)
 		if ok then
 			detail:Hide()
@@ -287,11 +283,10 @@ function PollsView.Delete()
 		end
 		return
 	end
-	state.deleteAsked = now
 	state.message = string.format(
 		'Delete "%s" for everyone? Click the red button again within %d seconds.',
 		poll.title,
-		CONFIRM_SECONDS
+		state.confirm.window
 	)
 	PollsView.PaintDetail()
 end
@@ -321,7 +316,8 @@ end
 local function buildDetail()
 	detail = UI.MakePanel("GuildLedgerPoll", DETAIL_W, DETAIL_H)
 	detail:SetScript("OnHide", function()
-		state.pollId, state.deleteAsked, state.message = nil, nil, ""
+		state.pollId, state.message = nil, ""
+		state.confirm:Reset()
 	end)
 
 	ui.dTitle = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -375,7 +371,8 @@ function PollsView.OpenPoll(id)
 	if not detail then
 		buildDetail()
 	end
-	state.pollId, state.deleteAsked, state.message = id, nil, ""
+	state.pollId, state.message = id, ""
+	state.confirm:Reset()
 	UI.OpenSidecar(detail)
 	PollsView.PaintDetail()
 end

@@ -10,7 +10,6 @@ GL.AbsenceView = AbsenceView
 
 local WIDTH, HEIGHT, INNER = 380, 460, 340
 local VISIBLE, ROW_H = 6, 24
-local CONFIRM_SECONDS = 5
 
 local frame
 local ui = { rows = {} }
@@ -20,7 +19,7 @@ local state = {
 	from = nil,
 	to = nil,
 	message = "",
-	askedEntry = nil,
+	confirm = UI.MakeConfirm(),
 }
 
 function AbsenceView.GetState()
@@ -42,8 +41,7 @@ local function paint()
 			row.entry = e
 			row.range:SetText(e.from:sub(6) .. " to " .. e.to:sub(6))
 			row.note:SetText(e.note)
-			local asked = state.askedEntry == e
-				and (GetTime() - state.askedAt) <= CONFIRM_SECONDS
+			local asked = state.confirm:Pending(e)
 			row.button:SetText(asked and "Sure?" or "Remove")
 			UI.SetButtonStyle(row.button, asked and "danger" or nil)
 			row:Show()
@@ -91,17 +89,10 @@ end
 
 -- Two clicks, like the other deletes.
 function AbsenceView.Remove(entry)
-	local now = GetTime()
-	if
-		state.askedEntry == entry
-		and state.askedAt
-		and now - state.askedAt <= CONFIRM_SECONDS
-	then
-		state.askedEntry = nil
+	if state.confirm:Ask(entry) then
 		Absences.Remove(state.guid, entry)
 		return true
 	end
-	state.askedEntry, state.askedAt = entry, now
 	paint()
 	return false
 end
@@ -138,7 +129,8 @@ end
 local function build()
 	frame = UI.MakePanel("GuildLedgerAbsence", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
-		state.message, state.askedEntry = "", nil
+		state.message = ""
+		state.confirm:Reset()
 	end)
 	ui.head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	ui.head:SetPoint("TOPLEFT", 16, -16)
@@ -203,7 +195,8 @@ function AbsenceView.Open(guid, name)
 	end
 	state.guid, state.name = guid, name or "?"
 	state.from, state.to = nil, nil
-	state.message, state.askedEntry = "", nil
+	state.message = ""
+	state.confirm:Reset()
 	ui.note:SetText("")
 	UI.OpenSidecar(frame)
 	paint()

@@ -10,11 +10,11 @@ GL.BlocklistView = BlocklistView
 
 local WIDTH, HEIGHT, INNER = 380, 500, 340
 local VISIBLE, ROW_H = 10, 24
-local CONFIRM_SECONDS = 5
 
 local frame
 local ui = { rows = {} }
-local state = { offset = 0, list = {}, message = "", askedKey = nil }
+local state =
+	{ offset = 0, list = {}, message = "", confirm = UI.MakeConfirm() }
 
 function BlocklistView.GetState()
 	return state
@@ -29,8 +29,7 @@ local function paint()
 			row.item = item
 			row.name:SetText(item.name)
 			row.reason:SetText(item.reason)
-			local asked = state.askedKey == item.name:lower()
-				and (GetTime() - state.askedAt) <= CONFIRM_SECONDS
+			local asked = state.confirm:Pending(item.name:lower())
 			row.button:SetText(asked and "Sure?" or "Remove")
 			UI.SetButtonStyle(row.button, asked and "danger" or nil)
 			row:Show()
@@ -59,17 +58,10 @@ end
 -- Two clicks: the first asks, the second removes.
 function BlocklistView.Remove(item)
 	local key = item.name:lower()
-	local now = GetTime()
-	if
-		state.askedKey == key
-		and state.askedAt
-		and now - state.askedAt <= CONFIRM_SECONDS
-	then
-		state.askedKey = nil
+	if state.confirm:Ask(key) then
 		Blocklist.Remove(item.name)
 		return true
 	end
-	state.askedKey, state.askedAt = key, now
 	paint()
 	return false
 end
@@ -107,7 +99,8 @@ end
 local function build()
 	frame = UI.MakePanel("GuildLedgerBlocklist", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
-		state.message, state.askedKey = "", nil
+		state.message = ""
+		state.confirm:Reset()
 	end)
 	local head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	head:SetPoint("TOPLEFT", 16, -16)
@@ -175,7 +168,8 @@ function BlocklistView.Open(name)
 	if not frame then
 		build()
 	end
-	state.message, state.askedKey = "", nil
+	state.message = ""
+	state.confirm:Reset()
 	UI.OpenSidecar(frame)
 	ui.name:SetText(name or "")
 	ui.reason:SetText("")

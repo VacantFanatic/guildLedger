@@ -20,7 +20,6 @@ local WIDTH, HEIGHT = 380, 590
 local INNER = 340
 local VISIBLE, ROW_H = 10, 20
 local WHEEL_STEP = 3
-local CONFIRM_SECONDS = 5
 local BAR_W = 180
 local TAB_W, TAB_H, TAB_GAP = 82, 44, 4
 
@@ -49,7 +48,7 @@ local state = {
 	rows = {},
 	loading = false,
 	message = "",
-	deleteAsked = nil,
+	confirm = UI.MakeConfirm(),
 	removing = false,
 	removeMethod = 1,
 }
@@ -187,8 +186,7 @@ local function paintDelete(data)
 		return
 	end
 	ui.deleteBtn:Show()
-	local asked = state.deleteAsked
-		and (GetTime() - state.deleteAsked) <= CONFIRM_SECONDS
+	local asked = state.confirm:Pending("delete")
 	if state.removing then
 		ui.deleteBtn:SetText("Deleting...")
 		ui.deleteBtn:Disable()
@@ -400,9 +398,7 @@ function SignupView.Delete()
 		return
 	end
 	local title = state.data.info.title or "this event"
-	local now = GetTime()
-	if state.deleteAsked and now - state.deleteAsked <= CONFIRM_SECONDS then
-		state.deleteAsked = nil
+	if state.confirm:Ask("delete") then
 		local method = state.removeMethod
 		local ok, err = Schedule.RemoveOpenEvent(method, state.data.event.ref)
 		if not ok then
@@ -427,11 +423,10 @@ function SignupView.Delete()
 			paint()
 		end)
 	else
-		state.deleteAsked = now
 		state.message = string.format(
 			'Delete "%s"? Click the red button again within %d seconds to confirm.',
 			title,
-			CONFIRM_SECONDS
+			state.confirm.window
 		)
 	end
 	paint()
@@ -514,7 +509,8 @@ local function build()
 	frame:SetScript("OnHide", function()
 		Schedule.CloseOpenEvent()
 		state.eventId, state.data, state.model = nil, nil, nil
-		state.loading, state.deleteAsked, state.removing = false, nil, false
+		state.loading, state.removing = false, false
+		state.confirm:Reset()
 	end)
 	frame:EnableMouseWheel(true)
 	frame:SetScript("OnMouseWheel", function(_, delta)
@@ -630,7 +626,8 @@ function SignupView.Open(eventId)
 	end
 	SignupView.ApplyPermissions()
 	state.eventId, state.data, state.model = eventId, nil, nil
-	state.loading, state.message, state.deleteAsked = true, "", nil
+	state.loading, state.message = true, ""
+	state.confirm:Reset()
 	state.removing, state.removeMethod = false, 1
 	state.filter, state.offset, state.rows = 1, 0, {}
 	UI.OpenSidecar(frame)

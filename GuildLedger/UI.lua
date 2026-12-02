@@ -86,6 +86,31 @@ function UI.SetColor(fontString, rgb, factor)
 	fontString:SetTextColor(rgb[1] * factor, rgb[2] * factor, rgb[3] * factor)
 end
 
+-- The "click twice to confirm" pattern. confirm:Ask(key) is false the first
+-- time (it remembers the key) and true on a second call with the same key
+-- within `seconds`; confirm:Pending(key) says whether the next click will
+-- confirm; confirm:Reset() forgets.
+function UI.MakeConfirm(seconds)
+	local c = { window = seconds or 5 }
+	function c:Pending(key)
+		return self.key == key
+			and self.at ~= nil
+			and GetTime() - self.at <= self.window
+	end
+	function c:Ask(key)
+		if self:Pending(key) then
+			self.key, self.at = nil, nil
+			return true
+		end
+		self.key, self.at = key, GetTime()
+		return false
+	end
+	function c:Reset()
+		self.key, self.at = nil, nil
+	end
+	return c
+end
+
 -- Tooltip colours used across the addon.
 UI.TIP = {
 	title = { 1, 0.82, 0 },
