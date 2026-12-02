@@ -164,6 +164,7 @@ function Profile.Annotate(list)
 		local p = profiles()[e.guid]
 		e.tagText = (p and p.tags) and table.concat(p.tags, " ") or ""
 		e.localNote = (p and p.note) or ""
+		e.away = GL.Absences.IsAway(e.guid, time()) ~= nil
 		-- role: your tag first, then a guess from the class
 		e.role, e.roleSource = GL.Signups.RoleOf(e.classFile, e.tagText, nil)
 	end
@@ -230,6 +231,7 @@ function Profile.Build(guid, list)
 		model.tags[#model.tags + 1] = t
 	end
 
+	model.away = GL.Absences.IsAway(guid, time())
 	local main = GL.Alts.MainOf(guid)
 	if main then
 		model.mainName = nameOf(main)
@@ -296,6 +298,7 @@ function Profile.Lines(model)
 		lines.joined = "Join date unknown"
 	end
 
+	lines.away = model.away and GL.Absences.UntilText(model.away) or ""
 	if model.mainName then
 		lines.alts = "Alt of " .. model.mainName
 	elseif #model.altNames > 0 then

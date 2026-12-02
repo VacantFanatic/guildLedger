@@ -274,6 +274,7 @@ function Attendance.Compute(raids, roster, ctx, opts)
 	ctx = ctx or {}
 	local alts = (opts.groupAlts ~= false) and ctx.alts or {}
 	local joinedAt = ctx.joinedAt or Attendance.JoinedAt
+	local isAway = ctx.isAway or (GL.Absences and GL.Absences.IsAway)
 
 	local list = raids
 	local window = opts.window or 0
@@ -301,7 +302,15 @@ function Attendance.Compute(raids, roster, ctx, opts)
 		local attended, eligible, last = 0, 0, nil
 		local recent = {}
 		for i, raid in ipairs(list) do
-			if raid.t >= p.joined - JOIN_SLACK then
+			local away = false
+			if isAway then
+				for _, c in ipairs(p.chars) do
+					if isAway(c.guid, raid.t) then
+						away = true
+					end
+				end
+			end
+			if raid.t >= p.joined - JOIN_SLACK and not away then
 				eligible = eligible + 1
 				local here = false
 				for _, c in ipairs(p.chars) do

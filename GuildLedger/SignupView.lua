@@ -76,7 +76,12 @@ local function rosterNow()
 end
 
 local function rebuild()
+	local t = state.data.info and state.data.info.time
+	local when = (t and t.year and Schedule.WallToLocal(t)) or time()
 	state.model = Signups.Build(state.data, {
+		isAway = function(guid)
+			return GL.Absences.IsAway(guid, when) ~= nil
+		end,
 		roster = rosterNow(),
 		alts = GL.db.alts,
 		profiles = GL.db.profiles,
@@ -265,11 +270,19 @@ local function paint()
 			row:Hide()
 		end
 	end
-	ui.empty:SetText(
-		#state.rows == 0
-				and ("Nobody in " .. FILTERS[state.filter].label:lower() .. ".")
-			or ""
-	)
+	local emptyText = #state.rows == 0
+			and ("Nobody in " .. FILTERS[state.filter].label:lower() .. ".")
+		or ""
+	if
+		emptyText ~= ""
+		and FILTERS[state.filter].key == "missing"
+		and state.model
+		and #state.model.away > 0
+	then
+		emptyText = emptyText
+			.. string.format(" %d away and left out.", #state.model.away)
+	end
+	ui.empty:SetText(emptyText)
 
 	paintDelete(data)
 	ui.message:SetText(state.message)

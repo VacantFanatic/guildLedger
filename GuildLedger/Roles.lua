@@ -74,6 +74,11 @@ function Roles.ToggleAlts()
 	fire()
 end
 
+function Roles.ToggleSkipAway()
+	settings().skipAway = not settings().skipAway
+	fire()
+end
+
 function Roles.CycleList()
 	settings().list = settings().list % #Roles.LISTS + 1
 	fire()
@@ -109,12 +114,15 @@ function Roles.Compose(list, opts)
 		members = { tank = {}, healer = {}, dps = {}, unknown = {} },
 		total = 0,
 		skippedAlts = 0,
+		skippedAway = 0,
 	}
 	for _, e in ipairs(list) do
 		local active = e.online
 			or (e.hoursOffline ~= nil and e.hoursOffline < limit)
 		if active and (e.level or 0) >= (opts.minLevel or 0) then
-			if alts[e.guid] and not opts.includeAlts then
+			if opts.skipAway and opts.isAway and opts.isAway(e.guid) then
+				model.skippedAway = model.skippedAway + 1
+			elseif alts[e.guid] and not opts.includeAlts then
 				model.skippedAlts = model.skippedAlts + 1
 			else
 				local role, source = Roles.RoleFor(e, opts.profiles)

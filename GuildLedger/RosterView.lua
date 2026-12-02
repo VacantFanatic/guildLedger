@@ -129,6 +129,9 @@ local function paintRow(row, e)
 	cells.zone:SetText(e.zone)
 	setColor(cells.zone, e.online and T.text or T.textMuted, factor)
 	local text, severity = Roster.LastSeen(e)
+	if e.away then
+		text = text .. " (away)"
+	end
 	cells.last:SetText(text)
 	setColor(cells.last, LAST_COLORS[severity or "default"], factor)
 	cells.role:SetText(e.role or "?")
@@ -407,6 +410,14 @@ function View.MenuItems(e)
 			text = "Unlink from " .. e.mainName,
 			onClick = function()
 				Alts.Unlink(e.guid)
+			end,
+		}
+	end
+	if GL.Permissions.Can("absences") then
+		items[#items + 1] = {
+			text = "Away notice...",
+			onClick = function()
+				GL.AbsenceView.Open(e.guid, e.name)
 			end,
 		}
 	end

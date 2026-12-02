@@ -63,6 +63,7 @@ local function paint()
 			or "Any level"
 	)
 	UI.SetButtonActive(ui.toggles.alts, roles.includeAlts)
+	UI.SetButtonActive(ui.toggles.skipAway, roles.skipAway)
 	local rv = GL.Review.Rules()
 	ui.buttons.rvFrom:SetText(
 		"Promote from " .. GL.Polls.RankName(rv.promoteFrom)
@@ -302,6 +303,13 @@ local function build()
 			toggle = true,
 			onClick = GL.Roles.ToggleAlts,
 		},
+		{
+			key = "skipAway",
+			text = "Skip away members",
+			width = 150,
+			toggle = true,
+			onClick = GL.Roles.ToggleSkipAway,
+		},
 	})
 
 	heading("Review rules")
@@ -397,6 +405,7 @@ local function build()
 	GL.Schedule.Subscribe(again)
 	GL.Polls.Subscribe(again)
 	GL.Review.Subscribe(again)
+	GL.Absences.Subscribe(again)
 end
 
 function SettingsView.Open()

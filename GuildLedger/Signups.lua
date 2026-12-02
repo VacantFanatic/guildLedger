@@ -165,6 +165,7 @@ function Signups.Build(data, ctx)
 		rows = {},
 		roles = { tank = 0, healer = 0, dps = 0, unassigned = 0 },
 		notSignedUp = {},
+		away = {},
 	}
 	local answered = {}
 	for _, inv in ipairs(data.invites or {}) do
@@ -232,7 +233,11 @@ function Signups.Build(data, ctx)
 			and not answered[e.guid]
 			and not answeredPeople[personOf(e.guid)]
 		then
-			model.notSignedUp[#model.notSignedUp + 1] = e
+			if ctx.isAway and ctx.isAway(e.guid) then
+				model.away[#model.away + 1] = e
+			else
+				model.notSignedUp[#model.notSignedUp + 1] = e
+			end
 		end
 	end
 	table.sort(model.notSignedUp, function(a, b)

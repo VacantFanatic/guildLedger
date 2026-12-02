@@ -66,6 +66,7 @@ function OverviewView.Model(list, now)
 		online = History.Series("online", CHART_DAYS, now),
 		trend = History.Trend("total", CHART_DAYS, now),
 		breakdown = History.Breakdown(list, composed),
+		away = GL.Absences.Upcoming(14, now),
 		attention = attention,
 		attentionTotal = attentionTotal,
 	}
@@ -195,6 +196,20 @@ local function paint()
 		end
 	end
 	ui.attention:SetText(table.concat(lines, "\n"))
+
+	local away = {}
+	for i = 1, math.min(4, #model.away) do
+		local a = model.away[i]
+		away[i] =
+			string.format("%s  %s to %s", a.name, a.from:sub(6), a.to:sub(6))
+	end
+	if #model.away > 4 then
+		away[#away + 1] = string.format("and %d more", #model.away - 4)
+	end
+	ui.away:SetText(
+		#away > 0 and table.concat(away, "\n")
+			or "Nobody has told you they are away."
+	)
 end
 
 function OverviewView.Reload()
@@ -314,6 +329,18 @@ function OverviewView.Build(parent)
 	ui.attention:SetJustifyH("LEFT")
 	ui.attention:SetJustifyV("TOP")
 	UI.SetColor(ui.attention, T.text)
+
+	local awayHead =
+		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	awayHead:SetPoint("TOPLEFT", panel, "TOPLEFT", 408, y - 138)
+	awayHead:SetText("Away, next 14 days")
+	UI.SetColor(awayHead, T.textMuted)
+	ui.away = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.away:SetPoint("TOPLEFT", panel, "TOPLEFT", 408, y - 156)
+	ui.away:SetWidth(196)
+	ui.away:SetJustifyH("LEFT")
+	ui.away:SetJustifyV("TOP")
+	UI.SetColor(ui.away, T.text)
 
 	panel:SetScript("OnShow", OverviewView.Reload)
 	panel:Hide()

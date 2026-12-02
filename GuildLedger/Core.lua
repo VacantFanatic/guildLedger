@@ -57,6 +57,9 @@ local function initDB()
 	db.roles.activeDays = db.roles.activeDays or 14
 	db.roles.minLevel = db.roles.minLevel or 0
 	db.roles.list = db.roles.list or 1
+	if db.roles.skipAway == nil then
+		db.roles.skipAway = true
+	end
 	db.schedule = db.schedule or {}
 	db.schedule.reminders = db.schedule.reminders
 		or { d1 = true, h1 = true, m10 = true }
@@ -66,6 +69,7 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.absences = db.absences or {}
 	db.review = db.review or {}
 	db.review.rules = db.review.rules or {}
 	for key, value in pairs(GL.Review.DEFAULTS) do

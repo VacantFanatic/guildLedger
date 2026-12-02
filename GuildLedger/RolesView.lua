@@ -47,6 +47,10 @@ local function compose()
 		activeDays = s.activeDays,
 		minLevel = s.minLevel,
 		includeAlts = s.includeAlts,
+		skipAway = s.skipAway,
+		isAway = function(guid)
+			return GL.Absences.IsAway(guid, time()) ~= nil
+		end,
 		targets = s.targets,
 		alts = GL.db.alts,
 		profiles = GL.db.profiles,
