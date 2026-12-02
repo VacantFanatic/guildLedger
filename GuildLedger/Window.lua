@@ -12,6 +12,7 @@ local panels = {}
 local tabButtons = {}
 
 local TABS = {
+	{ key = "overview", label = "Overview" },
 	{ key = "roster", label = "Roster" },
 	{ key = "alts", label = "Alts" },
 	{ key = "roles", label = "Roles", feature = "tabRoles" },
@@ -123,6 +124,7 @@ local function build()
 		GameTooltip:Hide()
 	end)
 
+	panels.overview = GL.OverviewView.Build(frame)
 	panels.roster = GL.RosterView.Build(frame)
 	panels.alts = GL.AltsView.Build(frame)
 	panels.roles = GL.RolesView.Build(frame)

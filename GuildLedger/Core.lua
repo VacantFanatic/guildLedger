@@ -66,6 +66,9 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.history = db.history or {}
+	db.history.days = db.history.days or {}
+	db.history.order = db.history.order or {}
 	db.settings = db.settings or {}
 	for key, value in pairs(GL.Settings.DEFAULTS) do
 		if db.settings[key] == nil then

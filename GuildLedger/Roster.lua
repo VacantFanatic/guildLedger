@@ -95,6 +95,9 @@ function Roster.Scan()
 		GL.Changelog.Process(list)
 	end
 	Roster.Remember(list)
+	if GL.History then
+		GL.History.Record(list)
+	end
 	return list
 end
 
