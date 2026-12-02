@@ -45,4 +45,5 @@ AnnounceView.lua
 ReviewView.lua
 SettingsView.lua
 Window.lua
+Commands.lua
 Probe.lua

@@ -121,50 +121,10 @@ local function initDB()
 	GL.db = db
 end
 
-local function printHelp()
-	GL.Print("commands:")
-	print("  /gl            toggle the main window")
-	print("  /gl button     show or hide the floating button")
-	print("  /gl lock       lock or unlock dragging the button")
-	print("  /gl reset      reset the button position and window sizes")
-	print("  /gl settings   open the settings panel")
-	print("  /gl announce   open the announcement composer")
-	print("  /gl perms      turn hiding features by rank on or off")
-end
-
 SLASH_GUILDLEDGER1 = "/gl"
 SLASH_GUILDLEDGER2 = "/guildledger"
 SlashCmdList["GUILDLEDGER"] = function(msg)
-	local cmd = (msg or ""):match("^%s*(.-)%s*$"):lower()
-	if cmd == "" then
-		GL.Window.Toggle()
-	elseif cmd == "button" then
-		GL.Launcher.ToggleHidden()
-	elseif cmd == "lock" then
-		GL.Launcher.SetLocked(not GL.db.launcher.locked)
-	elseif cmd == "reset" then
-		GL.Launcher.ResetPosition()
-		GL.UI.ResetSizes()
-		GL.Print("window sizes reset. Reload the UI to apply them.")
-	elseif cmd == "settings" then
-		GL.SettingsView.Toggle()
-	elseif cmd == "announce" then
-		if GL.Permissions.Can("announce") then
-			GL.AnnounceView.Open(nil)
-		else
-			GL.Print("Announcements are for officers.")
-		end
-	elseif cmd == "perms" then
-		local on = not GL.Permissions.Enabled()
-		GL.Permissions.SetEnabled(on)
-		GL.Print(
-			on and "Hiding features by rank is on."
-				or "Hiding features by rank is off: everything is visible."
-		)
-		GL.Window.Refresh()
-	else
-		printHelp()
-	end
+	GL.Commands.Run(msg)
 end
 
 local frame = CreateFrame("Frame")
