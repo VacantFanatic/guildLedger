@@ -10,8 +10,9 @@ local T = UI.TOKENS
 local ReviewView = {}
 GL.ReviewView = ReviewView
 
-local VISIBLE, ROW_H = 9, 38
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 30, 9, 38
 local COL_W, COL_GAP = 296, 16
+local visible = DEFAULT_ROWS
 local WHEEL_STEP = 2
 
 local ui = { cols = {} }
@@ -26,13 +27,13 @@ end
 local function maxOffset()
 	return math.max(
 		0,
-		math.max(#state.model.promote, #state.model.review) - VISIBLE
+		math.max(#state.model.promote, #state.model.review) - visible
 	)
 end
 
 local function paintColumn(col, rows, emptyText)
 	for i, row in ipairs(col.rows) do
-		local r = rows[state.offset + i]
+		local r = i <= visible and rows[state.offset + i]
 		if r then
 			row.rec = r
 			row.name:SetText(r.name .. "  " .. (r.rank or ""))
@@ -134,10 +135,11 @@ local function buildColumn(panel, x)
 	UI.Fill(rule, T.border)
 	local holder = CreateFrame("Frame", nil, panel)
 	holder:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -26)
-	holder:SetSize(COL_W, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	holder:SetSize(COL_W, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		col.rows[i] = buildRow(holder, i)
 	end
+	col.holder, col.rule = holder, rule
 	col.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	col.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -8)
 	col.empty:SetWidth(COL_W - 16)
@@ -167,6 +169,34 @@ function ReviewView.Build(parent)
 			0,
 			math.min(maxOffset(), state.offset - delta * WHEEL_STEP)
 		)
+		paint()
+	end)
+	-- Two even columns and as many rows as the panel is tall.
+	panel:SetScript("OnSizeChanged", function()
+		local w = panel:GetWidth()
+		if type(w) ~= "number" or w <= 0 then
+			w = UI.CONTENT_W
+		end
+		local colW = math.floor((w - COL_GAP) / 2)
+		visible = UI.FitRows(panel, 26, ROW_H, 20, MAX_ROWS, DEFAULT_ROWS)
+		for i, col in ipairs({ ui.cols.promote, ui.cols.review }) do
+			local x = (i - 1) * (colW + COL_GAP)
+			col.head:ClearAllPoints()
+			col.head:SetPoint("TOPLEFT", panel, "TOPLEFT", x, 0)
+			col.rule:ClearAllPoints()
+			col.rule:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -22)
+			col.rule:SetSize(colW, 1)
+			col.holder:ClearAllPoints()
+			col.holder:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -26)
+			col.holder:SetSize(colW, visible * ROW_H)
+			col.empty:SetWidth(colW - 16)
+			for _, row in ipairs(col.rows) do
+				row:SetWidth(colW)
+				row.name:SetWidth(colW - 90)
+				row.reason:SetWidth(colW - 90)
+			end
+		end
+		state.offset = math.min(state.offset, maxOffset())
 		paint()
 	end)
 	panel:SetScript("OnShow", ReviewView.Reload)

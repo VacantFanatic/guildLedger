@@ -286,8 +286,8 @@ function RolesView.Build(parent)
 	UI.SetColor(ui.empty, T.textFaint)
 
 	panel:SetScript("OnSizeChanged", function()
-		visible = UI.FitRows(panel, 198, ROW_H, 4, MAX_ROWS, DEFAULT_ROWS)
-		rows:SetHeight(visible * ROW_H)
+		visible =
+			UI.ResizeList(panel, rows, ui.rows, 198, 4, ROW_H, DEFAULT_ROWS, 0)
 		paint()
 	end)
 	panel:SetScript("OnShow", RolesView.Reload)

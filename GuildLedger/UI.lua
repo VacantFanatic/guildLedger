@@ -136,6 +136,28 @@ function UI.Columns(columns, base, width)
 	return out
 end
 
+-- Resizes a list inside a side panel: the rows (a built pool) take the
+-- panel's width less `margin` and as many as fit between `top` and
+-- `bottom`. Returns how many rows are visible.
+function UI.ResizeList(frame, holder, rows, top, bottom, rowH, default, margin)
+	local ft, ht = frame:GetTop(), holder:GetTop()
+	if type(ft) == "number" and type(ht) == "number" then
+		top = ft - ht
+	end
+	local visible = UI.FitRows(frame, top, rowH, bottom, #rows, default)
+	local w = frame:GetWidth()
+	if type(w) ~= "number" or w <= 0 then
+		w = holder:GetWidth()
+	else
+		w = w - (margin or 32)
+	end
+	holder:SetSize(w, visible * rowH)
+	for _, row in ipairs(rows) do
+		row:SetWidth(w)
+	end
+	return visible
+end
+
 -- Shrinks a row of button widths so they fit in `avail` pixels with `gap`
 -- between them. Widths already fitting come back unchanged; none goes below
 -- `minW` (so a very narrow panel can still overflow, which the tests catch).

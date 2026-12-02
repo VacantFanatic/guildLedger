@@ -9,7 +9,8 @@ local AbsenceView = {}
 GL.AbsenceView = AbsenceView
 
 local WIDTH, HEIGHT, INNER = 380, 460, 340
-local VISIBLE, ROW_H = 6, 24
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 20, 6, 24
+local visible = DEFAULT_ROWS
 
 local frame
 local ui = { rows = {} }
@@ -36,7 +37,7 @@ local function paint()
 	ui.toBtn:SetText(state.to or "Pick a date")
 	local list = state.guid and Absences.For(state.guid) or {}
 	for i, row in ipairs(ui.rows) do
-		local e = list[i]
+		local e = i <= visible and list[i]
 		if e then
 			row.entry = e
 			row.range:SetText(e.from:sub(6) .. " to " .. e.to:sub(6))
@@ -165,10 +166,15 @@ local function build()
 	label("Notices for this member", 16, -160)
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -178)
-	rows:SetSize(INNER, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(INNER, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end
+	frame:SetScript("OnSizeChanged", function()
+		visible =
+			UI.ResizeList(frame, rows, ui.rows, 178, 44, ROW_H, DEFAULT_ROWS)
+		paint()
+	end)
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No notices yet.")

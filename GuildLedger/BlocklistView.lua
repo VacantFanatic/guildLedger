@@ -9,7 +9,8 @@ local BlocklistView = {}
 GL.BlocklistView = BlocklistView
 
 local WIDTH, HEIGHT, INNER = 380, 500, 340
-local VISIBLE, ROW_H = 10, 24
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 30, 10, 24
+local visible = DEFAULT_ROWS
 
 local frame
 local ui = { rows = {} }
@@ -22,9 +23,9 @@ end
 
 local function paint()
 	state.list = Blocklist.List()
-	state.offset = math.min(state.offset, math.max(0, #state.list - VISIBLE))
+	state.offset = math.min(state.offset, math.max(0, #state.list - visible))
 	for i, row in ipairs(ui.rows) do
-		local item = state.list[state.offset + i]
+		local item = i <= visible and state.list[state.offset + i]
 		if item then
 			row.item = item
 			row.name:SetText(item.name)
@@ -127,8 +128,8 @@ local function build()
 
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -156)
-	rows:SetSize(INNER, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(INNER, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -145,12 +146,17 @@ local function build()
 	ui.message:SetJustifyH("LEFT")
 	UI.SetColor(ui.message, T.warning)
 
+	frame:SetScript("OnSizeChanged", function()
+		visible =
+			UI.ResizeList(frame, rows, ui.rows, 156, 44, ROW_H, DEFAULT_ROWS)
+		paint()
+	end)
 	frame:EnableMouseWheel(true)
 	frame:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
 			0,
 			math.min(
-				math.max(0, #state.list - VISIBLE),
+				math.max(0, #state.list - visible),
 				state.offset - delta * 3
 			)
 		)

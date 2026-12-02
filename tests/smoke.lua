@@ -5254,7 +5254,19 @@ function RunLayoutTests()
 	-- settings rows never pass the panel's right edge
 	ns.SettingsView.Open()
 	check(GuildLedgerSettings.shown == true, "settings open")
-	ns.SettingsView.LayoutRows(380 - 12)
+	for _, avail in ipairs({ 380 - 12, 360, 500 }) do
+		ns.SettingsView.LayoutRows(avail)
+		local fits = true
+		for _, sum in ipairs(ns.SettingsView.RowWidths()) do
+			if sum > avail - 32 then
+				fits = false
+			end
+		end
+		check(
+			fits,
+			"every settings button row fits a body " .. avail .. " wide"
+		)
+	end
 	GuildLedgerSettings:Hide()
 end
 RunLayoutTests()

@@ -12,7 +12,8 @@ GL.RaidView = RaidView
 
 local WIDTH, HEIGHT = 380, 540
 local INNER = 340
-local VISIBLE, ROW_H = 10, 24
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 30, 10, 24
+local visible = DEFAULT_ROWS
 local WHEEL_STEP = 3
 local TAB_W, TAB_H, TAB_GAP = 110, 44, 5
 
@@ -126,7 +127,7 @@ end
 ------------------------------------------------------------------------
 
 local function maxOffset()
-	return math.max(0, #currentList() - VISIBLE)
+	return math.max(0, #currentList() - visible)
 end
 
 local function paint()
@@ -149,7 +150,7 @@ local function paint()
 	end
 	local list = currentList()
 	for i, row in ipairs(ui.rows) do
-		local r = list[state.offset + i]
+		local r = i <= visible and list[state.offset + i]
 		if r then
 			row.model = r
 			row.name:SetText(r.name)
@@ -295,10 +296,16 @@ local function build()
 
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)
-	rows:SetSize(INNER, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(INNER, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end
+	frame:SetScript("OnSizeChanged", function()
+		visible =
+			UI.ResizeList(frame, rows, ui.rows, 140, 70, ROW_H, DEFAULT_ROWS)
+		state.offset = math.min(state.offset, maxOffset())
+		paint()
+	end)
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	ui.empty:SetText("Nobody here.")

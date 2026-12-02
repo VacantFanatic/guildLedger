@@ -225,8 +225,8 @@ function AltsView.Build(parent)
 	end
 
 	panel:SetScript("OnSizeChanged", function()
-		visible = UI.FitRows(panel, 44, ROW_H, 4, MAX_ROWS, DEFAULT_ROWS)
-		rows:SetHeight(visible * ROW_H)
+		visible =
+			UI.ResizeList(panel, rows, ui.rows, 44, 4, ROW_H, DEFAULT_ROWS, 0)
 		paint()
 	end)
 	panel:SetScript("OnShow", AltsView.Reload)

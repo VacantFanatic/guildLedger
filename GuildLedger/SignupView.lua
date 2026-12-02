@@ -18,7 +18,8 @@ GL.SignupView = SignupView
 
 local WIDTH, HEIGHT = 380, 590
 local INNER = 340
-local VISIBLE, ROW_H = 10, 20
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 30, 10, 20
+local visible = DEFAULT_ROWS
 local WHEEL_STEP = 3
 local BAR_W = 180
 local TAB_W, TAB_H, TAB_GAP = 82, 44, 4
@@ -158,7 +159,7 @@ end
 ------------------------------------------------------------------------
 
 local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+	return math.max(0, #state.rows - visible)
 end
 
 local function paintFit(model)
@@ -247,7 +248,7 @@ local function paint()
 	end
 
 	for i, row in ipairs(ui.rows) do
-		local r = state.rows[state.offset + i]
+		local r = i <= visible and state.rows[state.offset + i]
 		if r then
 			row.model = r
 			row.cells.name:SetText(r.name)
@@ -585,10 +586,16 @@ local function build()
 
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)
-	rows:SetSize(INNER, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(INNER, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end
+	frame:SetScript("OnSizeChanged", function()
+		visible =
+			UI.ResizeList(frame, rows, ui.rows, 230, 80, ROW_H, DEFAULT_ROWS)
+		state.offset = math.min(state.offset, maxOffset())
+		paint()
+	end)
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	UI.SetColor(ui.empty, T.textFaint)

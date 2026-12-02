@@ -132,6 +132,19 @@ local function layoutRows(width)
 end
 SettingsView.LayoutRows = layoutRows
 
+-- Each button row's total width after layout (the tests check they fit).
+function SettingsView.RowWidths()
+	local out = {}
+	for _, def in ipairs(rowDefs) do
+		local sum = 4 * (#def.buttons - 1)
+		for _, b in ipairs(def.buttons) do
+			sum = sum + b:GetWidth()
+		end
+		out[#out + 1] = sum
+	end
+	return out
+end
+
 local function sliderRow(label, key, scaleKey)
 	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	fs:SetPoint("TOPLEFT", 16, y - 4)
