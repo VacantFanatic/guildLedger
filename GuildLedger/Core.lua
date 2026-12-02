@@ -66,6 +66,14 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.review = db.review or {}
+	db.review.rules = db.review.rules or {}
+	for key, value in pairs(GL.Review.DEFAULTS) do
+		if db.review.rules[key] == nil then
+			db.review.rules[key] = value
+		end
+	end
+	db.review.dismissed = db.review.dismissed or {}
 	db.blocklist = db.blocklist or {}
 	db.blocklist.items = db.blocklist.items or {}
 	db.history = db.history or {}

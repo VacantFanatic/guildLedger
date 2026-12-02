@@ -17,6 +17,7 @@ local TABS = {
 	{ key = "alts", label = "Alts" },
 	{ key = "roles", label = "Roles", feature = "tabRoles" },
 	{ key = "raids", label = "Raids", feature = "tabRaids" },
+	{ key = "review", label = "Review", feature = "review" },
 	{ key = "recruits", label = "Recruits", feature = "tabRecruits" },
 	{ key = "schedule", label = "Schedule" },
 	{ key = "polls", label = "Polls" },
@@ -129,6 +130,7 @@ local function build()
 	panels.alts = GL.AltsView.Build(frame)
 	panels.roles = GL.RolesView.Build(frame)
 	panels.raids = GL.AttendanceView.Build(frame)
+	panels.review = GL.ReviewView.Build(frame)
 	panels.recruits = GL.RecruitsView.Build(frame)
 	panels.schedule = GL.ScheduleView.Build(frame)
 	panels.polls = GL.PollsView.Build(frame)

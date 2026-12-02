@@ -9,7 +9,7 @@ local T = UI.TOKENS
 local SettingsView = {}
 GL.SettingsView = SettingsView
 
-local WIDTH, HEIGHT, INNER = 380, 632, 340
+local WIDTH, HEIGHT, INNER = 380, 790, 340
 local ROW = 30
 
 local frame
@@ -63,6 +63,19 @@ local function paint()
 			or "Any level"
 	)
 	UI.SetButtonActive(ui.toggles.alts, roles.includeAlts)
+	local rv = GL.Review.Rules()
+	ui.buttons.rvFrom:SetText(
+		"Promote from " .. GL.Polls.RankName(rv.promoteFrom)
+	)
+	ui.buttons.rvActive:SetText("Active in " .. rv.activeDays .. " days")
+	ui.buttons.rvLevel:SetText("Level " .. rv.minLevel .. "+")
+	ui.buttons.rvPct:SetText("Attend " .. rv.minPct .. "%+")
+	ui.buttons.rvTenure:SetText("In guild " .. rv.minTenure .. "d+")
+	ui.buttons.rvWindow:SetText(
+		rv.window == 0 and "All raids" or ("Last " .. rv.window .. " raids")
+	)
+	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
+	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
 	ui.message:SetText(SettingsView.message or "")
 end
 
@@ -291,6 +304,82 @@ local function build()
 		},
 	})
 
+	heading("Review rules")
+	buttons({
+		{
+			key = "rvFrom",
+			width = 180,
+			onClick = GL.Review.CyclePromoteFrom,
+		},
+		{
+			key = "rvActive",
+			width = 150,
+			onClick = function()
+				GL.Review.Cycle("activeDays")
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "rvLevel",
+			width = 100,
+			onClick = function()
+				GL.Review.Cycle("minLevel")
+			end,
+		},
+		{
+			key = "rvPct",
+			width = 120,
+			onClick = function()
+				GL.Review.Cycle("minPct")
+			end,
+		},
+		{
+			key = "rvTenure",
+			width = 110,
+			onClick = function()
+				GL.Review.Cycle("minTenure")
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "rvWindow",
+			width = 100,
+			onClick = function()
+				GL.Review.Cycle("window")
+			end,
+		},
+		{
+			key = "rvInactive",
+			width = 120,
+			onClick = function()
+				GL.Review.Cycle("inactiveDays")
+			end,
+		},
+		{
+			key = "rvLow",
+			width = 110,
+			onClick = function()
+				GL.Review.Cycle("lowPct")
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "rvReset",
+			text = "Reset review rules",
+			width = 160,
+			onClick = GL.Review.ResetRules,
+		},
+		{
+			key = "rvClear",
+			text = "Show dismissed",
+			width = 130,
+			onClick = GL.Review.ClearDismissed,
+		},
+	})
+
 	ui.message =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.message:SetPoint("BOTTOMLEFT", 16, 16)
@@ -307,6 +396,7 @@ local function build()
 	GL.Attendance.Subscribe(again)
 	GL.Schedule.Subscribe(again)
 	GL.Polls.Subscribe(again)
+	GL.Review.Subscribe(again)
 end
 
 function SettingsView.Open()
