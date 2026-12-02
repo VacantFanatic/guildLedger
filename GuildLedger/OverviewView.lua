@@ -393,6 +393,7 @@ function OverviewView.Build(parent)
 	)
 	OverviewView.Relayout()
 
+	OverviewView.panel = panel
 	panel:SetScript("OnShow", UI.Guard("Overview", OverviewView.Reload))
 	panel:Hide()
 	return panel
