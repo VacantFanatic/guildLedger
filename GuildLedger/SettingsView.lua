@@ -9,7 +9,7 @@ local T = UI.TOKENS
 local SettingsView = {}
 GL.SettingsView = SettingsView
 
-local WIDTH, HEIGHT, INNER = 380, 600, 340
+local WIDTH, HEIGHT, INNER = 380, 632, 340
 local ROW = 30
 
 local frame
@@ -31,6 +31,7 @@ local function paint()
 	local s = Settings.Get()
 	ui.font:SetText(Settings.FontInfo(s.font).label)
 	ui.font.selectedValue = s.font
+	ui.file:SetText(s.customFont or "")
 	ui.text:Set(s.textScale)
 	ui.text.value:SetText(percent(s.textScale))
 	ui.heading:Set(s.headingScale)
@@ -135,6 +136,13 @@ function SettingsView.PickFont(key)
 	paint()
 end
 
+-- Loads the font file named in the box from GuildLedger\\Fonts.
+function SettingsView.LoadFile()
+	local ok, err = Settings.SetCustomFont(ui.file:GetText())
+	SettingsView.message = ok and "" or err
+	paint()
+end
+
 local function build()
 	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT)
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -152,6 +160,21 @@ local function build()
 		SettingsView.PickFont(item.value)
 	end)
 	ui.font:SetPoint("TOPLEFT", 130, y)
+	y = y - ROW
+	local fileLabel =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fileLabel:SetPoint("TOPLEFT", 16, y - 6)
+	fileLabel:SetText("Your font file")
+	UI.SetColor(fileLabel, T.textMuted)
+	ui.file = UI.MakeEditBox(frame, 140)
+	ui.file:SetMaxLetters(60)
+	ui.file:SetPoint("TOPLEFT", 130, y)
+	ui.file:SetScript("OnEnterPressed", function()
+		SettingsView.LoadFile()
+	end)
+	local load = UI.MakeButton(frame, 64, SettingsView.LoadFile, 24)
+	load:SetText("Load")
+	load:SetPoint("LEFT", ui.file, "RIGHT", 6, 0)
 	y = y - ROW
 	sliderRow("Text size", "text", "textScale")
 	sliderRow("Heading size", "heading", "headingScale")

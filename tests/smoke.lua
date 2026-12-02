@@ -4084,10 +4084,13 @@ function RunSettingsTests()
 	check(scaled ~= nil or #ns.UI.Panels() == 0, "panels are scaled")
 
 	-- fonts
+	local accept = function(path)
+		return path ~= "Fonts\\skurri.ttf"
+	end
 	UIParent.CreateFontString = function()
 		return {
 			SetFont = function(_, path)
-				return path ~= "Fonts\\skurri.ttf"
+				return accept(path)
 			end,
 		}
 	end
@@ -4104,6 +4107,33 @@ function RunSettingsTests()
 		St.SetFont("default") and db.settings.font == "default",
 		"default font"
 	)
+	check(St.ValidFileName("My Font-2.ttf"), "plain file name is valid")
+	check(St.ValidFileName("a.OTF"), "otf is valid")
+	check(not St.ValidFileName("..\\x.ttf"), "folders are refused")
+	check(not St.ValidFileName("a/b.ttf"), "slashes are refused")
+	check(not St.ValidFileName("font.exe"), "other types are refused")
+	check(not St.ValidFileName(""), "empty name is refused")
+	local cok, cerr = St.SetCustomFont("nope.exe")
+	check(
+		not cok and cerr:find("file name", 1, true),
+		"bad custom name explained"
+	)
+	check(St.SetFont("custom") == false, "custom font needs a file first")
+	accept = function(path)
+		return path == St.ADDON_FONTS .. "mine.ttf"
+	end
+	local missing = St.SetCustomFont("absent.ttf")
+	check(not missing and db.settings.customFont == "", "missing file not kept")
+	check(St.SetCustomFont(" mine.ttf "), "custom font loads")
+	check(
+		db.settings.font == "custom" and db.settings.customFont == "mine.ttf",
+		"custom font stored"
+	)
+	check(
+		St.FontInfo("custom").path == St.ADDON_FONTS .. "mine.ttf",
+		"custom font path"
+	)
+	check(St.SetFont("default"), "back to default")
 	UIParent.CreateFontString = nil
 
 	St.Reset()

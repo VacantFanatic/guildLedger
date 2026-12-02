@@ -314,7 +314,7 @@ local function restyle(obj, face, textScale, headingScale)
 	end
 	local scale = base.size >= HEADING_SIZE and headingScale or textScale
 	local size = math.max(6, math.floor(base.size * scale + 0.5))
-	if obj:SetFont(face or base.face, size, base.flags) == false then
+	if not obj:SetFont(face or base.face, size, base.flags) then
 		obj:SetFont(base.face, size, base.flags)
 	end
 end
