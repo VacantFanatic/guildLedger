@@ -1,5 +1,6 @@
 -- Announcements: message templates filled with an event's details and sent
--- to guild or officer chat, one line a second, only when you click Send.
+-- to guild or officer chat, one line per click (the game blocks addons from
+-- sending chat any other way).
 local _, GL = ...
 
 local Announce = {}
@@ -32,7 +33,6 @@ Announce.DEFAULT_TEMPLATES = {
 	},
 }
 
-local OUTBOX_INTERVAL = 1
 local MISSING_SHOWN = 8
 
 -- "untested", "sent" or "failed: reason"; shown in the composer.
@@ -42,7 +42,6 @@ Announce.transport = nil
 
 local events = GL.Util.Events()
 local outbox = {}
-local since = 0
 
 local function store()
 	return GL.db.announce
@@ -206,10 +205,12 @@ end
 ------------------------------------------------------------------------
 
 local function defaultTransport(line, channel)
-	if not SendChatMessage then
+	-- Newer clients only have the C_ChatInfo version.
+	local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+	if not send then
 		return false, "chat is not available"
 	end
-	local ok, err = pcall(SendChatMessage, line, channel)
+	local ok, err = pcall(send, line, channel)
 	if not ok then
 		return false, tostring(err)
 	end
@@ -234,6 +235,8 @@ function Announce.Send(text, channel)
 		outbox[#outbox + 1] = { line = line, channel = channel }
 	end
 	Announce.status = "sending"
+	-- The first line goes out on the click itself; the rest wait for clicks.
+	Announce.Pump()
 	fire()
 	return #lines
 end
@@ -262,14 +265,21 @@ function Announce.Pump()
 	return ok
 end
 
+-- The game only lets an addon send chat from a click ("Interface action
+-- failed because of an AddOn" otherwise), so nothing is sent on a timer: the
+-- first line goes out on the Send click and each further line needs another
+-- click (Announce.SendNext).
 function Announce.Init()
-	local frame = CreateFrame("Frame")
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if since >= OUTBOX_INTERVAL then
-			since = 0
-			Announce.Pump()
-		end
-	end)
-	Announce.frame = frame
+	Announce.frame = CreateFrame("Frame")
+end
+
+-- Forgets lines still waiting.
+function Announce.Clear()
+	outbox = {}
+	fire()
+end
+
+-- Sends the next waiting line. Call it from a click.
+function Announce.SendNext()
+	return Announce.Pump()
 end

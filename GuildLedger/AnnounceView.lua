@@ -42,6 +42,10 @@ local function paint()
 			#lines == 1 and "" or "s"
 		)
 	)
+	local waiting = Announce.OutboxSize()
+	ui.send:SetText(
+		waiting > 0 and ("Send next (" .. waiting .. " left)") or "Send"
+	)
 	local status = Announce.status
 	ui.status:SetText(
 		state.message ~= "" and state.message
@@ -76,6 +80,11 @@ function AnnounceView.PickTemplate(id)
 end
 
 function AnnounceView.Send()
+	if Announce.OutboxSize() > 0 then
+		Announce.SendNext()
+		paint()
+		return Announce.OutboxSize()
+	end
 	local n, err = Announce.Send(AnnounceView.Filled(), Announce.Channel())
 	state.message = n and "" or err
 	paint()
@@ -172,6 +181,7 @@ local function build()
 	local send = UI.MakeButton(frame, 110, AnnounceView.Send, 26, "primary")
 	send:SetText("Send")
 	send:SetPoint("BOTTOMLEFT", 16, 14)
+	ui.send = send
 	local copy = UI.MakeButton(frame, 110, AnnounceView.Copy, 26)
 	copy:SetText("Copy text")
 	copy:SetPoint("LEFT", send, "RIGHT", 8, 0)
@@ -190,6 +200,7 @@ function AnnounceView.Open(vars, templateId)
 	end
 	state.vars = vars or Announce.EventVars(nil, nil, 0)
 	state.message = ""
+	Announce.Clear()
 	UI.OpenSidecar(frame)
 	local first = Announce.Templates()[1]
 	AnnounceView.PickTemplate(templateId or (first and first.id))

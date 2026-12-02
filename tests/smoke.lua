@@ -4987,15 +4987,15 @@ function RunAnnounceTests()
 	)
 	n = An.Send("first\nsecond", "OFFICER")
 	check(
-		n == 2 and An.OutboxSize() == 2 and #sentLines == 0,
-		"lines are queued, not sent at once"
+		n == 2 and #sentLines == 1 and An.OutboxSize() == 1,
+		"the first line goes out on the click and the rest wait"
 	)
-	An.Pump()
+	check(sentLines[1] == "OFFICER:first", "the first line is sent first")
+	An.SendNext()
 	check(
-		#sentLines == 1 and sentLines[1] == "OFFICER:first",
-		"one line per pump"
+		sentLines[2] == "OFFICER:second",
+		"the next click sends the next line"
 	)
-	An.Pump()
 	check(An.status == "sent" and An.OutboxSize() == 0, "status says sent")
 	check(not An.Pump(), "an empty outbox pumps nothing")
 	An.transport = function()
