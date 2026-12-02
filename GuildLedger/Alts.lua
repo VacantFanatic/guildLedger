@@ -7,7 +7,7 @@ local _, GL = ...
 local Alts = {}
 GL.Alts = Alts
 
-local listeners = {}
+local events = GL.Util.Events()
 
 -- Note phrases in which the named character is the MAIN of the note's owner.
 local TEMPLATES = {
@@ -27,16 +27,10 @@ local function links()
 	return GL.db.alts
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs after any link change.
-function Alts.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Alts.Subscribe = events.Subscribe
 
 function Alts.MainOf(guid)
 	return links()[guid]

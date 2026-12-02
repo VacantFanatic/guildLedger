@@ -9,22 +9,16 @@ Absences.NOTE_MAX = 80
 local DAY = 86400
 local KEEP_DAYS = 60
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function store()
 	return GL.db.absences
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when an absence is added or removed.
-function Absences.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Absences.Subscribe = events.Subscribe
 
 -- "2026-12-20" for a time, or the text itself if it already is one.
 function Absences.DayOf(when)
@@ -75,7 +69,7 @@ function Absences.Add(guid, from, to, note, now)
 	if to < from then
 		return nil, "The end date is before the start date."
 	end
-	note = tostring(note or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	note = GL.Util.trim(note)
 	if #note > Absences.NOTE_MAX then
 		return nil, "Notes can be at most " .. Absences.NOTE_MAX .. " letters."
 	end

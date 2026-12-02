@@ -7,26 +7,18 @@ GL.Blocklist = Blocklist
 Blocklist.NAME_MAX = 40
 Blocklist.REASON_MAX = 100
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function store()
 	return GL.db.blocklist
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when the list changes.
-function Blocklist.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Blocklist.Subscribe = events.Subscribe
 
-local function trim(text)
-	return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-end
+local trim = GL.Util.trim
 
 function Blocklist.Find(name)
 	return store().items[trim(name):lower()]

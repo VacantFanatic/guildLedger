@@ -18,35 +18,22 @@ Roles.LISTS = {
 	{ key = "dps", label = "DPS" },
 }
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function settings()
 	return GL.db.roles
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when the settings change.
-function Roles.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Roles.Subscribe = events.Subscribe
 
 function Roles.Settings()
 	return settings()
 end
 
-local function nextIn(list, value)
-	for i, v in ipairs(list) do
-		if v == value then
-			return list[i % #list + 1]
-		end
-	end
-	return list[1]
-end
+local nextIn = GL.Util.nextIn
 
 -- Picks a group size: its default role split becomes the target.
 function Roles.SetSize(size)

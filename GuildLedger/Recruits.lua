@@ -26,26 +26,18 @@ Recruits.CLASSES = {
 }
 Recruits.ROLES = { "tank", "healer", "dps" }
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function store()
 	return GL.db.recruits
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when a prospect changes.
-function Recruits.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Recruits.Subscribe = events.Subscribe
 
-local function trim(text)
-	return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-end
+local trim = GL.Util.trim
 
 function Recruits.StatusLabel(key)
 	for _, s in ipairs(Recruits.STATUSES) do

@@ -11,22 +11,16 @@ Profile.MAX_TAG_LEN = 16
 Profile.MAX_NOTE = 300
 local MAX_HISTORY = 6
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function profiles()
 	return GL.db.profiles
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs after a tag or note changed.
-function Profile.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Profile.Subscribe = events.Subscribe
 
 -- Returns the stored profile or an empty table (never stored, do not edit).
 function Profile.Get(guid)

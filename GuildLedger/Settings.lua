@@ -52,23 +52,17 @@ Settings.FONTS = {
 	{ key = "custom", label = "Your own file", custom = true },
 }
 
-local listeners = {}
+local events = GL.Util.Events()
 local probe
 
 local function store()
 	return GL.db.settings
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when a setting changes.
-function Settings.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Settings.Subscribe = events.Subscribe
 
 function Settings.Get()
 	return store()

@@ -46,7 +46,7 @@ local VOTE_SLACK = 60
 local LOGIN_DELAY = 10
 local REMIND_DELAY = 25
 
-local listeners = {}
+local events = GL.Util.Events()
 local outbox = {}
 local heard = {}
 local pendingSync
@@ -65,16 +65,10 @@ local function items()
 	return store().items
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when polls, votes or settings change.
-function Polls.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Polls.Subscribe = events.Subscribe
 
 -- Server time when the game gives it, so clients agree on when a poll ends.
 function Polls.Now()
@@ -315,9 +309,7 @@ end
 -- Polls
 ------------------------------------------------------------------------
 
-local function trim(text)
-	return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-end
+local trim = GL.Util.trim
 
 -- spec: title, desc, options (array of text), maxRank, duration (seconds).
 function Polls.Validate(spec)

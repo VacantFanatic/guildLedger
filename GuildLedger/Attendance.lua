@@ -25,22 +25,16 @@ local GOOD, OK = 80, 50
 Attendance.GOOD_PCT = GOOD
 Attendance.OK_PCT = OK
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function store()
 	return GL.db.attendance
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when raids or settings change.
-function Attendance.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Attendance.Subscribe = events.Subscribe
 
 function Attendance.Settings()
 	return store()

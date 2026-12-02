@@ -17,7 +17,7 @@ Changelog.LEAVE_GRACE = 120
 local MIN_LIST_FRACTION = 0.5
 local MAX_TEXT = 60
 
-local listeners = {}
+local events = GL.Util.Events()
 
 -- Filter categories used by the Log tab. The first has no kinds (= all).
 Changelog.CATEGORIES = {
@@ -44,16 +44,10 @@ local function log()
 	return GL.db.log
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs after new entries were added.
-function Changelog.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Changelog.Subscribe = events.Subscribe
 
 function Changelog.Entries()
 	return log().entries

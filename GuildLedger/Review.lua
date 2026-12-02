@@ -31,35 +31,22 @@ Review.STEPS = {
 	lowPct = { 25, 40, 50 },
 }
 
-local listeners = {}
+local events = GL.Util.Events()
 
 local function store()
 	return GL.db.review
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when rules or snoozes change.
-function Review.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Review.Subscribe = events.Subscribe
 
 function Review.Rules()
 	return store().rules
 end
 
-local function nextIn(list, value)
-	for i, v in ipairs(list) do
-		if v == value then
-			return list[i % #list + 1]
-		end
-	end
-	return list[1]
-end
+local nextIn = GL.Util.nextIn
 
 -- Moves a numeric rule to the next value in its list.
 function Review.Cycle(key)

@@ -50,7 +50,7 @@ Schedule.REMINDERS = {
 	{ key = "m10", label = "10m", secs = 600 },
 }
 
-local listeners = {}
+local events = GL.Util.Events()
 local awaiting
 local loadState
 local removing
@@ -62,16 +62,10 @@ local function store()
 	return GL.db.schedule
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when events, the queue or the status change.
-function Schedule.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Schedule.Subscribe = events.Subscribe
 
 function Schedule.SetStatus(text)
 	Schedule.status = text or ""
@@ -167,9 +161,7 @@ end
 -- Specs and recurrence
 ------------------------------------------------------------------------
 
-local function trim(text)
-	return ((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-end
+local trim = GL.Util.trim
 
 -- spec: type (event type value), title, instance, size, needs, description,
 -- year, month, day, hour, minute. Returns true, or false and a message.

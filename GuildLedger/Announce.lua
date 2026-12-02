@@ -40,7 +40,7 @@ Announce.status = "untested"
 -- function(line, channel) -> ok, err. Replaced in the tests.
 Announce.transport = nil
 
-local listeners = {}
+local events = GL.Util.Events()
 local outbox = {}
 local since = 0
 
@@ -48,16 +48,10 @@ local function store()
 	return GL.db.announce
 end
 
-local function fire()
-	for _, fn in ipairs(listeners) do
-		fn()
-	end
-end
+local fire = events.fire
 
 -- Register a function that runs when templates, channel or status change.
-function Announce.Subscribe(fn)
-	listeners[#listeners + 1] = fn
-end
+Announce.Subscribe = events.Subscribe
 
 function Announce.Templates()
 	return store().templates
