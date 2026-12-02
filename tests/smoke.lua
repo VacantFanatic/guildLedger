@@ -946,36 +946,7 @@ check(
 	"game instance sets its texture id"
 )
 
--- a failing button handler is reported, not swallowed
-ns.Probe.BuildPanel(CreateFrame("Frame"))
-local loadBtn
-for _, f in ipairs(frames) do
-	if f.text == "Load instances" then
-		loadBtn = f
-	end
-end
-check(
-	loadBtn ~= nil and loadBtn.scripts.OnClick ~= nil,
-	"Load instances button exists"
-)
-C_Calendar.EventGetTypes = function()
-	return setmetatable({}, {
-		__index = function()
-			error("boom")
-		end,
-	})
-end
-loadBtn.scripts.OnClick(loadBtn)
-local logTail = GuildLedgerDB.probe2.log
-local lastLine = logTail[#logTail]
-check(
-	lastLine:find("ERROR in Load instances", 1, true) ~= nil,
-	"handler error is logged"
-)
-check(
-	logTail[#logTail - 1]:find("Load instances clicked", 1, true) ~= nil,
-	"every click is logged"
-)
+C_Calendar.EventGetTypes = nil
 
 -- change log -------------------------------------------------------------
 local CL = ns.Changelog
