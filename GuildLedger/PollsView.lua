@@ -9,29 +9,28 @@ local T = UI.TOKENS
 local PollsView = {}
 GL.PollsView = PollsView
 
-local VISIBLE, ROW_H = 13, 24
-local WHEEL_STEP = 3
 local DETAIL_W, DETAIL_H, INNER = 380, 500, 340
 local BAR_W = 90
 
-local COLS = {
-	{ x = 4, w = 280, label = "Poll" },
-	{ x = 288, w = 130, label = "Started by" },
-	{ x = 422, w = 100, label = "Ends" },
-	{ x = 526, w = 76, label = "You" },
+-- Columns: poll (stretches), started by, ends, your vote.
+local COLUMNS = {
+	{ key = "title", label = "Poll", x = 4, w = 280, flex = true },
+	{ key = "by", label = "Started by", x = 288, w = 130, color = T.textMuted },
+	{ key = "ends", label = "Ends", x = 422, w = 100 },
+	{ key = "you", label = "You", x = 526, w = 76 },
 }
 
 local state = {
 	list = {},
-	offset = 0,
 	pollId = nil,
 	confirm = UI.MakeConfirm(),
 	message = "",
 	draft = { duration = 3, maxRank = Polls.EVERYONE },
 	createMessage = "",
 }
-local ui = { rows = {}, option = {}, create = { options = {} } }
+local ui = { option = {}, create = { options = {} } }
 local detail, create
+local tbl
 
 ------------------------------------------------------------------------
 -- Text helpers
@@ -95,30 +94,22 @@ function PollsView.GetState()
 	return state
 end
 
-local function maxOffset()
-	return math.max(0, #state.list - VISIBLE)
+-- One table row for a poll.
+local function fill(row, poll)
+	local now = Polls.Now()
+	row.cells.title:SetText(poll.title)
+	row.cells.by:SetText(poll.creatorName or "?")
+	local ends, endsColour = endsText(poll, now)
+	row.cells.ends:SetText(ends)
+	UI.SetColor(row.cells.ends, endsColour)
+	local you, youColour = youText(poll, now)
+	row.cells.you:SetText(you)
+	UI.SetColor(row.cells.you, youColour)
 end
 
 local function paintList()
 	local now = Polls.Now()
-	for i, row in ipairs(ui.rows) do
-		local poll = state.list[state.offset + i]
-		if poll then
-			row.poll = poll
-			row.title:SetText(poll.title)
-			row.by:SetText(poll.creatorName or "?")
-			local ends, endsColour = endsText(poll, now)
-			row.ends:SetText(ends)
-			UI.SetColor(row.ends, endsColour)
-			local you, youColour = youText(poll, now)
-			row.you:SetText(you)
-			UI.SetColor(row.you, youColour)
-			row:Show()
-		else
-			row.poll = nil
-			row:Hide()
-		end
-	end
+	tbl:Paint(state.list, fill)
 	ui.empty:SetShown(#state.list == 0)
 	local open = 0
 	for _, poll in ipairs(state.list) do
@@ -149,7 +140,6 @@ end
 
 local function refresh()
 	state.list = Polls.List()
-	state.offset = math.min(state.offset, maxOffset())
 	paintList()
 	if detail and detail:IsShown() then
 		PollsView.PaintDetail()
@@ -528,38 +518,6 @@ end
 -- The tab
 ------------------------------------------------------------------------
 
-local function buildRow(parent, index)
-	local row = CreateFrame("Button", nil, parent)
-	row:SetSize(UI.CONTENT_W, ROW_H)
-	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
-	local function cell(col)
-		local fs =
-			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("LEFT", col.x, 0)
-		fs:SetWidth(col.w)
-		fs:SetJustifyH("LEFT")
-		fs:SetWordWrap(false)
-		return fs
-	end
-	row.title = cell(COLS[1])
-	row.by = cell(COLS[2])
-	row.ends = cell(COLS[3])
-	row.you = cell(COLS[4])
-	UI.SetColor(row.by, T.textMuted)
-	row:SetScript("OnClick", function()
-		if row.poll then
-			PollsView.OpenPoll(row.poll.id)
-		end
-	end)
-	row:Hide()
-	return row
-end
-
 function PollsView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
@@ -578,35 +536,26 @@ function PollsView.Build(parent)
 	end, 24)
 	ui.rankBtn:SetPoint("RIGHT", ui.newBtn, "LEFT", -8, 0)
 
-	for _, col in ipairs(COLS) do
-		local h = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		h:SetPoint("TOPLEFT", panel, "TOPLEFT", col.x, -44)
-		h:SetText(col.label)
-		UI.SetColor(h, T.textMuted)
-	end
+	tbl = UI.MakeTable(panel, {
+		columns = COLUMNS,
+		rowHeight = 24,
+		top = -60,
+		headerY = -44,
+		ruleY = -58,
+		onClick = function(poll)
+			PollsView.OpenPoll(poll.id)
+		end,
+	})
+	tbl.onScroll = paintList
 
-	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
-	rows:SetSize(UI.CONTENT_W, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
-		ui.rows[i] = buildRow(rows, i)
-	end
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
+	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No polls yet. Officers can start one with New poll.")
 	UI.SetColor(ui.empty, T.textFaint)
 	ui.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
 	UI.SetColor(ui.hint, T.textFaint)
 
-	panel:EnableMouseWheel(true)
-	panel:SetScript("OnMouseWheel", function(_, delta)
-		state.offset = math.max(
-			0,
-			math.min(maxOffset(), state.offset - delta * WHEEL_STEP)
-		)
-		paintList()
-	end)
 	panel:SetScript("OnShow", refresh)
 
 	Polls.Subscribe(function()
