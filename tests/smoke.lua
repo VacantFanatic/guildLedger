@@ -1376,14 +1376,15 @@ CL.Add("joined", "P2", "Great Mog", nil, nil, 9)
 LV.Reload()
 local logRow
 for _, f in ipairs(frames) do
-	if rawget(f, "time") and rawget(f, "entry") and f.scripts.OnMouseUp then
+	local rec = rawget(f, "rec")
+	if rec and rec.kind and rec.t and rawget(f, "cells") then
 		logRow = f
 	end
 end
 check(logRow ~= nil, "a log row is painted")
 logRow.scripts.OnMouseUp(logRow)
 check(
-	PV.Current() == logRow.entry.guid,
+	PV.Current() == logRow.rec.guid,
 	"clicking a log entry opens that member's profile"
 )
 
@@ -2908,13 +2909,13 @@ function RunSignupTests()
 	SV.Reload()
 	local eventRow
 	for _, f in ipairs(frames) do
-		local model = rawget(f, "model")
+		local model = rawget(f, "rec")
 		if type(model) == "table" and model.event and f.scripts.OnMouseUp then
 			eventRow = f
 		end
 	end
 	check(
-		eventRow ~= nil and eventRow.model.event.id == evId5,
+		eventRow ~= nil and eventRow.rec.event.id == evId5,
 		"an event row is painted"
 	)
 	eventRow.scripts.OnMouseUp(eventRow)

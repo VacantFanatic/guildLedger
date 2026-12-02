@@ -10,25 +10,41 @@ local ScheduleView = {}
 GL.ScheduleView = ScheduleView
 
 local DAY = 86400
-local VISIBLE = 10
-local ROW_H = 28
-local PANEL_WIDTH = UI.CONTENT_W
-local WHEEL_STEP = 3
 local DEFAULT_HOUR, DEFAULT_MINUTE = 20, 0
 
--- Column positions: when, event, type, role needs, sign-ups.
-local COL = {
-	when = { x = 12, w = 130 },
-	title = { x = 148, w = 180 },
-	kind = { x = 334, w = 64 },
-	needs = { x = 404, w = 100 },
-	signups = { x = 510, w = 94 },
+-- Columns: when, event (stretches), type, role needs, sign-ups.
+local COLUMNS = {
+	{ key = "when", label = "When", x = 12, w = 130, color = T.textMuted },
+	{
+		key = "title",
+		label = "Event",
+		x = 148,
+		w = 180,
+		font = "GameFontHighlight",
+		flex = true,
+	},
+	{
+		key = "kind",
+		label = "Type",
+		x = 334,
+		w = 64,
+		font = "GameFontNormalSmall",
+		color = T.textMuted,
+	},
+	{ key = "needs", label = "Needs", x = 404, w = 100, color = T.textMuted },
+	{
+		key = "signups",
+		label = "Sign-ups",
+		x = 510,
+		w = 94,
+		color = T.textFaint,
+	},
 }
 local TYPE_COLOURS = { Raid = T.info, Dungeon = T.accent }
 
-local state =
-	{ offset = 0, rows = {}, events = {}, calOffset = 0, calKnown = false }
-local ui = { rows = {} }
+local state = { rows = {}, events = {}, calOffset = 0, calKnown = false }
+local ui = {}
+local tbl
 
 ------------------------------------------------------------------------
 -- Rows
@@ -98,32 +114,22 @@ local function calendarInfo()
 	return "Could not detect the calendar's time zone; times are calendar times."
 end
 
-local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+-- One table row for an upcoming event.
+local function fill(row, r)
+	local c = r.cells
+	local colour = TYPE_COLOURS[c.kind] or T.textMuted
+	row.cells.when:SetText(c.when)
+	row.cells.title:SetText(c.title)
+	row.cells.kind:SetText(c.kind)
+	UI.SetColor(row.cells.kind, colour)
+	UI.Fill(row.bar, colour)
+	row.cells.needs:SetText(c.needs)
+	row.cells.signups:SetText(c.signups)
+	UI.SetColor(row.cells.signups, c.signups ~= "" and T.success or T.textFaint)
 end
 
 local function paint()
-	for i, row in ipairs(ui.rows) do
-		local r = state.rows[state.offset + i]
-		if r then
-			row.model = r
-			row.when:SetText(r.cells.when)
-			row.title:SetText(r.cells.title)
-			row.kind:SetText(r.cells.kind)
-			UI.SetColor(row.kind, TYPE_COLOURS[r.cells.kind] or T.textMuted)
-			UI.Fill(row.bar, TYPE_COLOURS[r.cells.kind] or T.textMuted)
-			row.needs:SetText(r.cells.needs)
-			row.signups:SetText(r.cells.signups)
-			UI.SetColor(
-				row.signups,
-				r.cells.signups ~= "" and T.success or T.textFaint
-			)
-			row:Show()
-		else
-			row.model = nil
-			row:Hide()
-		end
-	end
+	tbl:Paint(state.rows, fill)
 	ui.empty:SetShown(#state.rows == 0)
 	ui.scan:SetShown(#state.rows == 0)
 	ui.scan:SetText(Schedule.ScanText())
@@ -153,7 +159,6 @@ function ScheduleView.Reload()
 	state.calOffset, state.calKnown = Schedule.CalendarOffset()
 	state.events = Schedule.Native.Upcoming(30, time(), state.calOffset)
 	state.rows = ScheduleView.BuildRows(state.events, state.calOffset)
-	state.offset = math.min(state.offset, maxOffset())
 	paint()
 end
 
@@ -487,11 +492,7 @@ end
 -- The tab
 ------------------------------------------------------------------------
 
-local function showRowTooltip(row)
-	local r = row.model
-	if not r then
-		return
-	end
+local function showRowTooltip(r, row)
 	local ev = r.event
 	local lines = {
 		{ ev.title, UI.TIP.title },
@@ -508,55 +509,6 @@ local function showRowTooltip(row)
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
-local function cell(row, col, template, colour)
-	local fs = row:CreateFontString(nil, "OVERLAY", template)
-	fs:SetPoint("LEFT", col.x, 0)
-	fs:SetWidth(col.w)
-	fs:SetJustifyH("LEFT")
-	fs:SetWordWrap(false)
-	UI.SetColor(fs, colour)
-	return fs
-end
-
-local function buildRow(parent, index)
-	local row = CreateFrame("Frame", nil, parent)
-	row:SetSize(PANEL_WIDTH, ROW_H)
-	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	row:EnableMouse(true)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
-	row.hover = row:CreateTexture(nil, "BORDER")
-	row.hover:SetAllPoints()
-	row.hover:SetColorTexture(1, 1, 1, 0.07)
-	row.hover:Hide()
-	row.bar = row:CreateTexture(nil, "ARTWORK")
-	row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-	row.bar:SetSize(3, ROW_H - 12)
-	row.when = cell(row, COL.when, "GameFontHighlightSmall", T.textMuted)
-	row.title = cell(row, COL.title, "GameFontHighlight", T.text)
-	row.kind = cell(row, COL.kind, "GameFontNormalSmall", T.textMuted)
-	row.needs = cell(row, COL.needs, "GameFontHighlightSmall", T.textMuted)
-	row.signups = cell(row, COL.signups, "GameFontHighlightSmall", T.textFaint)
-	row:SetScript("OnEnter", function(self)
-		self.hover:Show()
-		showRowTooltip(self)
-	end)
-	row:SetScript("OnLeave", function(self)
-		self.hover:Hide()
-		UI.HideTooltip()
-	end)
-	row:SetScript("OnMouseUp", function(self)
-		if self.model and self.model.event.id then
-			GL.SignupView.Open(self.model.event.id)
-		end
-	end)
-	row:Hide()
-	return row
-end
-
 local function showReminderTooltip(chip, reminder)
 	UI.ShowTooltip(chip, "ANCHOR_TOP", {
 		{ "Remind " .. reminder.label .. " before", UI.TIP.title },
@@ -566,14 +518,6 @@ end
 
 function ScheduleView.Build(parent)
 	local panel = UI.ContentPanel(parent)
-	panel:EnableMouseWheel(true)
-	panel:SetScript("OnMouseWheel", function(_, delta)
-		state.offset = math.max(
-			0,
-			math.min(maxOffset(), state.offset - delta * WHEEL_STEP)
-		)
-		paint()
-	end)
 
 	local newBtn =
 		UI.MakeButton(panel, 104, ScheduleView.OpenDialog, 24, "primary")
@@ -638,29 +582,21 @@ function ScheduleView.Build(parent)
 	ui.clearBtn:SetText("Discard")
 	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 
-	for _, h in ipairs({
-		{ COL.when, "When" },
-		{ COL.title, "Event" },
-		{ COL.kind, "Type" },
-		{ COL.needs, "Needs" },
-		{ COL.signups, "Sign-ups" },
-	}) do
-		local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		fs:SetPoint("TOPLEFT", panel, "TOPLEFT", h[1].x, -78)
-		fs:SetText(h[2])
-		UI.SetColor(fs, T.textMuted)
-	end
-	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -94)
-	rule:SetSize(PANEL_WIDTH, 1)
-	UI.Fill(rule, T.border)
-
-	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -96)
-	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
-		ui.rows[i] = buildRow(rows, i)
-	end
+	tbl = UI.MakeTable(panel, {
+		columns = COLUMNS,
+		rowHeight = 28,
+		top = -96,
+		headerY = -78,
+		ruleY = -94,
+		bar = true,
+		onClick = function(r)
+			if r.event.id then
+				GL.SignupView.Open(r.event.id)
+			end
+		end,
+		onEnter = showRowTooltip,
+	})
+	tbl.onScroll = paint
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -112)
@@ -679,7 +615,7 @@ function ScheduleView.Build(parent)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
-	ui.status:SetWidth(PANEL_WIDTH - 8)
+	ui.status:SetWidth(UI.CONTENT_W - 8)
 	ui.status:SetJustifyH("LEFT")
 	UI.SetColor(ui.status, T.success)
 

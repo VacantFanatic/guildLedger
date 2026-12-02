@@ -111,6 +111,208 @@ function UI.MakeConfirm(seconds)
 	return c
 end
 
+------------------------------------------------------------------------
+-- Tables: header, divider, rows that grow with the window
+------------------------------------------------------------------------
+
+local TABLE_WHEEL_STEP = 3
+
+-- Column positions for a given width. Columns are laid out for `base`
+-- pixels; extra width goes to the column marked flex and pushes the later
+-- columns right. Returns { key = { x, w } }.
+function UI.Columns(columns, base, width)
+	local extra = math.max(0, (width or base) - base)
+	local out, pushed = {}, 0
+	for _, c in ipairs(columns) do
+		local w = c.w
+		if c.flex then
+			w = w + extra
+		end
+		out[c.key] = { x = c.x + pushed, w = w }
+		if c.flex then
+			pushed = pushed + extra
+		end
+	end
+	return out
+end
+
+-- Builds a table inside `panel`. spec:
+--   columns   { key, label, x, w, flex, font, color } for each column
+--   rowHeight, top (y of the first row), headerY, ruleY (omit for no header)
+--   base      the width the columns are laid out for (default 608)
+--   bottom    pixels kept free under the rows (default 24)
+--   maxRows   rows built (default 40); defaultRows when the size is unknown
+--   bar       true for a coloured bar at each row's left edge (row.bar)
+--   onClick(rec, row), onEnter(rec, row), onLeave(rec, row)
+-- Returns a table object: tbl:Paint(list, fill) shows list[offset + i] in
+-- the visible rows by calling fill(row, rec) (row.cells[key] are the font
+-- strings); tbl.offset, tbl:Visible(), tbl:Relayout(), tbl.onScroll.
+function UI.MakeTable(panel, spec)
+	local tbl = { offset = 0, spec = spec, rows = {}, headers = {}, list = {} }
+	local base = spec.base or UI.CONTENT_W
+	local rowH = spec.rowHeight
+	local maxRows = spec.maxRows or 40
+	local defaultRows = spec.defaultRows or 12
+
+	if spec.ruleY then
+		for _, c in ipairs(spec.columns) do
+			local fs =
+				panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			fs:SetText(c.label or "")
+			UI.SetColor(fs, T.textMuted)
+			tbl.headers[c.key] = fs
+		end
+		tbl.rule = panel:CreateTexture(nil, "ARTWORK")
+		UI.Fill(tbl.rule, T.border)
+	end
+
+	tbl.holder = CreateFrame("Frame", nil, panel)
+	tbl.holder:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, spec.top)
+
+	for index = 1, maxRows do
+		local row = CreateFrame("Frame", nil, tbl.holder)
+		row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
+		row:EnableMouse(true)
+		if index % 2 == 0 then
+			local stripe = row:CreateTexture(nil, "BACKGROUND")
+			stripe:SetAllPoints()
+			stripe:SetColorTexture(1, 1, 1, 0.04)
+		end
+		row.hover = row:CreateTexture(nil, "BORDER")
+		row.hover:SetAllPoints()
+		row.hover:SetColorTexture(1, 1, 1, 0.07)
+		row.hover:Hide()
+		if spec.bar then
+			row.bar = row:CreateTexture(nil, "ARTWORK")
+			row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
+			row.bar:SetSize(3, rowH - 12)
+		end
+		row.cells = {}
+		for _, c in ipairs(spec.columns) do
+			local fs = row:CreateFontString(
+				nil,
+				"OVERLAY",
+				c.font or "GameFontHighlightSmall"
+			)
+			fs:SetJustifyH(c.justify or "LEFT")
+			fs:SetWordWrap(false)
+			UI.SetColor(fs, c.color or T.text)
+			row.cells[c.key] = fs
+		end
+		row:SetScript("OnMouseUp", function(self)
+			if self.rec and spec.onClick then
+				spec.onClick(self.rec, self)
+			end
+		end)
+		row:SetScript("OnEnter", function(self)
+			self.hover:Show()
+			if self.rec and spec.onEnter then
+				spec.onEnter(self.rec, self)
+			end
+		end)
+		row:SetScript("OnLeave", function(self)
+			self.hover:Hide()
+			if spec.onLeave then
+				spec.onLeave(self.rec, self)
+			else
+				UI.HideTooltip()
+			end
+		end)
+		row:Hide()
+		tbl.rows[index] = row
+	end
+	tbl.visible = math.min(maxRows, defaultRows)
+
+	-- The rows that fit under the header in the panel's current height.
+	function tbl:Visible()
+		local h = panel:GetHeight()
+		if type(h) ~= "number" or h <= 0 then
+			return math.min(maxRows, defaultRows)
+		end
+		local room = h + spec.top - (spec.bottom or 24)
+		return math.max(1, math.min(maxRows, math.floor(room / rowH)))
+	end
+
+	function tbl:MaxOffset()
+		return math.max(0, #self.list - self.visible)
+	end
+
+	-- Places headers, rule and cells for the panel's current width.
+	function tbl:Relayout()
+		local w = panel:GetWidth()
+		if type(w) ~= "number" or w <= 0 then
+			w = base
+		end
+		local pos = UI.Columns(spec.columns, base, w)
+		if spec.ruleY then
+			for key, fs in pairs(tbl.headers) do
+				fs:ClearAllPoints()
+				fs:SetPoint(
+					"TOPLEFT",
+					panel,
+					"TOPLEFT",
+					pos[key].x,
+					spec.headerY
+				)
+			end
+			tbl.rule:ClearAllPoints()
+			tbl.rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, spec.ruleY)
+			tbl.rule:SetSize(w, 1)
+		end
+		tbl.holder:SetSize(w, tbl.visible * rowH)
+		for _, row in ipairs(tbl.rows) do
+			row:SetSize(w, rowH)
+			for key, fs in pairs(row.cells) do
+				fs:ClearAllPoints()
+				fs:SetPoint("LEFT", row, "LEFT", pos[key].x, 0)
+				fs:SetWidth(pos[key].w)
+			end
+		end
+		tbl.width = w
+	end
+
+	-- Shows list[offset + i] in the visible rows, filling each with fill.
+	function tbl:Paint(list, fill)
+		self.list = list or self.list
+		self.fill = fill or self.fill
+		self.visible = self:Visible()
+		self.offset = math.min(self.offset, self:MaxOffset())
+		for i, row in ipairs(self.rows) do
+			local rec = i <= self.visible and self.list[self.offset + i]
+			if rec then
+				row.rec = rec
+				self.fill(row, rec)
+				row:Show()
+			else
+				row.rec = nil
+				row:Hide()
+			end
+		end
+	end
+
+	function tbl:SetOffset(n)
+		self.offset = math.max(0, math.min(self:MaxOffset(), n))
+		self:Paint()
+	end
+
+	panel:EnableMouseWheel(true)
+	panel:SetScript("OnMouseWheel", function(_, delta)
+		tbl:SetOffset(tbl.offset - delta * TABLE_WHEEL_STEP)
+		if tbl.onScroll then
+			tbl.onScroll()
+		end
+	end)
+	-- Follow the panel when the window is resized.
+	panel:SetScript("OnSizeChanged", function()
+		tbl:Relayout()
+		if tbl.fill then
+			tbl:Paint()
+		end
+	end)
+	tbl:Relayout()
+	return tbl
+end
+
 -- Tooltip colours used across the addon.
 UI.TIP = {
 	title = { 1, 0.82, 0 },

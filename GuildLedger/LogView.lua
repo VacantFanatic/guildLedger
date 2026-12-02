@@ -8,12 +8,6 @@ local T = UI.TOKENS
 local LogView = {}
 GL.LogView = LogView
 
-local VISIBLE = 12
-local ROW_H = 28
-local ROWS_TOP = -56
-local PANEL_WIDTH = UI.CONTENT_W
-local WHEEL_STEP = 3
-
 local KIND_COLORS = {
 	joined = T.success,
 	rejoined = T.success,
@@ -26,12 +20,31 @@ local KIND_COLORS = {
 	officerNote = T.info,
 }
 
--- Column x positions: a colour bar, when, what kind of change, who, details.
-local COL = {
-	when = { x = 12, w = 84 },
-	kind = { x = 104, w = 90 },
-	who = { x = 200, w = 150 },
-	detail = { x = 356, w = PANEL_WIDTH - 364 },
+-- Columns: when, what kind of change, who, details (details stretch).
+local COLUMNS = {
+	{ key = "time", label = "When", x = 12, w = 84, color = T.textFaint },
+	{
+		key = "kind",
+		label = "Change",
+		x = 104,
+		w = 90,
+		font = "GameFontNormalSmall",
+	},
+	{
+		key = "who",
+		label = "Member",
+		x = 200,
+		w = 150,
+		font = "GameFontHighlight",
+	},
+	{
+		key = "detail",
+		label = "Details",
+		x = 356,
+		w = 244,
+		flex = true,
+		color = T.textMuted,
+	},
 }
 
 local KIND_LABELS = {
@@ -66,45 +79,37 @@ function LogView.Cells(e)
 	return kind, who, detail
 end
 
-local state = { category = 1, offset = 0, rows = {} }
-local ui = { rows = {} }
+local state = { category = 1, rows = {} }
+local ui = {}
+local tbl
 
 local function category()
 	return Changelog.CATEGORIES[state.category]
 end
 
-local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+-- One table row for a change log entry.
+local function fill(row, e)
+	local kind, who, detail = LogView.Cells(e)
+	local flagged
+	if e.kind == "joined" or e.kind == "rejoined" then
+		local item, matched = GL.Blocklist.Match(e.name, e.guid)
+		if item then
+			flagged = true
+			detail = GL.Blocklist.Describe(item, matched, e.name)
+		end
+	end
+	row.cells.time:SetText(date("%m-%d %H:%M", e.t))
+	row.cells.kind:SetText(kind)
+	row.cells.who:SetText(who)
+	row.cells.detail:SetText(detail)
+	local c = KIND_COLORS[e.kind] or T.text
+	UI.SetColor(row.cells.detail, flagged and T.danger or T.textMuted)
+	UI.SetColor(row.cells.kind, c)
+	UI.Fill(row.bar, c)
 end
 
 local function paint()
-	for i, row in ipairs(ui.rows) do
-		local e = state.rows[state.offset + i]
-		if e then
-			row.entry = e
-			local kind, who, detail = LogView.Cells(e)
-			local flagged
-			if e.kind == "joined" or e.kind == "rejoined" then
-				local item, matched = GL.Blocklist.Match(e.name, e.guid)
-				if item then
-					flagged = true
-					detail = GL.Blocklist.Describe(item, matched, e.name)
-				end
-			end
-			row.time:SetText(date("%m-%d %H:%M", e.t))
-			row.kind:SetText(kind)
-			row.who:SetText(who)
-			row.detail:SetText(detail)
-			local c = KIND_COLORS[e.kind] or T.text
-			UI.SetColor(row.detail, flagged and T.danger or T.textMuted)
-			UI.SetColor(row.kind, c)
-			UI.Fill(row.bar, c)
-			row:Show()
-		else
-			row.entry = nil
-			row:Hide()
-		end
-	end
+	tbl:Paint(state.rows, fill)
 	ui.footer:SetText(
 		string.format(
 			"%d shown of %d entries",
@@ -113,22 +118,17 @@ local function paint()
 		)
 	)
 	ui.filterBtn:SetText(category().label)
-	if #state.rows == 0 then
-		ui.empty:Show()
-	else
-		ui.empty:Hide()
-	end
+	ui.empty:SetShown(#state.rows == 0)
 end
 
 function LogView.Reload()
 	state.rows = Changelog.Filtered(category().key)
-	state.offset = math.min(state.offset, maxOffset())
 	paint()
 end
 
 function LogView.CycleCategory()
 	state.category = state.category % #Changelog.CATEGORIES + 1
-	state.offset = 0
+	tbl.offset = 0
 	LogView.Reload()
 end
 
@@ -136,11 +136,7 @@ function LogView.GetRows()
 	return state.rows
 end
 
-local function showTooltip(row)
-	local e = row.entry
-	if not e then
-		return
-	end
+local function showTooltip(e, row)
 	local lines = {
 		{ date("%Y-%m-%d %H:%M:%S", e.t), UI.TIP.muted },
 		{ Changelog.Describe(e), UI.TIP.text, true },
@@ -154,64 +150,8 @@ local function showTooltip(row)
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
-local function cell(row, col, template, colour)
-	local fs = row:CreateFontString(nil, "OVERLAY", template)
-	fs:SetPoint("LEFT", col.x, 0)
-	fs:SetWidth(col.w)
-	fs:SetJustifyH("LEFT")
-	fs:SetWordWrap(false)
-	UI.SetColor(fs, colour)
-	return fs
-end
-
-local function buildRow(parent, index)
-	local row = CreateFrame("Frame", nil, parent)
-	row:SetSize(PANEL_WIDTH, ROW_H)
-	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	row:EnableMouse(true)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
-	row.hover = row:CreateTexture(nil, "BORDER")
-	row.hover:SetAllPoints()
-	row.hover:SetColorTexture(1, 1, 1, 0.07)
-	row.hover:Hide()
-	row.bar = row:CreateTexture(nil, "ARTWORK")
-	row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-	row.bar:SetSize(3, ROW_H - 12)
-	row.time = cell(row, COL.when, "GameFontHighlightSmall", T.textFaint)
-	row.kind = cell(row, COL.kind, "GameFontNormalSmall", T.text)
-	row.who = cell(row, COL.who, "GameFontHighlight", T.text)
-	row.detail = cell(row, COL.detail, "GameFontHighlightSmall", T.textMuted)
-	row:SetScript("OnMouseUp", function(self)
-		if self.entry and self.entry.guid then
-			GL.ProfileView.Open(self.entry.guid)
-		end
-	end)
-	row:SetScript("OnEnter", function(self)
-		self.hover:Show()
-		showTooltip(self)
-	end)
-	row:SetScript("OnLeave", function(self)
-		self.hover:Hide()
-		UI.HideTooltip()
-	end)
-	row:Hide()
-	return row
-end
-
 function LogView.Build(parent)
 	local panel = UI.ContentPanel(parent)
-	panel:EnableMouseWheel(true)
-	panel:SetScript("OnMouseWheel", function(_, delta)
-		state.offset = math.max(
-			0,
-			math.min(maxOffset(), state.offset - delta * WHEEL_STEP)
-		)
-		paint()
-	end)
 
 	ui.filterBtn = UI.MakeButton(panel, 170, LogView.CycleCategory)
 	ui.filterBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
@@ -222,28 +162,21 @@ function LogView.Build(parent)
 	hint:SetText("Click an entry to open that member. Hover for details.")
 	UI.SetColor(hint, T.textFaint)
 
-	for _, h in ipairs({
-		{ COL.when, "When" },
-		{ COL.kind, "Change" },
-		{ COL.who, "Member" },
-		{ COL.detail, "Details" },
-	}) do
-		local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		fs:SetPoint("TOPLEFT", panel, "TOPLEFT", h[1].x, -38)
-		fs:SetText(h[2])
-		UI.SetColor(fs, T.textMuted)
-	end
-	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -54)
-	rule:SetSize(PANEL_WIDTH, 1)
-	UI.Fill(rule, T.border)
-
-	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, ROWS_TOP)
-	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
-		ui.rows[i] = buildRow(rows, i)
-	end
+	tbl = UI.MakeTable(panel, {
+		columns = COLUMNS,
+		rowHeight = 28,
+		top = -56,
+		headerY = -38,
+		ruleY = -54,
+		bar = true,
+		onClick = function(e)
+			if e.guid then
+				GL.ProfileView.Open(e.guid)
+			end
+		end,
+		onEnter = showTooltip,
+	})
+	tbl.onScroll = paint
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -72)
