@@ -265,10 +265,11 @@ function OverviewView.Build(parent)
 		"Joined, 7 days",
 		"Left, 7 days",
 	}
+	local defs = {}
 	for i, caption in ipairs(captions) do
-		ui.stats[i] =
-			UI.MakeStatTab(panel, STAT_W, STAT_H, caption, T.text, nil)
+		defs[i] = { label = caption, colour = T.text }
 	end
+	ui.stats = UI.MakeStatRow(panel, defs, STAT_W, STAT_H, STAT_GAP, nil)
 
 	local chartHead =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

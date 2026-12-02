@@ -344,20 +344,14 @@ end
 function RecruitsView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
-	for i, tab in ipairs(TABS) do
-		local t = UI.MakeStatTab(
-			panel,
-			TAB_W,
-			TAB_H,
-			tab.label,
-			tab.colour,
-			function()
-				RecruitsView.SetFilter(i)
-			end
-		)
-		t:SetPoint("TOPLEFT", panel, "TOPLEFT", (i - 1) * (TAB_W + TAB_GAP), 0)
-		ui.tabs[i] = t
-	end
+	ui.tabs = UI.MakeStatRow(
+		panel,
+		TABS,
+		TAB_W,
+		TAB_H,
+		TAB_GAP,
+		RecruitsView.SetFilter
+	)
 	local add = UI.MakeButton(panel, 100, function()
 		RecruitsView.OpenForm(nil)
 	end, 24, "primary")

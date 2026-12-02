@@ -278,20 +278,8 @@ local function build()
 	local tabRow = CreateFrame("Frame", nil, frame)
 	tabRow:SetSize(INNER, TAB_H)
 	tabRow:SetPoint("TOPLEFT", ui.when, "BOTTOMLEFT", 0, -16)
-	for i, tab in ipairs(TABS) do
-		local t = UI.MakeStatTab(
-			tabRow,
-			TAB_W,
-			TAB_H,
-			tab.label,
-			tab.colour,
-			function()
-				RaidView.SetFilter(i)
-			end
-		)
-		t:SetPoint("TOPLEFT", tabRow, "TOPLEFT", (i - 1) * (TAB_W + TAB_GAP), 0)
-		ui.tabs[i] = t
-	end
+	ui.tabs =
+		UI.MakeStatRow(tabRow, TABS, TAB_W, TAB_H, TAB_GAP, RaidView.SetFilter)
 
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)

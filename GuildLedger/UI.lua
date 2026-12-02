@@ -483,6 +483,28 @@ function UI.Guard(name, fn)
 	end
 end
 
+-- A row of stat tabs along the top of `parent`: tabs is { { label, colour },
+-- ... }. Each is `width` x `height` with `gap` between them; onClick(i) runs
+-- when one is pressed (nil for tabs that are only numbers). Returns the tabs.
+function UI.MakeStatRow(parent, tabs, width, height, gap, onClick)
+	local out = {}
+	for i, tab in ipairs(tabs) do
+		local t = UI.MakeStatTab(
+			parent,
+			width,
+			height,
+			tab.label,
+			tab.colour,
+			onClick and function()
+				onClick(i)
+			end or nil
+		)
+		t:SetPoint("TOPLEFT", parent, "TOPLEFT", (i - 1) * (width + gap), 0)
+		out[i] = t
+	end
+	return out
+end
+
 -- Tooltip colours used across the addon.
 UI.TIP = {
 	title = { 1, 0.82, 0 },

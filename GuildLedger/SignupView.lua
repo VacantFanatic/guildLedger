@@ -485,27 +485,6 @@ local function buildRow(parent, index)
 	return row
 end
 
-local function buildTab(parent, index, filter)
-	local tab = UI.MakeStatTab(
-		parent,
-		TAB_W,
-		TAB_H,
-		filter.label,
-		filter.colour,
-		function()
-			SignupView.SetFilter(index)
-		end
-	)
-	tab:SetPoint(
-		"TOPLEFT",
-		parent,
-		"TOPLEFT",
-		(index - 1) * (TAB_W + TAB_GAP),
-		0
-	)
-	return tab
-end
-
 local function build()
 	frame = UI.MakePanel("GuildLedgerSignups", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
@@ -581,9 +560,14 @@ local function build()
 		0,
 		-16
 	)
-	for i, filter in ipairs(FILTERS) do
-		ui.tabs[i] = buildTab(tabRow, i, filter)
-	end
+	ui.tabs = UI.MakeStatRow(
+		tabRow,
+		FILTERS,
+		TAB_W,
+		TAB_H,
+		TAB_GAP,
+		SignupView.SetFilter
+	)
 
 	local rows = CreateFrame("Frame", nil, frame)
 	rows:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)
