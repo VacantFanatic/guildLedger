@@ -66,6 +66,9 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.recruits = db.recruits or {}
+	db.recruits.items = db.recruits.items or {}
+	db.recruits.seq = db.recruits.seq or 0
 	db.permissions = db.permissions or {}
 	if db.permissions.enabled == nil then
 		db.permissions.enabled = true

@@ -22,6 +22,7 @@ end
 Permissions.FEATURES = {
 	tabRoles = { label = "Roles tab", rank = true },
 	tabRaids = { label = "Raids tab", rank = true },
+	tabRecruits = { label = "Recruits tab", rank = true },
 	createEvent = { label = "Create events", rank = true, game = canAddEvent },
 	startRaid = { label = "Start raid", rank = true },
 }
