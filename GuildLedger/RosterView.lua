@@ -10,7 +10,8 @@ local View = {}
 GL.RosterView = View
 
 local ROW_H = 20
-local VISIBLE = 15
+local MAX_ROWS, DEFAULT_ROWS = 40, 15
+local visible = DEFAULT_ROWS
 local COL_GAP = 6
 local REQUEST_INTERVAL = 20
 local INACTIVE_STEPS = { 14, 30, 60 }
@@ -141,12 +142,12 @@ local function paintRow(row, e)
 end
 
 local function maxOffset()
-	return math.max(0, #state.shown - VISIBLE)
+	return math.max(0, #state.shown - visible)
 end
 
 local function updateRows()
 	for i, row in ipairs(ui.rows) do
-		local e = state.shown[state.offset + i]
+		local e = i <= visible and state.shown[state.offset + i]
 		if e then
 			paintRow(row, e)
 		else
@@ -621,15 +622,15 @@ function View.Build(parent)
 	end
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -90)
-	rows:SetSize(rowsWidth, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(rowsWidth, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i, rowsWidth)
 	end
 
 	-- Scrollbar
 	local slider = CreateFrame("Slider", nil, panel)
 	slider:SetOrientation("VERTICAL")
-	slider:SetSize(10, VISIBLE * ROW_H)
+	slider:SetSize(10, visible * ROW_H)
 	slider:SetPoint("TOPLEFT", rows, "TOPRIGHT", 6, 0)
 	slider:SetValueStep(1)
 	local track = slider:CreateTexture(nil, "BACKGROUND")
@@ -648,6 +649,14 @@ function View.Build(parent)
 		updateRows()
 	end)
 	ui.slider = slider
+
+	-- More or fewer rows as the window is resized.
+	panel:SetScript("OnSizeChanged", function()
+		visible = UI.FitRows(panel, 90, ROW_H, 24, MAX_ROWS, DEFAULT_ROWS)
+		rows:SetHeight(visible * ROW_H)
+		slider:SetHeight(visible * ROW_H)
+		setOffset(state.offset)
+	end)
 
 	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, 20)
 	ui.exportBtn:SetText("Export")

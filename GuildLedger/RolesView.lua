@@ -11,7 +11,8 @@ local T = UI.TOKENS
 local RolesView = {}
 GL.RolesView = RolesView
 
-local VISIBLE, ROW_H = 8, 24
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 40, 8, 24
+local visible = DEFAULT_ROWS
 local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 local BAR_W = 300
@@ -72,7 +73,7 @@ end
 ------------------------------------------------------------------------
 
 local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+	return math.max(0, #state.rows - visible)
 end
 
 local function summaryText(model)
@@ -120,7 +121,7 @@ local function paint()
 	ui.summary:SetText(summaryText(model))
 
 	for i, row in ipairs(ui.rows) do
-		local e = state.rows[state.offset + i]
+		local e = i <= visible and state.rows[state.offset + i]
 		if e then
 			row.entry = e
 			row.name:SetText(e.name)
@@ -275,8 +276,8 @@ function RolesView.Build(parent)
 
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -198)
-	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(PANEL_WIDTH, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -284,6 +285,11 @@ function RolesView.Build(parent)
 	ui.empty:SetText("Nobody here with the current settings.")
 	UI.SetColor(ui.empty, T.textFaint)
 
+	panel:SetScript("OnSizeChanged", function()
+		visible = UI.FitRows(panel, 198, ROW_H, 4, MAX_ROWS, DEFAULT_ROWS)
+		rows:SetHeight(visible * ROW_H)
+		paint()
+	end)
 	panel:SetScript("OnShow", RolesView.Reload)
 	local function refreshIfShown()
 		if panel:IsShown() then

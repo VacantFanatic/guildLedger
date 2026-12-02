@@ -136,6 +136,17 @@ function UI.Columns(columns, base, width)
 	return out
 end
 
+-- How many rows of height `rowH` fit in `panel` below `top` pixels (a
+-- positive number), leaving `bottom` pixels free. Falls back to `default`
+-- while the panel has no size yet (before it is shown).
+function UI.FitRows(panel, top, rowH, bottom, maxRows, default)
+	local h = panel:GetHeight()
+	if type(h) ~= "number" or h <= 0 then
+		return math.min(maxRows, default)
+	end
+	return math.max(1, math.min(maxRows, math.floor((h - top - bottom) / rowH)))
+end
+
 -- Builds a table inside `panel`. spec:
 --   columns   { key, label, x, w, flex, font, color } for each column
 --   rowHeight, top (y of the first row), headerY, ruleY (omit for no header)
@@ -225,12 +236,14 @@ function UI.MakeTable(panel, spec)
 
 	-- The rows that fit under the header in the panel's current height.
 	function tbl:Visible()
-		local h = panel:GetHeight()
-		if type(h) ~= "number" or h <= 0 then
-			return math.min(maxRows, defaultRows)
-		end
-		local room = h + spec.top - (spec.bottom or 24)
-		return math.max(1, math.min(maxRows, math.floor(room / rowH)))
+		return UI.FitRows(
+			panel,
+			-spec.top,
+			rowH,
+			spec.bottom or 24,
+			maxRows,
+			defaultRows
+		)
 	end
 
 	function tbl:MaxOffset()

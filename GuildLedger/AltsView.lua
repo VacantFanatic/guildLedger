@@ -10,7 +10,8 @@ local AltsView = {}
 GL.AltsView = AltsView
 
 local PANEL_WIDTH = UI.CONTENT_W
-local VISIBLE = 14
+local MAX_ROWS, DEFAULT_ROWS = 40, 14
+local visible = DEFAULT_ROWS
 local ROW_H = 24
 local PICK_ROWS = 8
 local PICK_ROW_H = 20
@@ -92,12 +93,12 @@ end
 ------------------------------------------------------------------------
 
 local function maxOffset()
-	return math.max(0, #state.rows - VISIBLE)
+	return math.max(0, #state.rows - visible)
 end
 
 local function paint()
 	for i, row in ipairs(ui.rows) do
-		local m = state.rows[state.offset + i]
+		local m = i <= visible and state.rows[state.offset + i]
 		if not m then
 			row.model = nil
 			row:Hide()
@@ -218,11 +219,16 @@ function AltsView.Build(parent)
 	local width = PANEL_WIDTH
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -44)
-	rows:SetSize(width, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(width, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i, width)
 	end
 
+	panel:SetScript("OnSizeChanged", function()
+		visible = UI.FitRows(panel, 44, ROW_H, 4, MAX_ROWS, DEFAULT_ROWS)
+		rows:SetHeight(visible * ROW_H)
+		paint()
+	end)
 	panel:SetScript("OnShow", AltsView.Reload)
 	Alts.Subscribe(function()
 		if panel:IsShown() then

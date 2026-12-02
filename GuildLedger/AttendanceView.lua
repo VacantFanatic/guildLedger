@@ -11,7 +11,8 @@ local T = UI.TOKENS
 local AttendanceView = {}
 GL.AttendanceView = AttendanceView
 
-local VISIBLE, ROW_H = 13, 24
+local MAX_ROWS, DEFAULT_ROWS, ROW_H = 40, 13, 24
+local visible = DEFAULT_ROWS
 local PANEL_WIDTH = UI.CONTENT_W
 local WHEEL_STEP = 3
 local STRIP_CELLS, CELL_W, CELL_GAP = 8, 12, 3
@@ -114,7 +115,7 @@ end
 ------------------------------------------------------------------------
 
 local function maxOffset()
-	return math.max(0, #activeList() - VISIBLE)
+	return math.max(0, #activeList() - visible)
 end
 
 local function paintHeaders(cols)
@@ -193,9 +194,9 @@ local function paint()
 
 	paintHeaders(members and MEMBER_COLS or RAID_COLS)
 	local list = activeList()
-	for i = 1, VISIBLE do
+	for i = 1, MAX_ROWS do
 		local m, r = ui.memberRows[i], ui.raidRows[i]
-		local item = list[state.offset + i]
+		local item = i <= visible and list[state.offset + i]
 		if members then
 			r:Hide()
 			if item then
@@ -356,8 +357,8 @@ function AttendanceView.Build(parent)
 	end
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
-	rows:SetSize(PANEL_WIDTH, VISIBLE * ROW_H)
-	for i = 1, VISIBLE do
+	rows:SetSize(PANEL_WIDTH, visible * ROW_H)
+	for i = 1, MAX_ROWS do
 		ui.memberRows[i] = buildMemberRow(rows, i)
 		ui.raidRows[i] = buildRaidRow(rows, i)
 	end
@@ -376,6 +377,11 @@ function AttendanceView.Build(parent)
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
 	UI.SetColor(ui.status, T.success)
 
+	panel:SetScript("OnSizeChanged", function()
+		visible = UI.FitRows(panel, 82, ROW_H, 24, MAX_ROWS, DEFAULT_ROWS)
+		rows:SetHeight(visible * ROW_H)
+		paint()
+	end)
 	panel:SetScript("OnShow", AttendanceView.Reload)
 	Attendance.Subscribe(function()
 		if panel:IsShown() then
