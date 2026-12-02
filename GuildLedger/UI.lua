@@ -256,8 +256,16 @@ end
 ------------------------------------------------------------------------
 
 -- A dark panel with a thin gold edge, a close button and drag-to-move.
+local panels = {}
+
+-- Every panel made by MakePanel, for the appearance settings.
+function UI.Panels()
+	return panels
+end
+
 function UI.MakePanel(name, width, height)
 	local frame = CreateFrame("Frame", name, UIParent)
+	panels[#panels + 1] = frame
 	frame:SetSize(width, height)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetClampedToScreen(true)
@@ -282,6 +290,64 @@ function UI.MakePanel(name, width, height)
 	return frame
 end
 
+------------------------------------------------------------------------
+-- Fonts
+------------------------------------------------------------------------
+
+-- The first face and size of every text we have changed, so repeated
+-- changes start from the original and never pile up.
+local originals = setmetatable({}, { __mode = "k" })
+local HEADING_SIZE = 14
+
+local function restyle(obj, face, textScale, headingScale)
+	if type(obj.GetFont) ~= "function" or type(obj.SetFont) ~= "function" then
+		return
+	end
+	local base = originals[obj]
+	if not base then
+		local f, size, flags = obj:GetFont()
+		if type(size) ~= "number" then
+			return
+		end
+		base = { face = f, size = size, flags = flags }
+		originals[obj] = base
+	end
+	local scale = base.size >= HEADING_SIZE and headingScale or textScale
+	local size = math.max(6, math.floor(base.size * scale + 0.5))
+	if obj:SetFont(face or base.face, size, base.flags) == false then
+		obj:SetFont(base.face, size, base.flags)
+	end
+end
+
+-- Sets the face and size of every text under a frame. face nil keeps each
+-- text's own face. Text of 14 or more counts as a heading.
+function UI.ApplyFonts(frame, face, textScale, headingScale)
+	local seen = {}
+	local function walk(f)
+		if seen[f] then
+			return
+		end
+		seen[f] = true
+		restyle(f, face, textScale, headingScale)
+		if type(f.GetRegions) == "function" then
+			for _, region in ipairs({ f:GetRegions() }) do
+				if type(region) == "table" and not seen[region] then
+					seen[region] = true
+					restyle(region, face, textScale, headingScale)
+				end
+			end
+		end
+		if type(f.GetChildren) == "function" then
+			for _, child in ipairs({ f:GetChildren() }) do
+				if type(child) == "table" then
+					walk(child)
+				end
+			end
+		end
+	end
+	walk(frame)
+end
+
 local sidecar
 
 -- Shows a panel docked to the right of the main window, hiding any other.
@@ -290,6 +356,9 @@ function UI.OpenSidecar(frame)
 		sidecar:Hide()
 	end
 	sidecar = frame
+	if GL.Settings then
+		GL.Settings.ApplyTo(frame)
+	end
 	if not frame:IsShown() then
 		frame:ClearAllPoints()
 		local window = _G["GuildLedgerWindow"]
@@ -349,6 +418,9 @@ local function openPopup(frame)
 		end)
 	end
 	activePopup = frame
+	if GL.Settings then
+		GL.Settings.ApplyTo(frame)
+	end
 	catcher:Show()
 	frame:Show()
 end
@@ -535,6 +607,48 @@ function UI.MakeDropdown(parent, width, getItems, onSelect)
 		end)
 	end
 	return b
+end
+
+------------------------------------------------------------------------
+-- Slider
+------------------------------------------------------------------------
+
+-- A flat slider. onChange(value) runs when the user moves it; slider:Set(v)
+-- moves it without calling onChange. slider.value is a font string you can
+-- place and fill in yourself.
+function UI.MakeSlider(parent, width, min, max, step, onChange)
+	local s = CreateFrame("Slider", nil, parent)
+	s:SetOrientation("HORIZONTAL")
+	s:SetSize(width, 18)
+	s:SetMinMaxValues(min, max)
+	s:SetValueStep(step)
+	s:SetObeyStepOnDrag(true)
+	local track = s:CreateTexture(nil, "BACKGROUND")
+	track:SetPoint("LEFT", 0, 0)
+	track:SetPoint("RIGHT", 0, 0)
+	track:SetHeight(4)
+	UI.Fill(track, COLORS.border)
+	s:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+	local thumb = s:GetThumbTexture()
+	if thumb then
+		thumb:SetSize(10, 16)
+		UI.Fill(thumb, T.accent)
+	end
+	s.silent = false
+	s:SetScript("OnValueChanged", function(self, value)
+		if self.silent then
+			return
+		end
+		if onChange then
+			onChange(value)
+		end
+	end)
+	function s:Set(value)
+		self.silent = true
+		self:SetValue(value)
+		self.silent = false
+	end
+	return s
 end
 
 ------------------------------------------------------------------------

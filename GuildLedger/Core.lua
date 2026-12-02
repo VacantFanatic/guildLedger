@@ -66,6 +66,12 @@ local function initDB()
 	db.polls = db.polls or {}
 	db.polls.items = db.polls.items or {}
 	db.polls.officerRank = db.polls.officerRank or 1
+	db.settings = db.settings or {}
+	for key, value in pairs(GL.Settings.DEFAULTS) do
+		if db.settings[key] == nil then
+			db.settings[key] = value
+		end
+	end
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
 	db.recruits.seq = db.recruits.seq or 0
@@ -86,6 +92,7 @@ local function printHelp()
 	print("  /gl button     show or hide the floating button")
 	print("  /gl lock       lock or unlock dragging the button")
 	print("  /gl reset      move the button back to its default spot")
+	print("  /gl settings   open the settings panel")
 	print("  /gl perms      turn hiding features by rank on or off")
 end
 
@@ -101,6 +108,8 @@ SlashCmdList["GUILDLEDGER"] = function(msg)
 		GL.Launcher.SetLocked(not GL.db.launcher.locked)
 	elseif cmd == "reset" then
 		GL.Launcher.ResetPosition()
+	elseif cmd == "settings" then
+		GL.SettingsView.Toggle()
 	elseif cmd == "perms" then
 		local on = not GL.Permissions.Enabled()
 		GL.Permissions.SetEnabled(on)

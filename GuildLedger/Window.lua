@@ -106,6 +106,23 @@ local function build()
 		tabButtons[tab.key] = b
 	end
 
+	local gear = UI.MakeButton(frame, 24, function()
+		GL.SettingsView.Toggle()
+	end, 24)
+	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -10)
+	gear.icon = gear:CreateTexture(nil, "OVERLAY")
+	gear.icon:SetPoint("TOPLEFT", 3, -3)
+	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+	gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:AddLine("Settings", 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	gear:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+
 	panels.roster = GL.RosterView.Build(frame)
 	panels.alts = GL.AltsView.Build(frame)
 	panels.roles = GL.RolesView.Build(frame)
@@ -126,6 +143,7 @@ end
 -- Re-applies who sees what, for the open window.
 function Window.Refresh()
 	if frame then
+		GL.Settings.Apply()
 		layoutTabs()
 		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 		GL.ScheduleView.ApplyPermissions()

@@ -1,0 +1,304 @@
+-- Settings panel: opened from the gear button. Every control calls the module
+-- that owns the setting, so the tabs and this panel always agree.
+local _, GL = ...
+
+local Settings = GL.Settings
+local UI = GL.UI
+local T = UI.TOKENS
+
+local SettingsView = {}
+GL.SettingsView = SettingsView
+
+local WIDTH, HEIGHT, INNER = 380, 600, 340
+local ROW = 30
+
+local frame
+local ui = { toggles = {}, buttons = {} }
+
+local function percent(value)
+	return string.format("%d%%", math.floor(value * 100 + 0.5))
+end
+
+local function windowLabel(n)
+	return n == 0 and "All raids" or ("Last " .. n .. " raids")
+end
+
+------------------------------------------------------------------------
+-- Painting
+------------------------------------------------------------------------
+
+local function paint()
+	local s = Settings.Get()
+	ui.font:SetText(Settings.FontInfo(s.font).label)
+	ui.font.selectedValue = s.font
+	ui.text:Set(s.textScale)
+	ui.text.value:SetText(percent(s.textScale))
+	ui.heading:Set(s.headingScale)
+	ui.heading.value:SetText(percent(s.headingScale))
+	ui.window:Set(s.windowScale)
+	ui.window.value:SetText(percent(s.windowScale))
+
+	local launcher = GL.db.launcher
+	UI.SetButtonActive(ui.toggles.shown, not launcher.hidden)
+	UI.SetButtonActive(ui.toggles.locked, launcher.locked)
+	UI.SetButtonActive(ui.toggles.perms, GL.Permissions.Enabled())
+	ui.buttons.rank:SetText(
+		"Officers: " .. GL.Polls.RankName(GL.Polls.OfficerRank()) .. "+"
+	)
+	for _, r in ipairs(GL.Schedule.REMINDERS) do
+		UI.SetButtonActive(
+			ui.toggles["rem" .. r.key],
+			GL.Schedule.ReminderEnabled(r.key)
+		)
+	end
+	local at = GL.Attendance.Settings()
+	UI.SetButtonActive(ui.toggles.auto, at.auto)
+	ui.buttons.window:SetText(windowLabel(at.window))
+	local roles = GL.Roles.Settings()
+	ui.buttons.size:SetText("Group of " .. roles.size)
+	ui.buttons.active:SetText("Active in " .. roles.activeDays .. " days")
+	ui.buttons.level:SetText(
+		roles.minLevel > 0 and ("Level " .. roles.minLevel .. "+")
+			or "Any level"
+	)
+	UI.SetButtonActive(ui.toggles.alts, roles.includeAlts)
+	ui.message:SetText(SettingsView.message or "")
+end
+
+function SettingsView.Refresh()
+	if frame and frame:IsShown() then
+		paint()
+	end
+end
+
+------------------------------------------------------------------------
+-- Building
+------------------------------------------------------------------------
+
+local y
+
+local function heading(text)
+	y = y - 8
+	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	fs:SetPoint("TOPLEFT", 16, y)
+	fs:SetText(text)
+	y = y - 20
+end
+
+-- A row of buttons: { key, text, width, onClick, toggle }. Toggles show
+-- on or off with the active edge.
+local function buttons(list)
+	local x = 16
+	for _, b in ipairs(list) do
+		local btn = UI.MakeButton(frame, b.width, b.onClick, 24)
+		btn:SetText(b.text or "")
+		btn:SetPoint("TOPLEFT", x, y)
+		x = x + b.width + 4
+		ui[b.toggle and "toggles" or "buttons"][b.key] = btn
+	end
+	y = y - ROW
+end
+
+local function sliderRow(label, key, scaleKey)
+	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("TOPLEFT", 16, y - 4)
+	fs:SetText(label)
+	UI.SetColor(fs, T.textMuted)
+	local s = UI.MakeSlider(
+		frame,
+		170,
+		Settings.MIN_SCALE,
+		Settings.MAX_SCALE,
+		Settings.STEP,
+		function(value)
+			Settings.SetScale(scaleKey, value)
+		end
+	)
+	s:SetPoint("TOPLEFT", 130, y - 4)
+	s.value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
+	ui[key] = s
+	y = y - ROW
+end
+
+local function fontItems()
+	local items = {}
+	for i, f in ipairs(Settings.FONTS) do
+		items[i] = { text = f.label, value = f.key }
+	end
+	return items
+end
+
+function SettingsView.PickFont(key)
+	local ok, err = Settings.SetFont(key)
+	SettingsView.message = ok and "" or err
+	paint()
+end
+
+local function build()
+	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT)
+	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetText("Settings")
+	y = -44
+
+	heading("Appearance")
+	local label =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	label:SetPoint("TOPLEFT", 16, y - 6)
+	label:SetText("Font")
+	UI.SetColor(label, T.textMuted)
+	ui.font = UI.MakeDropdown(frame, 210, fontItems, function(item)
+		SettingsView.PickFont(item.value)
+	end)
+	ui.font:SetPoint("TOPLEFT", 130, y)
+	y = y - ROW
+	sliderRow("Text size", "text", "textScale")
+	sliderRow("Heading size", "heading", "headingScale")
+	sliderRow("Window size", "window", "windowScale")
+	buttons({
+		{
+			key = "reset",
+			text = "Reset appearance",
+			width = 150,
+			onClick = function()
+				SettingsView.message = ""
+				Settings.Reset()
+			end,
+		},
+	})
+
+	heading("Floating button")
+	buttons({
+		{
+			key = "shown",
+			text = "Shown",
+			width = 100,
+			toggle = true,
+			onClick = function()
+				GL.Launcher.ToggleHidden()
+				paint()
+			end,
+		},
+		{
+			key = "locked",
+			text = "Locked",
+			width = 100,
+			toggle = true,
+			onClick = function()
+				GL.Launcher.SetLocked(not GL.db.launcher.locked)
+				paint()
+			end,
+		},
+		{
+			key = "resetPos",
+			text = "Reset position",
+			width = 120,
+			onClick = GL.Launcher.ResetPosition,
+		},
+	})
+
+	heading("Who sees what")
+	buttons({
+		{
+			key = "perms",
+			text = "Hide by rank",
+			width = 120,
+			toggle = true,
+			onClick = function()
+				GL.Permissions.SetEnabled(not GL.Permissions.Enabled())
+				GL.Window.Refresh()
+				paint()
+			end,
+		},
+		{
+			key = "rank",
+			width = 200,
+			onClick = function()
+				GL.Polls.CycleOfficerRank()
+				GL.Window.Refresh()
+			end,
+		},
+	})
+
+	heading("Schedule reminders")
+	local chips = {}
+	for _, r in ipairs(GL.Schedule.REMINDERS) do
+		chips[#chips + 1] = {
+			key = "rem" .. r.key,
+			text = r.label .. " before",
+			width = 100,
+			toggle = true,
+			onClick = function()
+				GL.Schedule.ToggleReminder(r.key)
+			end,
+		}
+	end
+	buttons(chips)
+
+	heading("Raid attendance")
+	buttons({
+		{
+			key = "auto",
+			text = "Record automatically",
+			width = 170,
+			toggle = true,
+			onClick = GL.Attendance.ToggleAuto,
+		},
+		{
+			key = "window",
+			width = 150,
+			onClick = GL.Attendance.CycleWindow,
+		},
+	})
+
+	heading("Role fit")
+	buttons({
+		{ key = "size", width = 120, onClick = GL.Roles.CycleSize },
+		{ key = "active", width = 150, onClick = GL.Roles.CycleActive },
+	})
+	buttons({
+		{ key = "level", width = 120, onClick = GL.Roles.CycleLevel },
+		{
+			key = "alts",
+			text = "Count alts",
+			width = 120,
+			toggle = true,
+			onClick = GL.Roles.ToggleAlts,
+		},
+	})
+
+	ui.message =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.message:SetPoint("BOTTOMLEFT", 16, 16)
+	ui.message:SetWidth(INNER)
+	ui.message:SetJustifyH("LEFT")
+	UI.SetColor(ui.message, T.warning)
+
+	frame:SetScript("OnShow", paint)
+	local function again()
+		SettingsView.Refresh()
+	end
+	Settings.Subscribe(again)
+	GL.Roles.Subscribe(again)
+	GL.Attendance.Subscribe(again)
+	GL.Schedule.Subscribe(again)
+	GL.Polls.Subscribe(again)
+end
+
+function SettingsView.Open()
+	if not frame then
+		build()
+	end
+	SettingsView.message = ""
+	UI.OpenSidecar(frame)
+	paint()
+end
+
+function SettingsView.Toggle()
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		SettingsView.Open()
+	end
+end
