@@ -114,16 +114,10 @@ end
 
 local function build()
 	frame = UI.MakePanel("GuildLedgerAnnounce", WIDTH, HEIGHT)
-	local head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	head:SetPoint("TOPLEFT", 16, -16)
-	head:SetText("Announce")
+	local head = UI.PanelTitle(frame, "Announce")
 
 	local function label(text, y)
-		local fs =
-			frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("TOPLEFT", 16, y)
-		fs:SetText(text)
-		UI.SetColor(fs, T.textMuted)
+		UI.Label(frame, text, 16, y)
 	end
 
 	label("Template", -52)

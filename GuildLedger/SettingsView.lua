@@ -194,9 +194,7 @@ local function build()
 		minH = 420,
 		maxH = 900,
 	})
-	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -16)
-	title:SetText("Settings")
+	local title = UI.PanelTitle(frame, "Settings")
 	local scroll
 	scroll, host = UI.MakeScrollBody(frame, 44, 44)
 	rowDefs = {}

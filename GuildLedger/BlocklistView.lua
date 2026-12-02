@@ -103,16 +103,10 @@ local function build()
 		state.message = ""
 		state.confirm:Reset()
 	end)
-	local head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	head:SetPoint("TOPLEFT", 16, -16)
-	head:SetText("Do not invite")
+	local head = UI.PanelTitle(frame, "Do not invite")
 
 	local function label(text, y)
-		local fs =
-			frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("TOPLEFT", 16, y)
-		fs:SetText(text)
-		UI.SetColor(fs, T.textMuted)
+		UI.Label(frame, text, 16, y)
 	end
 	label("Character name", -52)
 	ui.name = UI.MakeEditBox(frame, INNER)
@@ -139,12 +133,7 @@ local function build()
 	ui.empty:SetText("Nobody listed. Add a name above.")
 	UI.SetColor(ui.empty, T.textFaint)
 
-	ui.message =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", 16, 16)
-	ui.message:SetWidth(INNER)
-	ui.message:SetJustifyH("LEFT")
-	UI.SetColor(ui.message, T.warning)
+	ui.message = UI.PanelMessage(frame, INNER, 16)
 
 	frame:SetScript("OnSizeChanged", function()
 		visible =

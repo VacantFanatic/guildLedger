@@ -268,8 +268,7 @@ local function build()
 		paint()
 	end)
 
-	ui.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	ui.title:SetPoint("TOPLEFT", 16, -16)
+	ui.title = UI.PanelTitle(frame)
 	ui.title:SetWidth(INNER - 24)
 	ui.title:SetJustifyH("LEFT")
 	ui.when = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -311,12 +310,7 @@ local function build()
 	ui.empty:SetText("Nobody here.")
 	UI.SetColor(ui.empty, T.textFaint)
 
-	ui.message =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 52)
-	ui.message:SetWidth(INNER)
-	ui.message:SetJustifyH("LEFT")
-	UI.SetColor(ui.message, T.warning)
+	ui.message = UI.PanelMessage(frame, INNER, 52)
 
 	ui.deleteBtn = UI.MakeButton(frame, 170, RaidView.Delete, 26)
 	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)

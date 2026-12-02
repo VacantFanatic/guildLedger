@@ -249,13 +249,7 @@ function RecruitsView.OpenProfile()
 	end
 end
 
-local function field(parent, label, x, y)
-	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	fs:SetPoint("TOPLEFT", x, y)
-	fs:SetText(label)
-	UI.SetColor(fs, T.textMuted)
-	return fs
-end
+local field = UI.Label
 
 local function buildForm()
 	form = UI.MakePanel("GuildLedgerRecruit", FORM_W, FORM_H)
@@ -264,8 +258,7 @@ local function buildForm()
 		state.confirm:Reset()
 	end)
 	local f = ui.form
-	f.head = form:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	f.head:SetPoint("TOPLEFT", 16, -16)
+	f.head = UI.PanelTitle(form)
 
 	field(form, "Character name", 16, -52)
 	f.name = UI.MakeEditBox(form, INNER)
@@ -308,11 +301,7 @@ local function buildForm()
 	f.profile:SetText("Open profile")
 	f.profile:SetPoint("TOPLEFT", 16, -366)
 
-	f.message = form:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	f.message:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 16, 52)
-	f.message:SetWidth(INNER)
-	f.message:SetJustifyH("LEFT")
-	UI.SetColor(f.message, T.warning)
+	f.message = UI.PanelMessage(form, INNER, 52)
 
 	f.save = UI.MakeButton(form, 110, RecruitsView.Save, 26, "primary")
 	f.save:SetText("Save")

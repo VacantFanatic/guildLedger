@@ -280,8 +280,7 @@ function UI.MakeTable(panel, spec)
 			UI.SetColor(fs, T.textMuted)
 			tbl.headers[c.key] = fs
 		end
-		tbl.rule = panel:CreateTexture(nil, "ARTWORK")
-		UI.Fill(tbl.rule, T.border)
+		tbl.rule = UI.Divider(panel, 0, spec.ruleY, base)
 	end
 
 	tbl.holder = CreateFrame("Frame", nil, panel)
@@ -431,6 +430,44 @@ function UI.MakeTable(panel, spec)
 	end)
 	tbl:Relayout()
 	return tbl
+end
+
+-- Small muted text used to label a field in a side panel.
+function UI.Label(parent, text, x, y)
+	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("TOPLEFT", x, y)
+	fs:SetText(text)
+	UI.SetColor(fs, T.textMuted)
+	return fs
+end
+
+-- The large title at the top of a side panel.
+function UI.PanelTitle(frame, text)
+	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	fs:SetPoint("TOPLEFT", 16, -16)
+	if text then
+		fs:SetText(text)
+	end
+	return fs
+end
+
+-- A warning line at the bottom of a side panel (errors, "click again").
+function UI.PanelMessage(frame, width, y, colour)
+	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("BOTTOMLEFT", 16, y or 16)
+	fs:SetWidth(width)
+	fs:SetJustifyH("LEFT")
+	UI.SetColor(fs, colour or T.warning)
+	return fs
+end
+
+-- A one pixel line `width` wide.
+function UI.Divider(parent, x, y, width)
+	local rule = parent:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+	rule:SetSize(width, 1)
+	UI.Fill(rule, T.border)
+	return rule
 end
 
 -- Wraps fn so an error is printed once to chat (with `name`) instead of

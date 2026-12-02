@@ -310,8 +310,7 @@ local function buildDetail()
 		state.confirm:Reset()
 	end)
 
-	ui.dTitle = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	ui.dTitle:SetPoint("TOPLEFT", 16, -16)
+	ui.dTitle = UI.PanelTitle(detail)
 	ui.dTitle:SetWidth(INNER - 24)
 	ui.dTitle:SetJustifyH("LEFT")
 	ui.dMeta = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -343,12 +342,7 @@ local function buildDetail()
 	ui.dVoters:SetJustifyV("TOP")
 	UI.SetColor(ui.dVoters, T.textFaint)
 
-	ui.dMessage =
-		detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.dMessage:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 16, 52)
-	ui.dMessage:SetWidth(INNER)
-	ui.dMessage:SetJustifyH("LEFT")
-	UI.SetColor(ui.dMessage, T.warning)
+	ui.dMessage = UI.PanelMessage(detail, INNER, 52)
 
 	ui.closeBtn = UI.MakeButton(detail, 110, PollsView.Close, 26)
 	ui.closeBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 16, 16)
@@ -436,11 +430,7 @@ function PollsView.Create()
 end
 
 local function field(parent, label, y)
-	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	fs:SetPoint("TOPLEFT", 16, y)
-	fs:SetText(label)
-	UI.SetColor(fs, T.textMuted)
-	return fs
+	return UI.Label(parent, label, 16, y)
 end
 
 local function buildCreate()
@@ -486,12 +476,7 @@ local function buildCreate()
 	end)
 	c.audience:SetPoint("TOPLEFT", 182, y - 16)
 
-	c.message =
-		create:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	c.message:SetPoint("BOTTOMLEFT", create, "BOTTOMLEFT", 16, 52)
-	c.message:SetWidth(INNER)
-	c.message:SetJustifyH("LEFT")
-	UI.SetColor(c.message, T.warning)
+	c.message = UI.PanelMessage(create, INNER, 52)
 
 	c.send = UI.MakeButton(create, 140, PollsView.Create, 26, "primary")
 	c.send:SetPoint("BOTTOMLEFT", create, "BOTTOMLEFT", 16, 16)

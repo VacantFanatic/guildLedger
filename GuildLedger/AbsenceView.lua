@@ -133,15 +133,10 @@ local function build()
 		state.message = ""
 		state.confirm:Reset()
 	end)
-	ui.head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	ui.head:SetPoint("TOPLEFT", 16, -16)
+	ui.head = UI.PanelTitle(frame)
 
 	local function label(text, x, y)
-		local fs =
-			frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("TOPLEFT", x, y)
-		fs:SetText(text)
-		UI.SetColor(fs, T.textMuted)
+		UI.Label(frame, text, x, y)
 	end
 	label("From", 16, -52)
 	ui.fromBtn = UI.MakeDropdown(frame, 160, nil, nil)
@@ -180,12 +175,7 @@ local function build()
 	ui.empty:SetText("No notices yet.")
 	UI.SetColor(ui.empty, T.textFaint)
 
-	ui.message =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", 16, 16)
-	ui.message:SetWidth(INNER)
-	ui.message:SetJustifyH("LEFT")
-	UI.SetColor(ui.message, T.warning)
+	ui.message = UI.PanelMessage(frame, INNER, 16)
 
 	Absences.Subscribe(function()
 		if frame:IsShown() then

@@ -601,12 +601,7 @@ local function build()
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	UI.SetColor(ui.empty, T.textFaint)
 
-	ui.message =
-		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 52)
-	ui.message:SetWidth(INNER)
-	ui.message:SetJustifyH("LEFT")
-	UI.SetColor(ui.message, T.warning)
+	ui.message = UI.PanelMessage(frame, INNER, 52)
 
 	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
 	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
