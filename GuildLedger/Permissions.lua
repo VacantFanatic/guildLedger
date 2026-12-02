@@ -50,8 +50,8 @@ function Permissions.Can(feature)
 		return true
 	end
 	if f.rank then
-		local rank = GL.Polls.RankOf(GL.Polls.MyGuid())
-		if rank ~= nil and rank > GL.Polls.OfficerRank() then
+		local rank = GL.Roster.RankOf(GL.Polls.MyGuid())
+		if rank ~= nil and rank > GL.Roster.OfficerRank() then
 			return false
 		end
 	end

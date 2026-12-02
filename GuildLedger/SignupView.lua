@@ -70,7 +70,8 @@ end
 
 local function rebuild()
 	local t = state.data.info and state.data.info.time
-	local when = (t and t.year and Schedule.WallToLocal(t)) or time()
+	local wall = Schedule.WallFromInfo(t)
+	local when = wall and Schedule.WallToLocal(wall) or time()
 	state.model = Signups.Build(state.data, {
 		isAway = function(guid)
 			return GL.Absences.IsAway(guid, when) ~= nil

@@ -52,7 +52,7 @@ function OverviewView.Model(list, now)
 		profiles = GL.db.profiles,
 	})
 	local attention, attentionTotal =
-		History.Attention(list, GL.Polls.OfficerRank(), Roster.BAD_DAYS, 3)
+		History.Attention(list, GL.Roster.OfficerRank(), Roster.BAD_DAYS, 3)
 	return {
 		summary = s,
 		joined = weekly.joined,

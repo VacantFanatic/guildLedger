@@ -112,15 +112,8 @@ function Announce.EventVars(info, model, offset)
 	end
 	if info then
 		vars.event = info.title
-		local t = info.time
-		if t and t.year then
-			local wall = {
-				year = t.year,
-				month = t.month,
-				day = t.monthDay or t.day,
-				hour = t.hour or 0,
-				minute = t.minute or 0,
-			}
+		local wall = GL.Schedule.WallFromInfo(info.time)
+		if wall then
 			vars.date = GL.Schedule.DateText(wall)
 			vars.time = GL.Schedule.TimeText(wall, offset)
 		end

@@ -95,7 +95,7 @@ end
 function Roles.Compose(list, opts)
 	opts = opts or {}
 	local alts = opts.alts or {}
-	local limit = (opts.activeDays or 14) * 24
+	local activeDays = opts.activeDays or 14
 	local model = {
 		counts = { tank = 0, healer = 0, dps = 0, unknown = 0 },
 		members = { tank = {}, healer = {}, dps = {}, unknown = {} },
@@ -104,8 +104,7 @@ function Roles.Compose(list, opts)
 		skippedAway = 0,
 	}
 	for _, e in ipairs(list) do
-		local active = e.online
-			or (e.hoursOffline ~= nil and e.hoursOffline < limit)
+		local active = GL.Roster.IsActive(e, activeDays)
 		if active and (e.level or 0) >= (opts.minLevel or 0) then
 			if opts.skipAway and opts.isAway and opts.isAway(e.guid) then
 				model.skippedAway = model.skippedAway + 1

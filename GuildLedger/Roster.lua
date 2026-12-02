@@ -224,6 +224,26 @@ function Roster.Summary(list, inactiveDays)
 	return summary
 end
 
+-- Online, or seen within `days` days.
+function Roster.IsActive(e, days)
+	return e.online or (e.hoursOffline ~= nil and e.hoursOffline < days * 24)
+end
+
+-- Rank index of a guild member by guid (0 is the guild master), or nil when
+-- they are not (or no longer) in the guild.
+function Roster.RankOf(guid)
+	local m = GL.db.members[guid]
+	if m and not m.left then
+		return m.rankIndex
+	end
+	return nil
+end
+
+-- Members at or above this rank index count as officers.
+function Roster.OfficerRank()
+	return GL.db.polls.officerRank
+end
+
 -- Returns display text and a severity: "online", "warn", "bad" or nil.
 function Roster.LastSeen(e)
 	if e.online then

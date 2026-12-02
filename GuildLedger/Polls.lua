@@ -83,13 +83,7 @@ end
 -- Who is who
 ------------------------------------------------------------------------
 
-function Polls.RankOf(guid)
-	local m = GL.db.members[guid]
-	if m and not m.left then
-		return m.rankIndex
-	end
-	return nil
-end
+Polls.RankOf = GL.Roster.RankOf
 
 function Polls.NameOf(guid)
 	local m = GL.db.members[guid]
@@ -126,9 +120,7 @@ function Polls.IsOfficer(guid)
 	return rank ~= nil and rank <= store().officerRank
 end
 
-function Polls.OfficerRank()
-	return store().officerRank
-end
+Polls.OfficerRank = GL.Roster.OfficerRank
 
 -- Everyone at or above this rank can create polls and is "Officers".
 function Polls.SetOfficerRank(index)

@@ -103,6 +103,21 @@ function Schedule.CalendarOffset(now)
 	return math.floor(diff / QUARTER_HOUR + 0.5) * QUARTER_HOUR, true
 end
 
+-- A wall-time table ({ year, month, day, hour, minute }) from the `time`
+-- field of an opened event (monthDay instead of day), or nil.
+function Schedule.WallFromInfo(t)
+	if type(t) ~= "table" or not t.year then
+		return nil
+	end
+	return {
+		year = t.year,
+		month = t.month,
+		day = t.monthDay or t.day,
+		hour = t.hour or 0,
+		minute = t.minute or 0,
+	}
+end
+
 -- Real moment of an event given in calendar wall time.
 function Schedule.WallToTimestamp(wall, offset)
 	return Schedule.WallToLocal(wall) - (offset or 0)

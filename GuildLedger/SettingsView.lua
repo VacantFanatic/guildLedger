@@ -44,7 +44,7 @@ local function paint()
 	UI.SetButtonActive(ui.toggles.locked, launcher.locked)
 	UI.SetButtonActive(ui.toggles.perms, GL.Permissions.Enabled())
 	ui.buttons.rank:SetText(
-		"Officers: " .. GL.Polls.RankName(GL.Polls.OfficerRank()) .. "+"
+		"Officers: " .. GL.Polls.RankName(GL.Roster.OfficerRank()) .. "+"
 	)
 	for _, r in ipairs(GL.Schedule.REMINDERS) do
 		UI.SetButtonActive(

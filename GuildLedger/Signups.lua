@@ -153,7 +153,7 @@ function Signups.Build(data, ctx)
 	local roster = ctx.roster or {}
 	local alts = ctx.alts or {}
 	local profiles = ctx.profiles or {}
-	local limit = (ctx.inactiveDays or DEFAULT_INACTIVE_DAYS) * 24
+	local activeDays = ctx.inactiveDays or DEFAULT_INACTIVE_DAYS
 
 	local byGuid = {}
 	for _, e in ipairs(roster) do
@@ -226,8 +226,7 @@ function Signups.Build(data, ctx)
 		answeredPeople[personOf(guid)] = true
 	end
 	for _, e in ipairs(roster) do
-		local active = e.online
-			or (e.hoursOffline ~= nil and e.hoursOffline < limit)
+		local active = GL.Roster.IsActive(e, activeDays)
 		if
 			active
 			and not answered[e.guid]
