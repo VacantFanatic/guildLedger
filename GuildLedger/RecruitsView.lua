@@ -199,6 +199,14 @@ end
 
 function RecruitsView.Save()
 	local spec = RecruitsView.ReadForm()
+	local item, matched = GL.Blocklist.Match(spec.name)
+	if item and state.blockedOk ~= spec.name:lower() then
+		state.blockedOk = spec.name:lower()
+		state.message = GL.Blocklist.Describe(item, matched, spec.name)
+			.. ". Press Save again to add anyway."
+		paintForm()
+		return nil
+	end
 	local rec, err
 	if state.editId then
 		rec, err = Recruits.Update(state.editId, spec)
@@ -324,6 +332,7 @@ function RecruitsView.OpenForm(id)
 	local rec = id and Recruits.Get(id)
 	state.editId = rec and rec.id or nil
 	state.deleteAsked, state.message = nil, ""
+	state.blockedOk = nil
 	if rec then
 		state.draft =
 			{ class = rec.class, role = rec.role, status = rec.status }
@@ -414,9 +423,14 @@ function RecruitsView.Build(parent)
 	add:SetText("Add prospect")
 	add:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 
+	ui.blockBtn = UI.MakeButton(panel, 130, function()
+		GL.BlocklistView.Open(nil)
+	end, 20)
+	ui.blockBtn:SetText("Do not invite")
+	ui.blockBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 	ui.needs = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.needs:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
-	ui.needs:SetWidth(UI.CONTENT_W - 8)
+	ui.needs:SetWidth(UI.CONTENT_W - 150)
 	ui.needs:SetJustifyH("LEFT")
 	UI.SetColor(ui.needs, T.textMuted)
 

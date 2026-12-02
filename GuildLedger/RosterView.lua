@@ -410,6 +410,14 @@ function View.MenuItems(e)
 			end,
 		}
 	end
+	if GL.Permissions.Can("blocklist") then
+		items[#items + 1] = {
+			text = "Add to do-not-invite...",
+			onClick = function()
+				GL.BlocklistView.Open(e.name)
+			end,
+		}
+	end
 	for _, role in ipairs({ "tank", "healer", "dps" }) do
 		items[#items + 1] = {
 			text = "Set role: " .. ROLE_LABELS[role],

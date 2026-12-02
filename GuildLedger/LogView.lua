@@ -83,11 +83,20 @@ local function paint()
 		if e then
 			row.entry = e
 			local kind, who, detail = LogView.Cells(e)
+			local flagged
+			if e.kind == "joined" or e.kind == "rejoined" then
+				local item, matched = GL.Blocklist.Match(e.name, e.guid)
+				if item then
+					flagged = true
+					detail = GL.Blocklist.Describe(item, matched, e.name)
+				end
+			end
 			row.time:SetText(date("%m-%d %H:%M", e.t))
 			row.kind:SetText(kind)
 			row.who:SetText(who)
 			row.detail:SetText(detail)
 			local c = KIND_COLORS[e.kind] or T.text
+			UI.SetColor(row.detail, flagged and T.danger or T.textMuted)
 			UI.SetColor(row.kind, c)
 			UI.Fill(row.bar, c)
 			row:Show()

@@ -76,6 +76,18 @@ function Changelog.Add(kind, guid, name, from, to, now)
 	while #l.entries > Changelog.CAP do
 		table.remove(l.entries, 1)
 	end
+	if (kind == "joined" or kind == "rejoined") and GL.Blocklist then
+		local item, matched = GL.Blocklist.Match(name, guid)
+		if item then
+			GL.Print(
+				"|cffff4040"
+					.. tostring(name)
+					.. " joined the guild.|r "
+					.. GL.Blocklist.Describe(item, matched, name)
+					.. "."
+			)
+		end
+	end
 end
 
 function Changelog.Unseen()
