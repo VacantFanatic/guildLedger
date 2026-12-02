@@ -258,6 +258,22 @@ Roster.EXPORT_FORMATS = {
 
 local EXPORT_HEADERS =
 	{ "Name", "Class", "Level", "Rank", "Last seen", "Days offline", "Note" }
+local ITEM_LEVEL_HEADER = "Item level"
+
+local function withWebData()
+	return GL.Import ~= nil and GL.Import.HasData()
+end
+
+local function exportHeaders()
+	local h = {}
+	for i, v in ipairs(EXPORT_HEADERS) do
+		h[i] = v
+	end
+	if withWebData() then
+		table.insert(h, #h, ITEM_LEVEL_HEADER)
+	end
+	return h
+end
 
 local function exportCells(e)
 	local seen = Roster.LastSeen(e)
@@ -267,7 +283,7 @@ local function exportCells(e)
 	elseif e.hoursOffline then
 		days = tostring(math.floor(e.hoursOffline / HOURS_PER_DAY))
 	end
-	return {
+	local cells = {
 		e.name or "",
 		e.class or "",
 		tostring(e.level or ""),
@@ -276,6 +292,15 @@ local function exportCells(e)
 		days,
 		e.note or "",
 	}
+	if withWebData() then
+		local rec = GL.Import.Lookup(e.name)
+		table.insert(
+			cells,
+			#cells,
+			rec and rec.ilvl and tostring(rec.ilvl) or ""
+		)
+	end
+	return cells
 end
 
 local function csvCell(value)
@@ -297,7 +322,8 @@ function Roster.ExportText(list, format)
 	local lines = {}
 	if format == "text" then
 		local widths = {}
-		for i, h in ipairs(EXPORT_HEADERS) do
+		local headers = exportHeaders()
+		for i, h in ipairs(headers) do
 			widths[i] = #h
 		end
 		for _, r in ipairs(rows) do
@@ -313,7 +339,7 @@ function Roster.ExportText(list, format)
 			end
 			return table.concat(parts, "  ")
 		end
-		lines[1] = line(EXPORT_HEADERS)
+		lines[1] = line(exportHeaders())
 		for _, r in ipairs(rows) do
 			lines[#lines + 1] = line(r)
 		end
@@ -325,7 +351,7 @@ function Roster.ExportText(list, format)
 			end
 			return table.concat(parts, ",")
 		end
-		lines[1] = line(EXPORT_HEADERS)
+		lines[1] = line(exportHeaders())
 		for _, r in ipairs(rows) do
 			lines[#lines + 1] = line(r)
 		end

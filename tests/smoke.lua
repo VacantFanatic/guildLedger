@@ -229,6 +229,7 @@ for _, f in ipairs({
 	"Polls.lua",
 	"Permissions.lua",
 	"Settings.lua",
+	"Import.lua",
 	"Recruits.lua",
 	"Launcher.lua",
 	"RosterView.lua",
@@ -4251,6 +4252,80 @@ function RunExportTests()
 	GuildLedgerText:Hide()
 end
 RunExportTests()
+
+function RunImportTests()
+	local I = ns.Import
+	local now = 2000000
+	_G["GuildLedgerImport"] = nil
+	check(not I.HasData(), "no data without the file")
+	check(I.ProfileLine("A B", 10) == "", "no profile line without data")
+	check(I.Summary(now):find("none", 1, true), "summary without data")
+	_G["GuildLedgerImport"] = { version = 1, generated = 0, members = {} }
+	check(not I.HasData(), "the empty stub counts as no data")
+	_G["GuildLedgerImport"] = {
+		version = 1,
+		generated = now - 3 * 86400,
+		members = {
+			["mirelle dawn"] = { level = 58, ilvl = 61, equipped = 59 },
+			["aldo stone"] = { level = 60, status = "hidden" },
+			["new guy"] = { level = 12, status = "none" },
+		},
+	}
+	check(I.HasData() and I.Count() == 3, "data is read")
+	check(I.Lookup("Mirelle Dawn").ilvl == 61, "lookup ignores case")
+	check(I.Lookup("Nobody Here") == nil, "unknown name")
+	check(
+		I.Summary(now) == "Battle.net data: 3 characters, updated 3 days ago",
+		"summary line"
+	)
+	check(
+		I.Summary(now + 10 * 86400):find("Run the tool again", 1, true),
+		"stale data is flagged"
+	)
+	check(
+		I.ProfileLine("Mirelle Dawn", 58, now)
+			== "Web profile: item level 61, equipped 59 (3 days ago)",
+		"profile line with item levels"
+	)
+	check(
+		I.ProfileLine("Mirelle Dawn", 60, now):find("It says level 58", 1, true),
+		"level mismatch is pointed out"
+	)
+	check(
+		I.ProfileLine("Aldo Stone", 60, now)
+			== "Web profile: hidden by the player",
+		"hidden profile"
+	)
+	check(
+		I.ProfileLine("New Guy", 12, now):find("no item level", 1, true),
+		"profile without item level"
+	)
+	check(
+		I.ProfileLine("Ghost Man", 30, now):find("not found", 1, true),
+		"character the web does not know"
+	)
+	check(
+		I.Summary():find("Battle.net data", 1, true),
+		"summary with the real clock"
+	)
+	local csv = ns.Roster.ExportText({
+		{
+			name = "Mirelle Dawn",
+			class = "Priest",
+			level = 58,
+			rank = "R",
+			online = true,
+			note = "n",
+		},
+	}, "csv")
+	check(
+		csv:find("Days offline,Item level,Note", 1, true)
+			and csv:find(",0,61,n", 1, true),
+		"export gains an item level column when data exists"
+	)
+	_G["GuildLedgerImport"] = nil
+end
+RunImportTests()
 
 function RunPermissionTests()
 	local Pm = ns.Permissions

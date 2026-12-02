@@ -1,3 +1,5 @@
+*.env
+.env
 GuildLedger.zip
 node_modules/
-.env
+tools/sync/.env
