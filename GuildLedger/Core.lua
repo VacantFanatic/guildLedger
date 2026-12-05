@@ -143,6 +143,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Attendance.Init()
 	GL.Polls.Init()
 	GL.Activity.Init()
+	GL.Recruits.Init()
 	GL.Announce.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"

@@ -872,8 +872,20 @@ for _, e in ipairs(V.GetAll()) do
 	end
 end
 check(
-	#V.MenuItems(main1) == 7 and #V.MenuItems(alt2) == 8,
-	"row menu offers unlink only for alts, plus roles, away and do-not-invite"
+	#V.MenuItems(main1) == 8 and #V.MenuItems(alt2) == 9,
+	"row menu offers unlink only for alts, plus roles, away, do-not-invite and prospects"
+)
+local sawProspect
+for _, item in ipairs(V.MenuItems(main1)) do
+	if item.text == "Add to prospects" then
+		sawProspect = item
+	end
+end
+check(sawProspect ~= nil, "the roster row menu offers Add to prospects")
+sawProspect.onClick()
+check(
+	ns.Recruits.FindByName(main1.name) ~= nil,
+	"choosing it adds the member to the prospect list"
 )
 ns.UI.OpenMenu(V.MenuItems(alt2))
 check(GuildLedgerPopupMenu.shown == true, "popup menu opens")

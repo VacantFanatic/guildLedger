@@ -60,6 +60,8 @@ read_globals = {
 	"UnitGroupRolesAssigned",
 	"GetSpecialization",
 	"C_ChatInfo",
+	"Menu",
+	"UnitIsPlayer",
 	"SendAddonMessage",
 	"RegisterAddonMessagePrefix",
 	"date",

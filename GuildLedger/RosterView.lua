@@ -425,6 +425,14 @@ function View.MenuItems(e)
 			end,
 		}
 	end
+	if GL.Permissions.Can("tabRecruits") then
+		items[#items + 1] = {
+			text = "Add to prospects",
+			onClick = function()
+				GL.Recruits.AddQuick(e)
+			end,
+		}
+	end
 	for _, role in ipairs({ "tank", "healer", "dps" }) do
 		items[#items + 1] = {
 			text = "Set role: " .. ROLE_LABELS[role],

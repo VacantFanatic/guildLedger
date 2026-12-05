@@ -274,3 +274,118 @@ function Recruits.NeedsText(fit, pipeline)
 	end
 	return text
 end
+
+------------------------------------------------------------------------
+-- Quick add (roster menu, game right-click menu, /gl prospect)
+------------------------------------------------------------------------
+
+-- Adds a character as a new prospect from what we know about them. info:
+-- name, classFile, level. Prints the outcome. Returns the prospect, or nil
+-- and the reason.
+function Recruits.AddQuick(info, now)
+	local level = tonumber(info.level)
+	if level and level < 1 then
+		level = nil
+	end
+	local rec, err = Recruits.Add({
+		name = info.name,
+		class = info.classFile,
+		level = level,
+		status = "contacted",
+	}, now)
+	if rec then
+		GL.Print(rec.name .. " added to prospects (Recruits tab).")
+	else
+		GL.Print(err)
+	end
+	return rec, err
+end
+
+-- The name, class and level of a player unit, or nil for anything else.
+function Recruits.UnitInfo(unit)
+	if not (unit and UnitExists and UnitExists(unit)) then
+		return nil
+	end
+	if UnitIsPlayer and not UnitIsPlayer(unit) then
+		return nil
+	end
+	local name, realm = UnitName(unit)
+	if not name or name == "" then
+		return nil
+	end
+	if realm and realm ~= "" then
+		name = name .. "-" .. realm
+	end
+	local _, classFile = UnitClass(unit)
+	return { name = name, classFile = classFile, level = UnitLevel(unit) }
+end
+
+-- Adds a player unit ("target", "mouseover", a nameplate...) as a prospect.
+function Recruits.AddFromUnit(unit, now)
+	if not GL.Permissions.Can("tabRecruits") then
+		GL.Print("The prospect list is for officers.")
+		return nil, "not allowed"
+	end
+	local info = Recruits.UnitInfo(unit)
+	if not info then
+		GL.Print("Select a player first.")
+		return nil, "no player"
+	end
+	return Recruits.AddQuick(info, now)
+end
+
+-- The game's right-click menus for players (target, nameplates, party,
+-- chat names and so on) all share the Menu system on current clients.
+Recruits.MENU_TAGS = {
+	"MENU_UNIT_PLAYER",
+	"MENU_UNIT_ENEMY_PLAYER",
+	"MENU_UNIT_FRIEND",
+	"MENU_UNIT_TARGET",
+	"MENU_UNIT_FOCUS",
+	"MENU_UNIT_PARTY",
+	"MENU_UNIT_RAID_PLAYER",
+	"MENU_UNIT_OTHERPLAYER",
+	"MENU_UNIT_PLAYER_OTHER",
+}
+Recruits.menuTags = {}
+
+-- Adds "Add to prospects" to those menus. Returns how many it hooked; none
+-- on a client without the Menu system (use /gl prospect there).
+function Recruits.InitMenus()
+	local menu = Menu
+	if not (menu and menu.ModifyMenu) then
+		return 0
+	end
+	local function extend(_, root, context)
+		if not GL.Permissions.Can("tabRecruits") then
+			return
+		end
+		local unit = context and context.unit
+		local info = Recruits.UnitInfo(unit)
+		if not info and context and context.name then
+			info = { name = context.name }
+			if context.server and context.server ~= "" then
+				info.name = info.name .. "-" .. context.server
+			end
+		end
+		if not info then
+			return
+		end
+		root:CreateDivider()
+		root:CreateButton("Add to prospects", function()
+			Recruits.AddQuick(info)
+		end)
+	end
+	local hooked = 0
+	for _, tag in ipairs(Recruits.MENU_TAGS) do
+		if pcall(menu.ModifyMenu, tag, extend) then
+			hooked = hooked + 1
+			Recruits.menuTags[#Recruits.menuTags + 1] = tag
+		end
+	end
+	return hooked
+end
+
+function Recruits.Init()
+	Recruits.InitMenus()
+end

@@ -59,6 +59,10 @@ Commands.Register("activity", "open the online heatmap", function()
 	GL.Window.OpenTab("activity")
 end)
 
+Commands.Register("prospect", "add your target to the prospect list", function()
+	GL.Recruits.AddFromUnit("target")
+end)
+
 Commands.Register("settings", "open the settings panel", function()
 	GL.SettingsView.Toggle()
 end)
