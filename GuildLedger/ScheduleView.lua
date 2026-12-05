@@ -308,6 +308,9 @@ end
 -- Validates the panel, queues the event (and its repeats) and creates the
 -- first one. Must run inside a click handler. Returns true or false, message.
 function ScheduleView.Submit()
+	if dlg.editing then
+		return ScheduleView.SaveEdit()
+	end
 	local spec = ScheduleView.ReadSpec()
 	local ok, message = Schedule.Validate(spec, time(), state.calOffset)
 	if not ok then
@@ -322,6 +325,42 @@ function ScheduleView.Submit()
 	dialog.frame:Hide()
 	ScheduleView.Reload()
 	return created, err
+end
+
+-- Saves the panel's values to the event being edited. Must run inside a
+-- click handler. Returns true, or false and a message.
+function ScheduleView.SaveEdit()
+	local editing = dlg.editing
+	if not editing then
+		return false, "No event is being edited."
+	end
+	local spec = ScheduleView.ReadSpec()
+	-- Time 0 so that an event that has already started can still be edited.
+	local ok, message = Schedule.Validate(spec, 0, state.calOffset)
+	if not ok then
+		dialog.error:SetText(message)
+		return false, message
+	end
+	local occ = {
+		year = spec.year,
+		month = spec.month,
+		day = spec.day,
+		hour = spec.hour,
+		minute = spec.minute,
+	}
+	local saved, err = Schedule.UpdateOpenEvent(editing.eventId, spec, occ)
+	if not saved then
+		dialog.error:SetText(err)
+		return false, err
+	end
+	dialog.error:SetText("")
+	dialog.frame:Hide()
+	Schedule.SetStatus("Saved changes to " .. spec.title .. ".")
+	ScheduleView.Reload()
+	if editing.onSaved then
+		editing.onSaved(spec)
+	end
+	return true
 end
 
 local function labelAt(parent, text, x, y)
@@ -351,6 +390,10 @@ local function buildDialog()
 		frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	heading:SetPoint("TOPLEFT", 14, -14)
 	heading:SetText("New event")
+	dialog.heading = heading
+	frame:SetScript("OnHide", function()
+		dlg.editing = nil
+	end)
 
 	labelAt(frame, "Type", 14, -54)
 	dialog.typeBtn = UI.MakeDropdown(frame, 250, typeItems, function(item)
@@ -383,7 +426,7 @@ local function buildDialog()
 	local timeHint = labelAt(frame, "calendar time, 24-hour", 196, -194)
 	UI.SetColor(timeHint, T.textFaint)
 
-	labelAt(frame, "Repeat", 14, -228)
+	dialog.repeatLabel = labelAt(frame, "Repeat", 14, -228)
 	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
 		selectRepeat(item.value)
 	end)
@@ -423,6 +466,7 @@ local function buildDialog()
 	local create = UI.MakeButton(frame, 120, ScheduleView.Submit, 26, "primary")
 	create:SetText("Create event")
 	create:SetPoint("BOTTOMLEFT", 14, 12)
+	dialog.create = create
 	local cancel = UI.MakeButton(frame, 90, function()
 		frame:Hide()
 	end, 26)
@@ -439,6 +483,12 @@ function ScheduleView.OpenDialog()
 	local tomorrow = date("*t", time() + state.calOffset + DAY)
 	dlg.typeIdx, dlg.repeatIdx, dlg.instance, dlg.autoTitle = 1, 1, nil, nil
 	dlg.year, dlg.month, dlg.day = tomorrow.year, tomorrow.month, tomorrow.day
+	dlg.editing = nil
+	dialog.heading:SetText("New event")
+	dialog.create:SetText("Create event")
+	dialog.typeBtn:Enable()
+	dialog.repeatLabel:Show()
+	dialog.repeatBtn:Show()
 	dialog.title:SetText("")
 	dialog.hour:SetText(tostring(DEFAULT_HOUR))
 	dialog.minute:SetText(string.format("%02d", DEFAULT_MINUTE))
@@ -455,6 +505,84 @@ function ScheduleView.OpenDialog()
 	)
 	refreshDialog()
 	UI.OpenSidecar(dialog.frame)
+end
+
+-- The notes part of an event description: what is left once the instance
+-- and Needs lines that we write ourselves are taken away.
+function ScheduleView.NotesFrom(description, meta)
+	local out = {}
+	for line in tostring(description or ""):gmatch("[^\n]+") do
+		local generated =
+			line:match("^Needs: %d+ tanks?, %d+ healers?, %d+ DPS$")
+		if not generated and meta and meta.instance then
+			generated = line:find(": " .. meta.instance, 1, true) ~= nil
+				and line:find("^[^:]+: ") ~= nil
+		end
+		if not generated then
+			out[#out + 1] = line
+		end
+	end
+	return table.concat(out, "\n")
+end
+
+-- Opens the panel to change an event the game has open. `data` is what
+-- Schedule.ReadOpenEvent returned, `anchor` the frame to sit beside. This
+-- is not a sidecar, so the sign-up panel (and the open event) stay put.
+function ScheduleView.OpenEdit(data, eventId, anchor, onSaved)
+	if not dialog then
+		buildDialog()
+	end
+	local info = data.info or {}
+	local meta = Schedule.Meta(eventId)
+	state.calOffset, state.calKnown = Schedule.CalendarOffset()
+	local wall = Schedule.WallFromInfo(info.time) or Schedule.Today(time())
+	dlg.typeIdx, dlg.repeatIdx, dlg.autoTitle = 1, 1, nil
+	for i, t in ipairs(types()) do
+		if t.value == info.eventType then
+			dlg.typeIdx = i
+		end
+	end
+	dlg.instance = meta and meta.instance or nil
+	dlg.year, dlg.month, dlg.day = wall.year, wall.month, wall.day
+	dlg.editing = { eventId = eventId, onSaved = onSaved }
+	dialog.heading:SetText("Edit event")
+	dialog.create:SetText("Save changes")
+	dialog.typeBtn:Disable()
+	dialog.repeatLabel:Hide()
+	dialog.repeatBtn:Hide()
+	dialog.title:SetText(info.title or "")
+	dialog.hour:SetText(tostring(wall.hour or 0))
+	dialog.minute:SetText(string.format("%02d", wall.minute or 0))
+	local needs = meta and meta.needs or {}
+	dialog.size:SetText(meta and meta.size and tostring(meta.size) or "")
+	dialog.tank:SetText(needs.tank and tostring(needs.tank) or "")
+	dialog.healer:SetText(needs.healer and tostring(needs.healer) or "")
+	dialog.dps:SetText(needs.dps and tostring(needs.dps) or "")
+	dialog.description:SetText(ScheduleView.NotesFrom(info.description, meta))
+	dialog.error:SetText("")
+	dialog.info:SetText(
+		calendarInfo()
+			.. " Sign-ups are kept. Changes go to the game calendar when you save."
+	)
+	refreshDialog()
+	local f = dialog.frame
+	if GL.Settings then
+		GL.Settings.ApplyTo(f)
+	end
+	f:ClearAllPoints()
+	if anchor then
+		f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+	else
+		f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	end
+	f:Show()
+end
+
+-- Closes the edit panel (when its event's panel goes away).
+function ScheduleView.CloseEdit()
+	if dialog and dlg.editing then
+		dialog.frame:Hide()
+	end
 end
 
 -- For the tests: the panel's choices without clicking through the popups.

@@ -11,4 +11,4 @@ Plan: see `docs/PLAN.md`. Status: 0.1.0 has the launcher, roster, alt linking, c
 
 ## Memory files
 
-- (none yet)
+- (none yet) Edit event: an Edit button in the sign-up panel (top right, beside Announce) opens the event dialog in edit mode (ScheduleView.OpenEdit, not a sidecar so the open event stays open); saving calls Schedule.UpdateOpenEvent (EventSetTitle/Description/Date/Time then C_Calendar.UpdateEvent, type is locked, instance/size/needs kept in schedule.meta). If the client has no UpdateEvent the button explains that instead of deleting and recreating. /glprobe5 lists which edit calls exist (saved as probe5). UpdateEvent is unverified in game.

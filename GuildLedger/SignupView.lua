@@ -183,6 +183,7 @@ local function paintTabs(model)
 end
 
 local function paintDelete(data)
+	ui.editBtn:SetShown(data.canEdit and true or false)
 	if not data.canEdit then
 		ui.deleteBtn:Hide()
 		return
@@ -216,6 +217,7 @@ local function paint()
 			UI.SetButtonActive(b, false)
 		end
 		ui.deleteBtn:Hide()
+		ui.editBtn:Hide()
 		for _, row in ipairs(ui.rows) do
 			row:Hide()
 		end
@@ -395,6 +397,24 @@ end
 -- Two clicks: the first asks (the button turns red and says so), the second
 -- sends the delete and then checks that the game really removed the event.
 -- If it did not, the next attempt uses the other delete method.
+function SignupView.Edit()
+	if not (state.data and state.data.canEdit) then
+		return
+	end
+	if not Schedule.EditAvailable() then
+		state.message =
+			"This game client cannot edit events. Change it in the game calendar instead."
+		paint()
+		return
+	end
+	GL.ScheduleView.OpenEdit(state.data, state.eventId, frame, function()
+		state.message = "Changes sent. Waiting for the game..."
+		paint()
+		C_Timer.After(0.5, reread)
+		Schedule.RequestData()
+	end)
+end
+
 function SignupView.Delete()
 	if state.removing or not (state.data and state.data.canEdit) then
 		return
@@ -484,6 +504,7 @@ end
 local function build()
 	frame = UI.MakePanel("GuildLedgerSignups", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
+		GL.ScheduleView.CloseEdit()
 		Schedule.CloseOpenEvent()
 		state.eventId, state.data, state.model = nil, nil, nil
 		state.loading, state.removing = false, false
@@ -593,6 +614,10 @@ local function build()
 	ui.announceBtn = UI.MakeButton(frame, 84, SignupView.Announce, 22)
 	ui.announceBtn:SetText("Announce")
 	ui.announceBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -12)
+	ui.editBtn = UI.MakeButton(frame, 52, SignupView.Edit, 22)
+	ui.editBtn:SetText("Edit")
+	ui.editBtn:SetPoint("RIGHT", ui.announceBtn, "LEFT", -6, 0)
+	ui.editBtn:Hide()
 	local refresh = UI.MakeButton(frame, 70, function()
 		reread()
 	end, 26)

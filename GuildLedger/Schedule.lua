@@ -294,6 +294,27 @@ local function discardDraft()
 	end
 end
 
+-- Runs calendar calls in order: { name, fn, optional }. A missing or failing
+-- required call stops the run (after onFail) and returns false and a message.
+local function runCalls(calls, onFail)
+	for _, call in ipairs(calls) do
+		local name, fn, optional = call[1], call[2], call[3]
+		if type(C_Calendar[name]) ~= "function" then
+			if not optional then
+				onFail()
+				return false, name .. " is not available in this client."
+			end
+		else
+			local ok, err = pcall(fn)
+			if not ok then
+				onFail()
+				return false, name .. " failed: " .. tostring(err)
+			end
+		end
+	end
+	return true
+end
+
 -- Creates one event. AddEvent has to run inside a click handler, so this
 -- must be called from a button. Returns true, or false and a message.
 function Native.CreateOne(spec, occ)
@@ -342,22 +363,7 @@ function Native.CreateOne(spec, occ)
 			end,
 		},
 	}
-	for _, call in ipairs(calls) do
-		local name, fn, optional = call[1], call[2], call[3]
-		if type(C_Calendar[name]) ~= "function" then
-			if not optional then
-				discardDraft()
-				return false, name .. " is not available in this client."
-			end
-		else
-			local ok, err = pcall(fn)
-			if not ok then
-				discardDraft()
-				return false, name .. " failed: " .. tostring(err)
-			end
-		end
-	end
-	return true
+	return runCalls(calls, discardDraft)
 end
 
 -- The calendar's own idea of today: { year, month, day }.
@@ -908,6 +914,69 @@ function Schedule.RemoveOpenEvent(method, ref)
 		}
 	end
 	return ok, err
+end
+
+-- Whether the game can save changes to an event that is open.
+function Schedule.EditAvailable()
+	return C_Calendar ~= nil
+		and type(C_Calendar.UpdateEvent) == "function"
+		and type(C_Calendar.EventSetTitle) == "function"
+end
+
+-- Saves new values (spec, occ as for creating) to the event the game has
+-- open and that we may edit. The event keeps its sign-ups. Call from a click
+-- handler. Returns true, or false and a message.
+function Schedule.UpdateOpenEvent(eventId, spec, occ)
+	if not Schedule.EditAvailable() then
+		return false,
+			"This game client cannot edit events. Change it in the game calendar instead."
+	end
+	if not callOpen("EventCanEdit") then
+		return false, "You are not allowed to edit this event."
+	end
+	local calls = {
+		{
+			"EventSetDescription",
+			function()
+				C_Calendar.EventSetDescription(Schedule.Description(spec))
+			end,
+			true,
+		},
+		{
+			"EventSetTitle",
+			function()
+				C_Calendar.EventSetTitle(trim(spec.title))
+			end,
+		},
+		{
+			"EventSetDate",
+			function()
+				C_Calendar.EventSetDate(occ.month, occ.day, occ.year)
+			end,
+		},
+		{
+			"EventSetTime",
+			function()
+				C_Calendar.EventSetTime(occ.hour, occ.minute)
+			end,
+		},
+		{
+			"UpdateEvent",
+			function()
+				C_Calendar.UpdateEvent()
+			end,
+		},
+	}
+	local ok, err = runCalls(calls, function() end)
+	if not ok then
+		return false, err
+	end
+	store().meta[eventId] = {
+		instance = spec.instance,
+		size = spec.size,
+		needs = spec.needs,
+	}
+	return true
 end
 
 local function finishRemoval(gone)

@@ -2914,6 +2914,128 @@ function RunSignupTests()
 		cal.removed == nil and not su.confirm:Pending("delete"),
 		"without edit rights Delete does nothing"
 	)
+	-- editing an event
+	local SV = ns.ScheduleView
+	local savedCal = {}
+	for _, name in ipairs({
+		"EventSetTitle",
+		"EventSetDescription",
+		"EventSetDate",
+		"EventSetTime",
+		"UpdateEvent",
+	}) do
+		savedCal[name] = C_Calendar[name]
+	end
+	local edits = {}
+	local function recordEdits()
+		C_Calendar.EventSetTitle = function(t)
+			edits.title = t
+		end
+		C_Calendar.EventSetDescription = function(t)
+			edits.description = t
+		end
+		C_Calendar.EventSetDate = function(m, d, y)
+			edits.date = { m, d, y }
+		end
+		C_Calendar.EventSetTime = function(h, mi)
+			edits.time = { h, mi }
+		end
+		C_Calendar.UpdateEvent = function()
+			edits.updated = (edits.updated or 0) + 1
+		end
+	end
+	C_Calendar.UpdateEvent = nil
+	check(S.EditAvailable() == false, "editing is reported as unavailable")
+	cal.canEdit = true
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	check(
+		GuildLedgerSignups.shown and SU.GetState().data.canEdit,
+		"an editable event is open"
+	)
+	SU.Edit()
+	check(
+		su.message:find("cannot edit events", 1, true)
+			and not (GuildLedgerEventDialog and GuildLedgerEventDialog.shown),
+		"without UpdateEvent the Edit button explains instead of failing"
+	)
+	local okMissing, errMissing = S.UpdateOpenEvent(evId4, {}, {})
+	check(
+		okMissing == false and errMissing:find("cannot edit", 1, true),
+		"the update call reports the missing game call"
+	)
+	recordEdits()
+	check(S.EditAvailable() == true, "editing is available with UpdateEvent")
+	GuildLedgerDB.schedule.meta[evId4] = {
+		instance = "Molten Core",
+		size = 40,
+		needs = { tank = 4, healer = 8, dps = 28 },
+	}
+	SU.Edit()
+	local dlgFrame = GuildLedgerEventDialog
+	check(
+		dlgFrame and dlgFrame.shown and GuildLedgerSignups.shown,
+		"Edit opens the panel and keeps the sign-ups open"
+	)
+	check(
+		SV.NotesFrom(
+			"Raid: Molten Core (40-man)\nNeeds: 4 tanks, 8 healers, 28 DPS\nbring flasks",
+			GuildLedgerDB.schedule.meta[evId4]
+		) == "bring flasks",
+		"notes are what is left after the generated lines"
+	)
+	SV.SetField("title", "Weekly MC moved")
+	SV.SetField("hour", "19")
+	local okSave, errSave = SV.Submit()
+	check(
+		okSave == true
+			and edits.title == "Weekly MC moved"
+			and edits.time[1] == 19
+			and edits.updated == 1,
+		"saving sends the new values and UpdateEvent"
+	)
+	check(
+		not dlgFrame.shown
+			and GuildLedgerSignups.shown
+			and SU.GetState().message:find("Changes sent", 1, true),
+		"saving closes the panel, keeps the sign-ups and says so"
+	)
+	check(
+		GuildLedgerDB.schedule.meta[evId4].instance == "Molten Core"
+			and GuildLedgerDB.schedule.meta[evId4].size == 40,
+		"the event keeps its instance and size"
+	)
+	SU.Edit()
+	SV.SetField("title", "")
+	okSave, errSave = SV.Submit()
+	check(
+		okSave == false
+			and errSave:find("title", 1, true)
+			and edits.updated == 1
+			and dlgFrame.shown,
+		"a bad value is rejected and nothing is sent"
+	)
+	GuildLedgerSignups:Hide()
+	check(not dlgFrame.shown, "closing the sign-ups closes the edit panel")
+	SV.OpenDialog()
+	check(
+		dlgFrame.shown and S.EditAvailable(),
+		"the new event panel opens again after an edit"
+	)
+	GuildLedgerEventDialog:Hide()
+	cal.canEdit = false
+	for name, fn in pairs(savedCal) do
+		C_Calendar[name] = fn
+	end
+	C_Calendar.UpdateEvent = nil
+	cal.canEdit = false
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	SU.Edit()
+	check(
+		not dlgFrame.shown and edits.updated == 1,
+		"without edit rights Edit does nothing"
+	)
 	local closedBefore2 = cal.closed or 0
 	GuildLedgerSignups:Hide()
 	check(

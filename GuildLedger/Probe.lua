@@ -2,6 +2,7 @@
 -- /glprobe  : roster, build and calendar API snapshot (v1).
 -- /glprobe2 : last-online, guild permissions, role APIs, calendar API (v2).
 -- /glprobe4 : activity sharing between clients (run it on two at once).
+-- /glprobe5 : which calendar calls exist for editing an event.
 -- The Probe tab in the main window also offers a click-driven calendar test.
 -- Results land in WTF/Account/<ACCOUNT>/SavedVariables/GuildLedger.lua after
 -- /reload, under the keys `probe` and `probe2`.
@@ -756,6 +757,51 @@ function Probe.RunV4()
 end
 
 ------------------------------------------------------------------------
+-- v5 probe: can events be edited?
+------------------------------------------------------------------------
+
+local EDIT_FUNCS = {
+	"UpdateEvent",
+	"EventSetTitle",
+	"EventSetDescription",
+	"EventSetDate",
+	"EventSetTime",
+	"EventSetType",
+	"EventCanEdit",
+	"OpenEvent",
+	"GetEventInfo",
+}
+
+-- Reports which calendar calls exist for editing an event, and whether the
+-- currently open event may be edited. Saved under `probe5`.
+function Probe.RunV5()
+	local found, lines5 = {}, {}
+	for _, name in ipairs(EDIT_FUNCS) do
+		local has = C_Calendar ~= nil and type(C_Calendar[name]) == "function"
+		found[name] = has
+		lines5[#lines5 + 1] = (has and "yes  " or "NO   ") .. name
+	end
+	local open = GL.Schedule.ReadOpenEvent()
+	if open then
+		lines5[#lines5 + 1] = "open event: "
+			.. tostring(open.info.title)
+			.. (open.canEdit and " (you can edit it)" or " (read only)")
+	else
+		lines5[#lines5 + 1] =
+			"no event is open (open one in the sign-up panel, then run again)"
+	end
+	GuildLedgerDB.probe5 = { takenAt = time(), found = found, lines = lines5 }
+	GL.Print("edit probe:")
+	for _, line in ipairs(lines5) do
+		GL.Print("  " .. line)
+	end
+	GL.Print(
+		found.UpdateEvent and "Editing events should work."
+			or "UpdateEvent is missing: the Edit button will show an error."
+	)
+end
+
+------------------------------------------------------------------------
 -- slash commands
 ------------------------------------------------------------------------
 
@@ -779,4 +825,9 @@ end
 SLASH_GLPROBE41 = "/glprobe4"
 SlashCmdList["GLPROBE4"] = function()
 	Probe.RunV4()
+end
+
+SLASH_GLPROBE51 = "/glprobe5"
+SlashCmdList["GLPROBE5"] = function()
+	Probe.RunV5()
 end
