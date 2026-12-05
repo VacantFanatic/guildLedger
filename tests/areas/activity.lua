@@ -414,6 +414,119 @@ function RunActivityTests()
 	A.transport = nil
 	A.commStatus = "untested"
 
+	-- automatic sync: ask at login, push everything every hour
+	A.transport = function(text)
+		sent[#sent + 1] = text
+		return true
+	end
+	flush()
+	local function decodeAll(messages)
+		local out = {}
+		for _, text in ipairs(messages) do
+			for k, v in pairs(A.DecodeRun(text)) do
+				if v > 0 then
+					out[k] = v
+				end
+			end
+		end
+		return out
+	end
+	local T0 = NOW
+	local HOURLY = A.SYNC_INTERVAL
+	local mine = { slots = {}, token = "mmm" }
+	A.sync = { next = nil, pushAt = nil, last = nil }
+	as(mine, function()
+		A.Merge({ [s - 5] = 4, [s - 9] = 7, [s - 400] = 2 }, T0)
+		A.StartSync(T0)
+	end)
+	local login = flush()
+	check(
+		#login == 1
+			and login[1]:match("^R~mmm~(%d+)$")
+				== tostring(s - A.SLOTS_KEPT),
+		"at login the client asks for everything"
+	)
+	check(A.sync.next == T0 + HOURLY, "the next sync is an hour after login")
+	as(mine, function()
+		A.CheckPending(T0 + 301)
+	end)
+	check(
+		same(decodeAll(flush()), mine.slots),
+		"soon after login the client gives its own data away too"
+	)
+	as(mine, function()
+		check(not A.CheckPending(T0 + HOURLY / 2), "nothing happens mid-hour")
+		A.CheckPending(T0 + HOURLY)
+	end)
+	check(A.OutboxSize() == 0, "the hourly push waits for its random delay")
+	check(A.sync.next == T0 + 2 * HOURLY, "the following sync is an hour later")
+	as(mine, function()
+		A.CheckPending(T0 + HOURLY + 301)
+	end)
+	check(
+		same(decodeAll(flush()), mine.slots),
+		"after an hour the client pushes all its data again"
+	)
+	as(mine, function()
+		A.CheckPending(T0 + 2 * HOURLY)
+		A.CheckPending(T0 + 2 * HOURLY + 301)
+	end)
+	check(
+		same(decodeAll(flush()), mine.slots) and A.sync.next == T0 + 3 * HOURLY,
+		"and again the hour after, without anyone asking"
+	)
+	check(A.sync.last == T0 + 2 * HOURLY + 301, "the last push time is kept")
+
+	-- two clients, each with hours the other lacks: one round merges both
+	local x = { slots = {}, token = "xxx" }
+	local y = { slots = {}, token = "yyy" }
+	as(x, function()
+		A.Merge({ [s - 5] = 4, [s - 6] = 9 }, T0)
+		A.Push(T0)
+	end)
+	local fromX = flush()
+	as(y, function()
+		A.Merge({ [s - 5] = 6, [s - 7] = 3 }, T0)
+		A.Push(T0)
+	end)
+	local fromY = flush()
+	as(x, function()
+		for _, text in ipairs(fromY) do
+			A.Handle(text, T0, "Y")
+		end
+	end)
+	as(y, function()
+		for _, text in ipairs(fromX) do
+			A.Handle(text, T0, "X")
+		end
+	end)
+	check(
+		same(x.slots, y.slots)
+			and x.slots[s - 5] == 6
+			and x.slots[s - 6] == 9
+			and x.slots[s - 7] == 3,
+		"after one round both clients hold the union of everyone's hours"
+	)
+
+	-- only the first loading screen counts as the login
+	A.sync = { next = nil, pushAt = nil, last = nil }
+	db.activity = { slots = {} }
+	local frame = A.frame
+	frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
+	local afterLogin = flush()
+	frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
+	frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
+	check(
+		#afterLogin == 1 and afterLogin[1]:match("^R~") ~= nil,
+		"the first loading screen asks the guild for data"
+	)
+	check(
+		A.OutboxSize() == 0,
+		"later loading screens (zoning, instances) do not ask again"
+	)
+	A.transport = nil
+	flush()
+
 	-- /glprobe4 runs end to end
 	A.transport = function(text)
 		sent[#sent + 1] = text
@@ -455,6 +568,35 @@ function RunActivityTests()
 			and V.StatusText(m):find("10 min ago", 1, true),
 		"the status line counts members and shows when data last arrived"
 	)
+	A.sync.next = NOW + 23 * 60
+	check(
+		V.StatusText(V.Model(NOW, utc)):find("next in 23 min", 1, true),
+		"the status line says when the next automatic sync is"
+	)
+	check(
+		line(
+			A.Verdict({ startedAt = NOW, acks = {}, mergedAtStart = 0 }, NOW),
+			"PASS",
+			"Automatic sync every hour, next in 23 min"
+		),
+		"the sync check shows the automatic schedule"
+	)
+	A.sync.next = nil
+	check(
+		line(
+			A.Verdict({ startedAt = NOW, acks = {}, mergedAtStart = 0 }, NOW),
+			"WARN",
+			"has not started"
+		),
+		"the sync check warns when the automatic sync has not started"
+	)
+	local hasButton = false
+	for _, f in ipairs(frames) do
+		if f.text == "Sync now" then
+			hasButton = true
+		end
+	end
+	check(not hasButton, "there is no manual Sync now button")
 	A.commStatus = "failed: nope"
 	check(
 		V.StatusText(V.Model(NOW, utc)):find("Sharing failed", 1, true),

@@ -40,6 +40,8 @@ local OUTBOX_INTERVAL = 0.3
 local REPLY_JITTER = 6
 local ACK_JITTER = 3
 local CHECK_DAYS = 7
+local SYNC_INTERVAL = 3600
+local PUSH_JITTER = 300
 
 local events = GL.Util.Events()
 local outbox = {}
@@ -58,6 +60,10 @@ Activity.prefixOk = nil
 Activity.stats = { merged = 0, received = 0, lastSync = nil, peers = {} }
 Activity.token = string.format("%x", math.random(0, 0xFFFFFF))
 Activity.check = nil
+-- The automatic hourly sync: when the next one is due, when the data push
+-- of the current round starts, and when we last pushed.
+Activity.sync = { next = nil, pushAt = nil, last = nil }
+Activity.SYNC_INTERVAL = SYNC_INTERVAL
 
 local function store()
 	return GL.db.activity
@@ -506,9 +512,47 @@ end
 
 -- Runs the delayed answers (catch-up replies and check acknowledgements)
 -- that are due. Called on a timer.
+-- Sends everything we have to the guild, so every client ends up with the
+-- union of everyone's hours (merging keeps the larger value per hour).
+function Activity.Push(now)
+	now = now or Activity.Now()
+	local nowSlot = Activity.SlotOf(now)
+	for _, message in
+		ipairs(Activity.Encode("S", nowSlot - Activity.SLOTS_KEPT, nowSlot))
+	do
+		Activity.Send(message)
+	end
+	Activity.sync.last = now
+end
+
+-- What happens at login: ask the guild for everything, give them ours soon
+-- after, and start the hourly rounds. Every round after that pushes
+-- everything again, so nobody has to ask.
+function Activity.StartSync(now)
+	now = now or Activity.Now()
+	Activity.RequestSync(0, now)
+	Activity.sync.next = now + SYNC_INTERVAL
+	Activity.sync.pushAt = now + math.random() * PUSH_JITTER
+end
+
+-- Whole minutes (at least 1) in a number of seconds, for "next in 23 min".
+function Activity.MinutesLeft(seconds)
+	return math.max(1, math.ceil(seconds / 60))
+end
+
 function Activity.CheckPending(now)
 	now = now or Activity.Now()
 	local did = false
+	local sync = Activity.sync
+	if sync.next and now >= sync.next then
+		sync.next = now + SYNC_INTERVAL
+		sync.pushAt = now + math.random() * PUSH_JITTER
+	end
+	if sync.pushAt and now >= sync.pushAt then
+		sync.pushAt = nil
+		Activity.Push(now)
+		did = true
+	end
 	if pendingReply and now >= pendingReply.at then
 		local since = pendingReply.since
 		pendingReply = nil
@@ -594,6 +638,20 @@ function Activity.Verdict(check, now)
 				.. "or messages do not reach other clients"
 		)
 	end
+	if Activity.sync.next then
+		add(
+			"PASS",
+			string.format(
+				"Automatic sync every hour, next in %d min",
+				Activity.MinutesLeft(Activity.sync.next - now)
+			)
+		)
+	else
+		add(
+			"WARN",
+			"Automatic sync has not started (it starts shortly after login)"
+		)
+	end
 	local sum, count = Activity.Checksum(now)
 	for _, ack in pairs(check.acks) do
 		if ack.sum == sum and ack.count == count then
@@ -659,20 +717,19 @@ function Activity.Init()
 	end
 	Activity.prefixOk = registered
 
+	local loggedIn = false
 	local frame = CreateFrame("Frame")
 	frame:RegisterEvent("CHAT_MSG_ADDON")
 	frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
 		if event == "PLAYER_ENTERING_WORLD" then
-			C_Timer.After(LOGIN_DELAY, function()
-				local now = Activity.Now()
-				local newest = Activity.Newest()
-				Activity.Broadcast(
-					Activity.SlotOf(now) - 24,
-					Activity.SlotOf(now)
-				)
-				Activity.RequestSync((newest or 0) - 24, now)
-			end)
+			-- Fires on every loading screen; only the first is the login.
+			if not loggedIn then
+				loggedIn = true
+				C_Timer.After(LOGIN_DELAY, function()
+					Activity.StartSync()
+				end)
+			end
 		elseif prefix == Activity.PREFIX and channel == "GUILD" then
 			Activity.Handle(text, nil, sender)
 		end

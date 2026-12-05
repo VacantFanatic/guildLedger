@@ -34,6 +34,7 @@ function ActivityView.Model(now, fields)
 		hours = Activity.SlotCount(),
 		peers = Activity.PeerCount(now),
 		lastSync = Activity.stats.lastSync,
+		nextSync = Activity.sync.next,
 		comm = Activity.commStatus,
 		now = now,
 	}
@@ -78,6 +79,12 @@ function ActivityView.StatusText(model)
 	else
 		parts[#parts + 1] = "Nothing received from other members yet "
 			.. "(type /glprobe4 to test sharing)."
+	end
+	if model.nextSync then
+		parts[#parts + 1] = string.format(
+			"Syncs automatically every hour, next in %d min.",
+			Activity.MinutesLeft(model.nextSync - model.now)
+		)
 	end
 	return table.concat(parts, " ")
 end
@@ -173,21 +180,6 @@ function ActivityView.Build(parent)
 	ui.top = small(panel, "GameFontHighlightSmall")
 	ui.top:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -20)
 	UI.SetColor(ui.top, T.textFaint)
-
-	ui.sync = UI.MakeButton(panel, 84, function()
-		local newest = Activity.Newest()
-		Activity.RequestSync((newest or 0) - 24)
-		ui.status:SetText("Asked the guild for their data.")
-	end, 22)
-	ui.sync:SetText("Sync now")
-	ui.sync:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
-	ui.sync:SetScript("OnEnter", function(self)
-		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
-			{ "Ask other members for their activity data" },
-			{ "This happens automatically at login.", T.textMuted },
-		})
-	end)
-	ui.sync:SetScript("OnLeave", UI.HideTooltip)
 
 	for day = 1, 7 do
 		local fs = small(panel, "GameFontNormalSmall")
