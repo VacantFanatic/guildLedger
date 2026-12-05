@@ -91,9 +91,9 @@ function RunLayoutTests()
 	check(GuildLedgerWindow ~= nil or true, "window exists")
 	ns.Window.Toggle()
 	check(
-		GuildLedgerWindow.bounds.minW == 700
-			and GuildLedgerWindow:GetWidth() == 740,
-		"main window opens at 740"
+		GuildLedgerWindow.bounds.minW == 700 + ns.UI.NAV_W
+			and GuildLedgerWindow:GetWidth() == 740 + ns.UI.NAV_W,
+		"main window opens at 740 plus the left menu"
 	)
 	GuildLedgerWindow:Hide()
 

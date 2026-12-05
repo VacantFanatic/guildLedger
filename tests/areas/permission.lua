@@ -59,22 +59,95 @@ function RunPermissionTests()
 	check(Pm.Enabled() == true, "/gl perms turns it back on")
 
 	-- the window follows
+	db.ui.tab = "roster"
 	ns.Window.Toggle()
 	check(GuildLedgerWindow.shown == true, "window opens for a member")
 	ns.Window.Refresh()
-	local function tabShown(label)
+	-- a main button sits on the window; a left menu button on its menu frame
+	local function mainButton(label)
 		for _, f in ipairs(frames) do
-			if f.text == label and f.scripts.OnClick then
-				return f.shown
+			if
+				f.text == label
+				and f.scripts.OnClick
+				and rawget(f, "parent") == GuildLedgerWindow
+			then
+				return f
 			end
 		end
 	end
-	check(tabShown("Roster") == true, "members see the Roster tab")
-	check(tabShown("Roles") == false, "members do not see the Roles tab")
+	local function menuButton(label)
+		for _, f in ipairs(frames) do
+			local parent = rawget(f, "parent")
+			if
+				f.text == label
+				and f.scripts.OnClick
+				and parent
+				and rawget(parent, "parent") == GuildLedgerWindow
+				and parent ~= GuildLedgerWindow
+			then
+				return f
+			end
+		end
+	end
+	local function click(b)
+		b.scripts.OnClick(b)
+	end
+	check(
+		mainButton("Guild").shown
+			and mainButton("Members").shown
+			and mainButton("Events").shown,
+		"the three main buttons show"
+	)
+	check(
+		menuButton("Roster").shown == true,
+		"members see the Roster tab in the left menu"
+	)
+	check(menuButton("Alts").shown == true, "the Members menu lists Alts")
+	check(
+		menuButton("Roles").shown == false,
+		"members do not see the Roles tab"
+	)
+	check(
+		menuButton("Overview").shown == false,
+		"another main button's tabs are not in this menu"
+	)
+	db.ui.groupTab = nil
+	click(mainButton("Guild"))
+	check(db.ui.tab == "overview", "a main button opens its first tab")
+	check(
+		menuButton("Overview").shown == true
+			and menuButton("Activity").shown == true
+			and menuButton("Log").shown == true
+			and menuButton("Roster").shown == false,
+		"the left menu follows the main button"
+	)
+	click(menuButton("Activity"))
+	check(
+		db.ui.tab == "activity" and ns.ActivityView.panel.shown == true,
+		"a menu button opens its tab"
+	)
+	click(mainButton("Events"))
+	check(db.ui.tab == "schedule", "Events opens Schedule first")
+	check(
+		menuButton("Raids").shown == false,
+		"members do not see the Raids tab"
+	)
+	click(menuButton("Polls"))
+	click(mainButton("Guild"))
+	check(db.ui.tab == "activity", "a main button remembers its last tab")
+	click(mainButton("Events"))
+	check(db.ui.tab == "polls", "Events remembers Polls")
+	check(
+		ns.ActivityView.panel.shown == false,
+		"only the chosen tab's panel shows"
+	)
+	db.ui.tab = "roster"
 	ns.Window.Toggle()
 	me = "OFF"
 	ns.Window.Toggle()
-	check(tabShown("Roles") == true, "officers see the Roles tab")
+	check(menuButton("Roles").shown == true, "officers see the Roles tab")
+	click(mainButton("Events"))
+	check(menuButton("Raids").shown == true, "officers see the Raids tab")
 	ns.Window.Toggle()
 	db.members = savedMembers
 end

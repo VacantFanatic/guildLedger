@@ -521,11 +521,7 @@ local function buildRow(parent, index, width)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.cells = {}
 	local x = 4
 	for _, col in ipairs(COLUMNS) do
@@ -641,6 +637,7 @@ function View.Build(parent)
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -90)
 	rows:SetSize(rowsWidth, visible * ROW_H)
+	UI.BoxAround(panel, rows, 1)
 	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i, rowsWidth)
 	end

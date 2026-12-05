@@ -455,11 +455,7 @@ local function buildRow(parent, index)
 	row:SetSize(INNER, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
 	row:EnableMouse(true)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.cells = {}
 	local x = 4
 	for _, col in ipairs({

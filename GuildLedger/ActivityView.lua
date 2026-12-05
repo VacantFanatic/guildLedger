@@ -12,7 +12,7 @@ local ActivityView = {}
 GL.ActivityView = ActivityView
 
 local LABEL_W, HEAD_H, GAP = 104, 18, 4
-local GRID_TOP = 34
+local GRID_TOP, INSET = 44, 8
 local CELL_MIN_H, CELL_MAX_H = 44, 84
 local LEGEND_STEPS = 5
 
@@ -204,6 +204,9 @@ function ActivityView.Build(parent)
 		UI.SetColor(fs, T.text)
 		ui.partLabels[part] = fs
 	end
+	-- an empty frame the border is drawn around; Relayout sizes it
+	ui.gridFrame = CreateFrame("Frame", nil, panel)
+	UI.BoxAround(panel, ui.gridFrame, 0)
 	for day = 1, 7 do
 		ui.cells[day] = {}
 		for part = 1, 4 do
@@ -250,15 +253,15 @@ function ActivityView.Build(parent)
 		if type(h) ~= "number" or h <= 0 then
 			h = 424
 		end
-		local cellW = math.floor((w - LABEL_W - 6 * GAP) / 7)
+		local cellW = math.floor((w - 2 * INSET - LABEL_W - 6 * GAP) / 7)
 		local cellH = GL.Util.clamp(
-			math.floor((h - 150) / 4) - GAP,
+			math.floor((h - 170) / 4) - GAP,
 			CELL_MIN_H,
 			CELL_MAX_H
 		)
 		local gridTop = GRID_TOP + HEAD_H
 		for day = 1, 7 do
-			local x = LABEL_W + (day - 1) * (cellW + GAP)
+			local x = INSET + LABEL_W + (day - 1) * (cellW + GAP)
 			local label = ui.dayLabels[day]
 			label:ClearAllPoints()
 			label:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -GRID_TOP)
@@ -283,7 +286,7 @@ function ActivityView.Build(parent)
 				"TOPLEFT",
 				panel,
 				"TOPLEFT",
-				0,
+				INSET,
 				-(
 						gridTop
 						+ (part - 1) * (cellH + GAP)
@@ -293,7 +296,12 @@ function ActivityView.Build(parent)
 			)
 			label:SetWidth(LABEL_W - 8)
 		end
-		local below = gridTop + 4 * (cellH + GAP) + 8
+		local cellsBottom = gridTop + 4 * cellH + 3 * GAP
+		local boxTop = GRID_TOP - 8
+		ui.gridFrame:ClearAllPoints()
+		ui.gridFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -boxTop)
+		ui.gridFrame:SetSize(w, cellsBottom + 8 - boxTop)
+		local below = cellsBottom + 8 + 10
 		ui.quiet:ClearAllPoints()
 		ui.quiet:SetPoint("TOPLEFT", panel, "TOPLEFT", LABEL_W, -below)
 		ui.quiet:SetWidth(34)

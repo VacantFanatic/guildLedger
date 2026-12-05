@@ -14,11 +14,20 @@ local unpack = table.unpack or unpack
 UI.GUTTER = 16
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
+-- The left menu and the gap after it: content starts this far further right.
+UI.NAV_W = 132
 
--- The area under the tab row that each tab fills.
+-- The area under the main buttons, right of the left menu, that each tab
+-- fills.
 function UI.ContentPanel(parent)
 	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", UI.GUTTER, UI.CONTENT_TOP)
+	panel:SetPoint(
+		"TOPLEFT",
+		parent,
+		"TOPLEFT",
+		UI.GUTTER + UI.NAV_W,
+		UI.CONTENT_TOP
+	)
 	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -UI.GUTTER, UI.GUTTER)
 	return panel
 end
@@ -285,16 +294,13 @@ function UI.MakeTable(panel, spec)
 
 	tbl.holder = CreateFrame("Frame", nil, panel)
 	tbl.holder:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, spec.top)
+	tbl.box = UI.BoxAround(panel, tbl.holder, 1)
 
 	for index = 1, maxRows do
 		local row = CreateFrame("Frame", nil, tbl.holder)
 		row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
 		row:EnableMouse(true)
-		if index % 2 == 0 then
-			local stripe = row:CreateTexture(nil, "BACKGROUND")
-			stripe:SetAllPoints()
-			stripe:SetColorTexture(1, 1, 1, 0.04)
-		end
+		UI.Stripe(row, index)
 		row.hover = row:CreateTexture(nil, "BORDER")
 		row.hover:SetAllPoints()
 		row.hover:SetColorTexture(1, 1, 1, 0.07)
@@ -468,6 +474,58 @@ function UI.Divider(parent, x, y, width)
 	rule:SetSize(width, 1)
 	UI.Fill(rule, T.border)
 	return rule
+end
+
+-- Alternate row shading: every second row (even `index`) gets a lighter
+-- band behind its content. Returns the texture, or nil for the plain rows.
+function UI.Stripe(row, index)
+	if index % 2 ~= 0 then
+		return nil
+	end
+	local stripe = row:CreateTexture(nil, "BACKGROUND")
+	stripe:SetAllPoints()
+	UI.Fill(stripe, UI.Alpha(TW.gray700, 0.4))
+	return stripe
+end
+
+-- A one pixel border with a faint fill, drawn on `frame` behind its other
+-- content and anchored to `target` (a frame inside it), so it follows the
+-- target when that is resized. `pad` is how far the border sits outside the
+-- target. Child frames (rows, buttons) draw above it.
+function UI.BoxAround(frame, target, pad)
+	pad = pad or 1
+	local box = { parts = {} }
+	local function part(sublevel, colour)
+		local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		UI.Fill(t, colour)
+		box.parts[#box.parts + 1] = t
+		return t
+	end
+	local fill = part(-8, UI.Alpha(TW.gray900, 0.55))
+	fill:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	fill:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	local top = part(-7, T.border)
+	top:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	top:SetPoint("TOPRIGHT", target, "TOPRIGHT", pad, pad)
+	top:SetHeight(1)
+	local bottom = part(-7, T.border)
+	bottom:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -pad, -pad)
+	bottom:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	bottom:SetHeight(1)
+	local left = part(-7, T.border)
+	left:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	left:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -pad, -pad)
+	left:SetWidth(1)
+	local right = part(-7, T.border)
+	right:SetPoint("TOPRIGHT", target, "TOPRIGHT", pad, pad)
+	right:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	right:SetWidth(1)
+	function box:SetShown(shown)
+		for _, t in ipairs(self.parts) do
+			t:SetShown(shown)
+		end
+	end
+	return box
 end
 
 -- Wraps fn so an error is printed once to chat (with `name`) instead of
