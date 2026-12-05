@@ -198,7 +198,9 @@ function RunActivityTests()
 	local function as(c, fn)
 		local savedDb, savedToken, savedCheck = db.activity, A.token, A.check
 		db.activity, A.token, A.check = { slots = c.slots }, c.token, c.check
+		local savedSync = A.SwapSync(c.sync)
 		fn()
+		c.sync = A.SwapSync(savedSync)
 		c.slots, c.check = db.activity.slots, A.check
 		db.activity, A.token, A.check = savedDb, savedToken, savedCheck
 	end
@@ -243,41 +245,56 @@ function RunActivityTests()
 		check(A.commStatus == "working", "receiving marks sharing as working")
 	end)
 
-	-- catching up: bob is new and asks, alice answers
-	bob.slots = {}
-	as(bob, function()
-		A.RequestSync(0, NOW)
-	end)
-	local req = flush()
-	check(
-		#req == 1 and req[1]:match("^R~bbb~%d+$") ~= nil,
-		"a catch-up request names us and a start slot"
-	)
-	as(alice, function()
-		check(A.Handle(req[1], NOW, "Bob"), "alice accepts the request")
-		check(A.ReplyPending(), "the reply waits a moment")
-		check(not A.CheckPending(NOW), "no reply before the delay is up")
-		check(A.CheckPending(NOW + 100), "the reply goes out after the delay")
-	end)
-	local reply = flush()
-	check(#reply >= 2, "the reply carries the data in several messages")
-	as(bob, function()
-		for _, text in ipairs(reply) do
-			A.Handle(text, NOW + 100, "Alice")
+	-- catching up by day summaries: bob is new, alice has data
+	local function copy(t)
+		local out = {}
+		for k, v in pairs(t) do
+			out[k] = v
 		end
+		return out
+	end
+	local function deliver(messages, to, now, from)
+		as(to, function()
+			for _, text in ipairs(messages) do
+				A.Handle(text, now, from)
+			end
+		end)
+	end
+	local function runPending(who, now)
+		as(who, function()
+			A.CheckPending(now)
+		end)
+	end
+	bob.slots = {}
+	flush()
+	as(alice, function()
+		A.SendDigest(NOW)
 	end)
+	local digest = flush()
 	check(
-		same(
-			(function()
-				local out = {}
-				for k, v in pairs(alice.slots) do
-					out[k] = v
-				end
-				return out
-			end)(),
-			bob.slots
-		),
-		"after the catch-up bob has exactly alice's hours"
+		#digest >= 4 and digest[1]:match("^D~aaa~%d+~") ~= nil,
+		"a summary covers every kept day in a few messages"
+	)
+	for _, text in ipairs(digest) do
+		check(#text <= 255, "summary messages fit the limit")
+	end
+	deliver(digest, bob, NOW, "Alice")
+	local asks = flush()
+	check(
+		#asks >= 1 and asks[1]:match("^N~bbb~[%d,]+$") ~= nil,
+		"bob asks for the days he lacks"
+	)
+	deliver(asks, alice, NOW + 1, "Bob")
+	as(alice, function()
+		check(A.PendingDays() > 0, "alice will send the asked days")
+	end)
+	runPending(alice, NOW + 100)
+	local reply = flush()
+	check(#reply >= 1, "the reply carries the data")
+	deliver(reply, bob, NOW + 100, "Alice")
+	check(
+		same(copy(alice.slots), bob.slots),
+		"after the exchange bob has exactly alice's hours"
 	)
 	local sumA, countA, sumB, countB
 	as(alice, function()
@@ -291,13 +308,75 @@ function RunActivityTests()
 		"both clients agree on the checksum"
 	)
 
-	-- someone else answering first cancels our reply
+	-- matching days cost nothing
+	as(alice, function()
+		A.SendDigest(NOW + 200)
+	end)
+	deliver(flush(), bob, NOW + 200, "Alice")
+	check(A.OutboxSize() == 0, "identical days trigger no asks")
+	as(bob, function()
+		check(A.PendingDays() == 0, "and no answers")
+	end)
+
+	-- a day only one side has: the side with data sends it
+	bob.slots[s - 3] = 5
+	as(bob, function()
+		A.SendDigest(NOW + 300)
+	end)
+	deliver(flush(), alice, NOW + 300, "Bob")
+	as(alice, function()
+		check(A.PendingDays() == 0, "alice has more, so she does not ask")
+	end)
+	check(A.OutboxSize() > 0, "alice asks for the day bob has more of")
+	deliver(flush(), bob, NOW + 301, "Alice")
+	runPending(bob, NOW + 500)
+	deliver(flush(), alice, NOW + 500, "Bob")
+	check(alice.slots[s - 3] == 5, "alice received the missing hour")
+
+	-- a day we hold more of is offered, then everything converges
+	alice.slots[s - 4] = 9
+	as(alice, function()
+		A.SendDigest(NOW + 900)
+	end)
+	deliver(flush(), bob, NOW + 900, "Alice")
+	deliver(flush(), alice, NOW + 901, "Bob")
+	runPending(alice, NOW + 1000)
+	deliver(flush(), bob, NOW + 1000, "Alice")
+	check(bob.slots[s - 4] == 9, "bob received what only alice had")
+
+	-- an answer that covers ours cancels ours; one that lacks hours does not
+	A.ResetSync()
 	as(carol, function()
 		A.Merge(want, NOW)
-		A.Handle("R~bbb~0", NOW)
-		check(A.ReplyPending(), "carol will answer the request")
-		A.Handle("T~aaa~" .. (s - 1) .. "~1", NOW)
-		check(not A.ReplyPending(), "hearing another answer cancels hers")
+		local day = A.DayOf(s - 20)
+		A.Handle("N~bbb~" .. day, NOW)
+		check(A.PendingDays() == 1, "carol will answer for the day")
+		A.Handle("T~aaa~" .. (s - 20) .. "~1", NOW)
+		check(
+			A.PendingDays() == 1,
+			"an answer lacking her hours does not cancel"
+		)
+		local full = {}
+		for i = 0, 23 do
+			local v = carol.slots[day * 24 + i]
+			full[#full + 1] = tostring(v or 0)
+		end
+		A.Handle("T~aaa~" .. day * 24 .. "~" .. table.concat(full, ","), NOW)
+		check(A.PendingDays() == 0, "an answer covering her hours cancels hers")
+	end)
+	flush()
+	A.ResetSync()
+
+	-- bad summaries
+	as(alice, function()
+		check(not A.Handle("D~zzz~x~1/1", NOW), "a bad first day is rejected")
+		check(not A.Handle("D~zzz~5~", NOW + 1), "an empty summary is rejected")
+		check(
+			not A.Handle("D~zzz~5~gg/1", NOW + 1),
+			"a malformed entry is rejected"
+		)
+		check(not A.Handle("N~zzz~a", NOW + 1), "a malformed ask is rejected")
+		check(not A.Handle("N~zzz~", NOW + 1), "an empty ask is rejected")
 	end)
 	flush()
 
@@ -414,23 +493,12 @@ function RunActivityTests()
 	A.transport = nil
 	A.commStatus = "untested"
 
-	-- automatic sync: ask at login, push everything every hour
+	-- automatic sync: announce at login, summaries every hour
 	A.transport = function(text)
 		sent[#sent + 1] = text
 		return true
 	end
 	flush()
-	local function decodeAll(messages)
-		local out = {}
-		for _, text in ipairs(messages) do
-			for k, v in pairs(A.DecodeRun(text)) do
-				if v > 0 then
-					out[k] = v
-				end
-			end
-		end
-		return out
-	end
 	local T0 = NOW
 	local HOURLY = A.SYNC_INTERVAL
 	local mine = { slots = {}, token = "mmm" }
@@ -439,73 +507,77 @@ function RunActivityTests()
 		A.Merge({ [s - 5] = 4, [s - 9] = 7, [s - 400] = 2 }, T0)
 		A.StartSync(T0)
 	end)
-	local login = flush()
-	check(
-		#login == 1
-			and login[1]:match("^R~mmm~(%d+)$")
-				== tostring(s - A.SLOTS_KEPT),
-		"at login the client asks for everything"
-	)
+	check(A.OutboxSize() == 0, "login waits a few seconds before announcing")
 	check(A.sync.next == T0 + HOURLY, "the next sync is an hour after login")
 	as(mine, function()
-		A.CheckPending(T0 + 301)
+		A.CheckPending(T0 + 10)
 	end)
+	local login = flush()
 	check(
-		same(decodeAll(flush()), mine.slots),
-		"soon after login the client gives its own data away too"
+		#login >= 1 and login[1]:match("^D~mmm~") ~= nil,
+		"after login the client sends its day summaries"
 	)
+	for _, text in ipairs(login) do
+		check(text:sub(1, 2) == "D~", "login sends only summaries, no data")
+	end
 	as(mine, function()
 		check(not A.CheckPending(T0 + HOURLY / 2), "nothing happens mid-hour")
 		A.CheckPending(T0 + HOURLY)
 	end)
-	check(A.OutboxSize() == 0, "the hourly push waits for its random delay")
+	check(A.OutboxSize() == 0, "the hourly summary waits for its random delay")
 	check(A.sync.next == T0 + 2 * HOURLY, "the following sync is an hour later")
 	as(mine, function()
 		A.CheckPending(T0 + HOURLY + 301)
 	end)
 	check(
-		same(decodeAll(flush()), mine.slots),
-		"after an hour the client pushes all its data again"
+		#flush() >= 1,
+		"after an hour the client broadcasts its summaries again"
 	)
 	as(mine, function()
 		A.CheckPending(T0 + 2 * HOURLY)
 		A.CheckPending(T0 + 2 * HOURLY + 301)
 	end)
 	check(
-		same(decodeAll(flush()), mine.slots) and A.sync.next == T0 + 3 * HOURLY,
+		#flush() >= 1 and A.sync.next == T0 + 3 * HOURLY,
 		"and again the hour after, without anyone asking"
 	)
-	check(A.sync.last == T0 + 2 * HOURLY + 301, "the last push time is kept")
+	check(A.sync.last == T0 + 2 * HOURLY + 301, "the last summary time is kept")
 
 	-- two clients, each with hours the other lacks: one round merges both
+	A.ResetSync()
 	local x = { slots = {}, token = "xxx" }
 	local y = { slots = {}, token = "yyy" }
 	as(x, function()
 		A.Merge({ [s - 5] = 4, [s - 6] = 9 }, T0)
-		A.Push(T0)
+		A.SendDigest(T0)
 	end)
 	local fromX = flush()
 	as(y, function()
 		A.Merge({ [s - 5] = 6, [s - 7] = 3 }, T0)
-		A.Push(T0)
+		A.SendDigest(T0)
 	end)
 	local fromY = flush()
-	as(x, function()
-		for _, text in ipairs(fromY) do
-			A.Handle(text, T0, "Y")
-		end
-	end)
-	as(y, function()
-		for _, text in ipairs(fromX) do
-			A.Handle(text, T0, "X")
-		end
-	end)
+	deliver(fromY, x, T0, "Y")
+	deliver(fromX, y, T0, "X")
+	local msgsX, msgsY
+	runPending(x, T0 + 20)
+	msgsX = flush()
+	runPending(y, T0 + 20)
+	msgsY = flush()
+	deliver(msgsY, x, T0 + 21, "Y")
+	deliver(msgsX, y, T0 + 21, "X")
+	runPending(x, T0 + 60)
+	msgsX = flush()
+	runPending(y, T0 + 60)
+	msgsY = flush()
+	deliver(msgsY, x, T0 + 61, "Y")
+	deliver(msgsX, y, T0 + 61, "X")
 	check(
 		same(x.slots, y.slots)
 			and x.slots[s - 5] == 6
 			and x.slots[s - 6] == 9
 			and x.slots[s - 7] == 3,
-		"after one round both clients hold the union of everyone's hours"
+		"after the exchange both clients hold the union of everyone's hours"
 	)
 
 	-- only the first loading screen counts as the login
@@ -517,8 +589,8 @@ function RunActivityTests()
 	frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
 	frame.scripts.OnEvent(frame, "PLAYER_ENTERING_WORLD")
 	check(
-		#afterLogin == 1 and afterLogin[1]:match("^R~") ~= nil,
-		"the first loading screen asks the guild for data"
+		#afterLogin == 0,
+		"the first loading screen only schedules the login sync"
 	)
 	check(
 		A.OutboxSize() == 0,

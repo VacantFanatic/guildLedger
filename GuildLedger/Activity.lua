@@ -9,11 +9,21 @@
 --
 -- Messages (fields joined with "~", at most 255 bytes each):
 --   S token first v1,v2,...   live update: values for consecutive slots
---   T token first v1,v2,...   catch-up reply, same layout as S
---   R token since             "send me what you have from this slot"
+--   T token first v1,v2,...   one day's hours sent in answer to a mismatch
+--   D token first e1,e2,...   per-day summaries, one per UTC day from `first`:
+--                             "hash/sum" in hex, or 0 for a day with no data
+--   N token day1,day2,...     "I am missing these days, please send them"
 --   Z token                   sync check ping (see /glprobe4)
 --   A token sum count mine    answer to a Z: our checksum and slot count
 -- A value of 0 inside a run means "no data for that hour".
+--
+-- Syncing sends summaries, not data. Every hour each client broadcasts a
+-- short summary of every day (a hash and the sum of its completed hours, 85
+-- days in four messages). A client that hears a summary differing from its
+-- own for a day either asks for that day (N, when the other side has more) or
+-- sends it (T, when it has the same or more), after a random delay, and drops
+-- the reply when someone else answers first. So matching days cost nothing
+-- and a mismatch costs one short message.
 local _, GL = ...
 
 local Activity = {}
@@ -37,7 +47,12 @@ local MAX_RUN = 40
 local MAX_GAP = 4
 local LOGIN_DELAY = 12
 local OUTBOX_INTERVAL = 0.3
-local REPLY_JITTER = 6
+local DAY_JITTER = 8
+local RESEND_HOLD = 120
+local ASK_HOLD = 300
+local MAX_DAYS = 22
+local MAX_NEED = 30
+local LOGIN_JITTER = 5
 local ACK_JITTER = 3
 local CHECK_DAYS = 7
 local SYNC_INTERVAL = 3600
@@ -45,7 +60,9 @@ local PUSH_JITTER = 300
 
 local events = GL.Util.Events()
 local outbox = {}
-local pendingReply
+local pendingDays = {}
+local recentSent = {}
+local asked = {}
 local pendingAcks = {}
 local lastPrune
 
@@ -378,11 +395,103 @@ function Activity.Broadcast(from, to)
 	end
 end
 
--- Asks the guild for what they have from slot `since` on.
-function Activity.RequestSync(since, now)
-	local nowSlot = Activity.SlotOf(now or Activity.Now())
-	since = math.max(since or 0, nowSlot - Activity.SLOTS_KEPT)
-	Activity.Send(pack("R", Activity.token, since))
+------------------------------------------------------------------------
+-- Day summaries
+------------------------------------------------------------------------
+
+function Activity.DayOf(slot)
+	return math.floor(slot / 24)
+end
+
+-- The hash and the sum of a UTC day's completed hours (those before slot
+-- `limit`), or nil for a day with no data. The hash depends on which hours
+-- have data and their values, so two copies differing anywhere differ here.
+function Activity.DayDigest(day, limit)
+	local slots = store().slots
+	local hash, sum, any = 1, 0, false
+	for i = 0, 23 do
+		local slot = day * 24 + i
+		local v = slots[slot]
+		if v and v > 0 and slot < limit then
+			any = true
+			hash = (hash * 257 + (i + 1) * 1000 + v) % 65521
+			sum = sum + v
+		end
+	end
+	if not any then
+		return nil
+	end
+	return hash == 0 and 1 or hash, sum
+end
+
+-- The first and last UTC day we keep and exchange summaries for.
+local function dayWindow(now)
+	local nowSlot = Activity.SlotOf(now)
+	return Activity.DayOf(nowSlot - Activity.SLOTS_KEPT),
+		Activity.DayOf(nowSlot)
+end
+
+-- Summary messages (D) for every kept day.
+function Activity.EncodeDigest(now)
+	now = now or Activity.Now()
+	local nowSlot = Activity.SlotOf(now)
+	local first, last = dayWindow(now)
+	local out, run, start = {}, {}, first
+	for day = first, last do
+		local hash, sum = Activity.DayDigest(day, nowSlot)
+		run[#run + 1] = hash and string.format("%x/%x", hash, sum) or "0"
+		if #run == MAX_DAYS or day == last then
+			out[#out + 1] =
+				pack("D", Activity.token, start, table.concat(run, ","))
+			run, start = {}, day + 1
+		end
+	end
+	return out
+end
+
+-- Queues our summaries for the guild.
+function Activity.SendDigest(now)
+	now = now or Activity.Now()
+	for _, message in ipairs(Activity.EncodeDigest(now)) do
+		Activity.Send(message)
+	end
+	Activity.sync.last = now
+end
+
+-- Plans sending our data for a day after a short random delay, unless we
+-- just did or someone answers first.
+local function planSend(day, now)
+	if pendingDays[day] then
+		return
+	end
+	if recentSent[day] and now - recentSent[day] < RESEND_HOLD then
+		return
+	end
+	pendingDays[day] = now + math.random() * DAY_JITTER
+end
+
+-- Forgets planned answers and hold timers (for the tests).
+function Activity.ResetSync()
+	pendingDays, recentSent, asked = {}, {}, {}
+end
+
+-- Swaps the planned answers and hold timers for another client's (tests
+-- run several clients in one process); returns the ones that were in use.
+function Activity.SwapSync(state)
+	local old = { pendingDays, recentSent, asked }
+	state = state or {}
+	pendingDays, recentSent, asked =
+		state[1] or {}, state[2] or {}, state[3] or {}
+	return old
+end
+
+-- How many days we are about to send (for the tests).
+function Activity.PendingDays()
+	local n = 0
+	for _ in pairs(pendingDays) do
+		n = n + 1
+	end
+	return n
 end
 
 -- The newest hour we have data for, or nil.
@@ -417,14 +526,34 @@ local function receiveRun(fields, now, sender, isReply)
 	end
 	heardFrom(fields[2], sender, now)
 	Activity.commStatus = "working"
+	local covered = {}
+	if isReply then
+		-- Before merging: which planned days does this answer fully cover?
+		local slots = store().slots
+		for slot in pairs(incoming) do
+			local day = Activity.DayOf(slot)
+			if pendingDays[day] and covered[day] == nil then
+				covered[day] = true
+				for i = 0, 23 do
+					local v = slots[day * 24 + i]
+					if v and v > 0 and (incoming[day * 24 + i] or 0) < v then
+						covered[day] = false
+						break
+					end
+				end
+			end
+		end
+	end
 	local changed = Activity.Merge(incoming, now)
 	local stats = Activity.stats
 	stats.received = stats.received + 1
 	stats.merged = stats.merged + changed
 	stats.lastSync = now
-	if isReply then
-		-- Someone else is already answering the request.
-		pendingReply = nil
+	-- Someone else already answered with everything we would have sent.
+	for day, whole in pairs(covered) do
+		if whole then
+			pendingDays[day] = nil
+		end
 	end
 	return true
 end
@@ -437,17 +566,91 @@ handlers.T = function(fields, now, sender)
 	return receiveRun(fields, now, sender, true)
 end
 
-handlers.R = function(fields, now, sender)
-	local since = tonumber(fields[3])
-	if not fields[2] or fields[2] == "" or not since then
+-- A day summary from someone else. A day that differs from ours is sent
+-- (we may hold hours they lack) and asked for when they have more.
+handlers.D = function(fields, now, sender)
+	local first = tonumber(fields[3])
+	if not first or first ~= math.floor(first) or not fields[4] then
 		return false
 	end
+	local entries, n = {}, 0
+	for entry in (fields[4] .. ","):gmatch("(.-),") do
+		n = n + 1
+		if n > MAX_DAYS then
+			return false
+		end
+		if entry == "0" then
+			entries[n] = false
+		else
+			local h, sum = entry:match("^(%x+)/(%x+)$")
+			if not h or #h > 4 or #sum > 5 then
+				return false
+			end
+			entries[n] = { hash = tonumber(h, 16), sum = tonumber(sum, 16) }
+		end
+	end
 	heardFrom(fields[2], sender, now)
-	pendingReply = pendingReply
-		or {
-			at = now + math.random() * REPLY_JITTER,
-			since = math.max(since, Activity.SlotOf(now) - Activity.SLOTS_KEPT),
-		}
+	local nowSlot = Activity.SlotOf(now)
+	local low, high = dayWindow(now)
+	local need = {}
+	for i, theirs in ipairs(entries) do
+		local day = first + i - 1
+		if day >= low and day <= high then
+			local hash, sum = Activity.DayDigest(day, nowSlot)
+			if hash ~= (theirs and theirs.hash or nil) then
+				-- Both sides may hold hours the other lacks, so we send ours
+				-- (unless an answer covering it comes first) and ask for
+				-- theirs when they have more.
+				if hash then
+					planSend(day, now)
+				end
+				if (sum or 0) < (theirs and theirs.sum or 0) then
+					if not (asked[day] and now - asked[day] < ASK_HOLD) then
+						asked[day] = now
+						need[#need + 1] = day
+					end
+				end
+			end
+		end
+	end
+	for i = 1, #need, MAX_NEED do
+		Activity.Send(
+			pack(
+				"N",
+				Activity.token,
+				table.concat(need, ",", i, math.min(#need, i + MAX_NEED - 1))
+			)
+		)
+	end
+	return true
+end
+
+-- "Please send these days": answer for the ones we have data for.
+handlers.N = function(fields, now, sender)
+	if not fields[2] or fields[2] == "" or not fields[3] then
+		return false
+	end
+	local days, n = {}, 0
+	for d in (fields[3] .. ","):gmatch("(.-),") do
+		n = n + 1
+		local day = tonumber(d)
+		if n > MAX_NEED or not day or day ~= math.floor(day) then
+			return false
+		end
+		days[n] = day
+	end
+	heardFrom(fields[2], sender, now)
+	local nowSlot = Activity.SlotOf(now)
+	local low, high = dayWindow(now)
+	for _, day in ipairs(days) do
+		if
+			day >= low
+			and day <= high
+			and Activity.DayDigest(day, nowSlot + 1)
+		then
+			planSend(day, now)
+		end
+	end
 	return true
 end
 
@@ -510,29 +713,12 @@ function Activity.Handle(text, now, sender)
 	return false
 end
 
--- Runs the delayed answers (catch-up replies and check acknowledgements)
--- that are due. Called on a timer.
--- Sends everything we have to the guild, so every client ends up with the
--- union of everyone's hours (merging keeps the larger value per hour).
-function Activity.Push(now)
-	now = now or Activity.Now()
-	local nowSlot = Activity.SlotOf(now)
-	for _, message in
-		ipairs(Activity.Encode("S", nowSlot - Activity.SLOTS_KEPT, nowSlot))
-	do
-		Activity.Send(message)
-	end
-	Activity.sync.last = now
-end
-
--- What happens at login: ask the guild for everything, give them ours soon
--- after, and start the hourly rounds. Every round after that pushes
--- everything again, so nobody has to ask.
+-- What happens at login: announce our day summaries (peers answer where
+-- they differ), and start the hourly rounds.
 function Activity.StartSync(now)
 	now = now or Activity.Now()
-	Activity.RequestSync(0, now)
 	Activity.sync.next = now + SYNC_INTERVAL
-	Activity.sync.pushAt = now + math.random() * PUSH_JITTER
+	Activity.sync.pushAt = now + math.random() * LOGIN_JITTER
 end
 
 -- Whole minutes (at least 1) in a number of seconds, for "next in 23 min".
@@ -540,6 +726,8 @@ function Activity.MinutesLeft(seconds)
 	return math.max(1, math.ceil(seconds / 60))
 end
 
+-- Runs what is due: the hourly summary broadcast, delayed answers for days
+-- that differ, and check acknowledgements. Called on a timer.
 function Activity.CheckPending(now)
 	now = now or Activity.Now()
 	local did = false
@@ -550,18 +738,20 @@ function Activity.CheckPending(now)
 	end
 	if sync.pushAt and now >= sync.pushAt then
 		sync.pushAt = nil
-		Activity.Push(now)
+		Activity.SendDigest(now)
 		did = true
 	end
-	if pendingReply and now >= pendingReply.at then
-		local since = pendingReply.since
-		pendingReply = nil
-		for _, message in
-			ipairs(Activity.Encode("T", since, Activity.SlotOf(now)))
-		do
-			Activity.Send(message)
+	for day, at in pairs(pendingDays) do
+		if now >= at then
+			pendingDays[day] = nil
+			recentSent[day] = now
+			for _, message in
+				ipairs(Activity.Encode("T", day * 24, day * 24 + 23))
+			do
+				Activity.Send(message)
+			end
+			did = true
 		end
-		did = true
 	end
 	for i = #pendingAcks, 1, -1 do
 		if now >= pendingAcks[i].at then
@@ -572,15 +762,12 @@ function Activity.CheckPending(now)
 	return did
 end
 
-function Activity.ReplyPending()
-	return pendingReply ~= nil
-end
-
 ------------------------------------------------------------------------
 -- Sync check (used by /glprobe4)
 ------------------------------------------------------------------------
 
--- Starts a check: pings the guild and asks for the last week of data.
+-- Starts a check: pings the guild and sends our day summaries, so peers
+-- with different days send them.
 -- Peers answer the ping with their checksum.
 function Activity.StartCheck(now)
 	now = now or Activity.Now()
@@ -593,7 +780,7 @@ function Activity.StartCheck(now)
 	}
 	Activity.check = check
 	Activity.Send(pack("Z", check.token))
-	Activity.RequestSync(Activity.SlotOf(now) - CHECK_DAYS * 24, now)
+	Activity.SendDigest(now)
 	return check
 end
 
