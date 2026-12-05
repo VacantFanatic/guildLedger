@@ -9,6 +9,7 @@ globals = {
 	"SLASH_GLPROBE1",
 	"SLASH_GLPROBE21",
 	"SLASH_GLPROBE31",
+	"SLASH_GLPROBE41",
 	"UISpecialFrames",
 }
 read_globals = {

@@ -98,6 +98,9 @@ function Roster.Scan()
 	if GL.History then
 		GL.History.Record(list)
 	end
+	if GL.Activity then
+		GL.Activity.Record(list)
+	end
 	return list
 end
 

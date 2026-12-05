@@ -1,6 +1,7 @@
 -- Probe tools: record what the Forever client actually exposes.
 -- /glprobe  : roster, build and calendar API snapshot (v1).
 -- /glprobe2 : last-online, guild permissions, role APIs, calendar API (v2).
+-- /glprobe4 : activity sharing between clients (run it on two at once).
 -- The Probe tab in the main window also offers a click-driven calendar test.
 -- Results land in WTF/Account/<ACCOUNT>/SavedVariables/GuildLedger.lua after
 -- /reload, under the keys `probe` and `probe2`.
@@ -714,6 +715,47 @@ function Probe.RunV3()
 end
 
 ------------------------------------------------------------------------
+-- v4 probe: does activity sharing work between clients?
+------------------------------------------------------------------------
+
+local VERDICT_COLOURS = {
+	PASS = "|cff40ff40",
+	FAIL = "|cffff4040",
+	WARN = "|cffffc040",
+	WAIT = "|cff9ca3af",
+}
+
+local function reportCheck(title, check)
+	local verdict = GL.Activity.Verdict(check)
+	GL.Print(title)
+	local saved = {}
+	for i, line in ipairs(verdict) do
+		local colour = VERDICT_COLOURS[line[1]] or ""
+		GL.Print(string.format("  %s%s|r  %s", colour, line[1], line[2]))
+		saved[i] = line[1] .. " " .. line[2]
+	end
+	return saved
+end
+
+-- Pings the guild and asks for the last week of activity data, then reports
+-- what came back after 5 and 12 seconds. Run it on two clients at once: each
+-- should see the other answer, with the same data.
+function Probe.RunV4()
+	local A = GL.Activity
+	local check = A.StartCheck()
+	local p4 = { takenAt = time(), token = check.token }
+	GuildLedgerDB.probe4 = p4
+	GL.Print("sync check sent. Results in 5 and 12 seconds.")
+	C_Timer.After(5, function()
+		reportCheck("sync check after 5 seconds:", check)
+	end)
+	C_Timer.After(12, function()
+		p4.lines = reportCheck("sync check after 12 seconds:", check)
+		log("v4 probe saved. Use Reload UI to write it to disk.")
+	end)
+end
+
+------------------------------------------------------------------------
 -- slash commands
 ------------------------------------------------------------------------
 
@@ -732,4 +774,9 @@ end
 SLASH_GLPROBE31 = "/glprobe3"
 SlashCmdList["GLPROBE3"] = function()
 	Probe.RunV3()
+end
+
+SLASH_GLPROBE41 = "/glprobe4"
+SlashCmdList["GLPROBE4"] = function()
+	Probe.RunV4()
 end

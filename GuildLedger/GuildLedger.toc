@@ -17,6 +17,7 @@ Schedule.lua
 Signups.lua
 Roles.lua
 History.lua
+Activity.lua
 Attendance.lua
 Polls.lua
 Permissions.lua
@@ -36,6 +37,7 @@ SignupView.lua
 RolesView.lua
 AttendanceView.lua
 OverviewView.lua
+ActivityView.lua
 RaidView.lua
 PollsView.lua
 RecruitsView.lua

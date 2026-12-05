@@ -55,6 +55,10 @@ Commands.Register(
 	end
 )
 
+Commands.Register("activity", "open the online heatmap", function()
+	GL.Window.OpenTab("activity")
+end)
+
 Commands.Register("settings", "open the settings panel", function()
 	GL.SettingsView.Toggle()
 end)

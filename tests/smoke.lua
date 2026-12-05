@@ -259,6 +259,7 @@ for _, f in ipairs({
 	"Signups.lua",
 	"Roles.lua",
 	"History.lua",
+	"Activity.lua",
 	"Attendance.lua",
 	"Polls.lua",
 	"Permissions.lua",
@@ -278,6 +279,7 @@ for _, f in ipairs({
 	"RolesView.lua",
 	"AttendanceView.lua",
 	"OverviewView.lua",
+	"ActivityView.lua",
 	"RaidView.lua",
 	"PollsView.lua",
 	"RecruitsView.lua",
@@ -3782,6 +3784,8 @@ RunArea("settings")
 RunArea("export")
 
 RunArea("overview")
+
+RunArea("activity")
 
 RunArea("blocklist")
 

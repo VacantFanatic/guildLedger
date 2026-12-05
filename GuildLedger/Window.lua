@@ -14,6 +14,7 @@ local tabButtons = {}
 
 local TABS = {
 	{ key = "overview", label = "Overview" },
+	{ key = "activity", label = "Activity" },
 	{ key = "roster", label = "Roster" },
 	{ key = "alts", label = "Alts" },
 	{ key = "roles", label = "Roles", feature = "tabRoles" },
@@ -139,6 +140,7 @@ local function build()
 	gear:SetScript("OnLeave", UI.HideTooltip)
 
 	panels.overview = GL.OverviewView.Build(frame)
+	panels.activity = GL.ActivityView.Build(frame)
 	panels.roster = GL.RosterView.Build(frame)
 	panels.alts = GL.AltsView.Build(frame)
 	panels.roles = GL.RolesView.Build(frame)
@@ -166,6 +168,18 @@ function Window.Refresh()
 		GL.ScheduleView.ApplyPermissions()
 		GL.SignupView.ApplyPermissions()
 	end
+end
+
+-- Opens the window on a tab (the window stays open if it already is).
+function Window.OpenTab(key)
+	if not frame then
+		build()
+	end
+	GL.db.ui.tab = key
+	if not frame:IsShown() then
+		frame:Show()
+	end
+	Window.Refresh()
 end
 
 function Window.Toggle()

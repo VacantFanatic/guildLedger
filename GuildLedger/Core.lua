@@ -101,6 +101,8 @@ local function initDB()
 	db.history = db.history or {}
 	db.history.days = db.history.days or {}
 	db.history.order = db.history.order or {}
+	db.activity = db.activity or {}
+	db.activity.slots = db.activity.slots or {}
 	db.settings = db.settings or {}
 	for key, value in pairs(GL.Settings.DEFAULTS) do
 		if db.settings[key] == nil then
@@ -140,6 +142,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Schedule.Init()
 	GL.Attendance.Init()
 	GL.Polls.Init()
+	GL.Activity.Init()
 	GL.Announce.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
