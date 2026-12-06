@@ -24,6 +24,7 @@ local CONFIRM_TIMEOUT = 5
 local LOAD_TIMEOUT = 8
 local REMOVE_TIMEOUT = 4
 local LOAD_CHECK_SECONDS = 1
+local SIGNUP_REFRESH_SECONDS = 300
 local FIRED_KEEP = 7 * DAY
 local UPCOMING_DAYS = 30
 
@@ -824,6 +825,55 @@ function Schedule.CheckLoading()
 	end
 end
 
+-- Whether we may edit or delete the open event, from everything the game
+-- tells us. Returns true, or false and a reason to show the user.
+function Schedule.CanEditOpen(data)
+	if not data then
+		return false, "Open an event first."
+	end
+	if data.canEdit then
+		return true
+	end
+	local ref = data.event and data.event.ref
+	if ref then
+		for _, name in ipairs({
+			"ContextMenuEventCanEdit",
+			"ContextMenuEventCanRemove",
+		}) do
+			if callOpen(name, ref.monthOffset, ref.day, ref.index) then
+				return true
+			end
+		end
+	end
+	for _, inv in ipairs(data.invites or {}) do
+		if
+			inv.inviteIsMine
+			and (inv.modStatus == "CREATOR" or inv.modStatus == "MODERATOR")
+		then
+			return true
+		end
+	end
+	local info = data.info or {}
+	local me = UnitName and UnitName("player")
+	if me and info.invitedBy == me then
+		return true
+	end
+	local creator = info.invitedBy
+	if not creator then
+		for _, inv in ipairs(data.invites or {}) do
+			if inv.modStatus == "CREATOR" then
+				creator = inv.name
+			end
+		end
+	end
+	return false,
+		(
+			creator
+				and ("Only " .. creator .. " (the creator) or an officer")
+			or "Only the creator or an officer"
+		) .. " with calendar rights can change this event."
+end
+
 function Schedule.CloseOpenEvent()
 	loadState = nil
 	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
@@ -1008,19 +1058,96 @@ function Schedule.CheckRemoving()
 end
 
 -- Remembers the last sign-up counts per event for the list on the tab.
-function Schedule.CacheSignups(eventId, counts)
-	signupCache[eventId] =
-		{ yes = counts.yes, maybe = counts.maybe, no = counts.no }
+function Schedule.CacheSignups(eventId, counts, needs, now)
+	signupCache[eventId] = {
+		yes = counts.yes,
+		maybe = counts.maybe,
+		no = counts.no,
+		needs = needs,
+		at = now or time(),
+	}
 	fire()
 end
 
--- "12 signed up" for an event whose sign-ups were opened this session.
+-- "1 yes · 2 maybe" (or "none yet") for an event whose sign-ups were read
+-- this session; nil when we have not read them.
 function Schedule.SignupSummary(eventId)
 	local c = signupCache[eventId]
 	if not c then
 		return nil
 	end
-	return string.format("%d signed up", c.yes)
+	if c.yes + c.maybe == 0 then
+		return "none yet"
+	end
+	local parts = {}
+	if c.yes > 0 then
+		parts[#parts + 1] = c.yes .. " yes"
+	end
+	if c.maybe > 0 then
+		parts[#parts + 1] = c.maybe .. " maybe"
+	end
+	return table.concat(parts, " \194\183 ")
+end
+
+-- When an event's sign-ups were last read (a timestamp), or nil.
+function Schedule.SignupAge(eventId)
+	local c = signupCache[eventId]
+	return c and c.at
+end
+
+-- The role needs of an event: the ones we saved when creating it, else the
+-- ones read from its description when it was opened, else nil.
+function Schedule.NeedsFor(eventId)
+	local meta = store().meta[eventId]
+	if meta and meta.needs then
+		return meta.needs
+	end
+	local c = signupCache[eventId]
+	return c and c.needs or nil
+end
+
+local refreshQueue, refreshActive
+
+local function refreshNext()
+	local ev = table.remove(refreshQueue, 1)
+	if not ev then
+		refreshActive = false
+		fire()
+		return
+	end
+	Schedule.LoadEvent(ev.id, function(data)
+		if not data then
+			-- Busy or not loadable: stop; the next refresh tries again.
+			refreshActive, refreshQueue = false, {}
+			return
+		end
+		Schedule.CacheSignups(
+			ev.id,
+			GL.Signups.Counts(data.invites),
+			GL.Signups.ParseNeeds(data.info and data.info.description)
+		)
+		Schedule.CloseOpenEvent()
+		refreshNext()
+	end)
+end
+
+-- Reads the sign-ups of the given events (default: the upcoming ones) one
+-- at a time so the list shows live counts. Does nothing while a sign-up
+-- panel holds the game's open event. Returns true when a run started.
+function Schedule.RefreshSignups(events, panelOpen)
+	if refreshActive or panelOpen or loadState then
+		return false
+	end
+	refreshQueue = {}
+	for _, ev in ipairs(events or Native.Upcoming(30, time())) do
+		refreshQueue[#refreshQueue + 1] = ev
+	end
+	if #refreshQueue == 0 then
+		return false
+	end
+	refreshActive = true
+	refreshNext()
+	return refreshActive
 end
 
 function Schedule.RequestData()
@@ -1061,7 +1188,7 @@ function Schedule.Init()
 		end
 	end)
 
-	local sinceTick, sinceRefresh, sinceLoad = 0, 0, 0
+	local sinceTick, sinceRefresh, sinceLoad, sinceSignups = 0, 0, 0, 0
 	frame:SetScript("OnUpdate", function(_, elapsed)
 		sinceTick = sinceTick + elapsed
 		sinceRefresh = sinceRefresh + elapsed
@@ -1079,6 +1206,14 @@ function Schedule.Init()
 		if sinceRefresh >= REFRESH_SECONDS then
 			sinceRefresh = 0
 			Schedule.RequestData()
+		end
+		sinceSignups = sinceSignups + elapsed
+		if sinceSignups >= SIGNUP_REFRESH_SECONDS then
+			sinceSignups = 0
+			Schedule.RefreshSignups(
+				nil,
+				GL.SignupView and GL.SignupView.Current() ~= nil
+			)
 		end
 	end)
 	Schedule.frame = frame

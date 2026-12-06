@@ -2721,12 +2721,12 @@ function RunSignupTests()
 	)
 	S.CacheSignups(evId3, { yes = 3, maybe = 1, no = 0 })
 	check(
-		S.SignupSummary(evId3) == "3 signed up",
+		S.SignupSummary(evId3) == "3 yes \194\183 1 maybe",
 		"sign-up counts are remembered for the list"
 	)
 	check(
 		SV.BuildRows(S.Native.Upcoming(30, T0, 10800), 10800)[1].text
-			:find("(3 signed up)", 1, true),
+			:find("(3 yes \194\183 1 maybe)", 1, true),
 		"the list shows remembered counts"
 	)
 
@@ -3035,6 +3035,37 @@ function RunSignupTests()
 	check(
 		not dlgFrame.shown and edits.updated == 1,
 		"without edit rights Edit does nothing"
+	)
+	-- reading sign-ups for the list, and the always-visible buttons
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	check(
+		GuildLedgerSignups.shown
+			and su.canEdit == false
+			and su.editReason ~= nil,
+		"without rights the panel records why"
+	)
+	SU.Delete()
+	check(
+		cal.removed == nil and su.message == su.editReason,
+		"Delete explains instead of deleting"
+	)
+	SU.Edit()
+	check(su.message == su.editReason, "Edit explains instead of opening")
+	GuildLedgerSignups:Hide()
+	check(
+		S.RefreshSignups(nil, true) == false,
+		"no background reading while a sign-up panel holds the event"
+	)
+	cal.invites = {
+		invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }),
+		invite("P2", "Irogan Deadhand", "WARRIOR", 8),
+	}
+	check(S.RefreshSignups() == true, "reading the upcoming sign-ups starts")
+	S.OnOpenEvent()
+	check(
+		S.SignupSummary(evId4) == "1 yes \194\183 1 maybe",
+		"the list gets live counts without opening each panel"
 	)
 	local closedBefore2 = cal.closed or 0
 	GuildLedgerSignups:Hide()
@@ -3920,6 +3951,8 @@ RunArea("export")
 RunArea("overview")
 
 RunArea("activity")
+
+RunArea("polish")
 
 RunArea("blocklist")
 

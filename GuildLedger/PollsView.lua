@@ -530,7 +530,17 @@ function PollsView.Build(parent)
 		onClick = function(poll)
 			PollsView.OpenPoll(poll.id)
 		end,
+		isSelected = function(poll)
+			return detail ~= nil
+				and detail:IsShown()
+				and state.pollId == poll.id
+		end,
 	})
+	UI.OnSidecarChange(function()
+		if tbl and tbl.fill then
+			tbl:Paint()
+		end
+	end)
 	tbl.onScroll = paintList
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

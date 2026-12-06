@@ -138,6 +138,8 @@ local function paintRow(row, e)
 	)
 	cells.alts:SetText(altsText(e))
 	setColor(cells.alts, T.info, factor)
+	UI.AddSelection(row)
+	UI.RowSelect(row, GL.ProfileView.Current() == e.guid)
 	row:Show()
 end
 
@@ -530,6 +532,7 @@ local function buildRow(parent, index, width)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	UI.Stripe(row, index)
+	UI.AddSelection(row)
 	row.cells = {}
 	local x = 4
 	for _, col in ipairs(COLUMNS) do
@@ -595,6 +598,11 @@ end
 function View.Build(parent)
 	loadState()
 	local panel = UI.ContentPanel(parent)
+	UI.OnSidecarChange(function()
+		if ui.rows[1] and panel:IsShown() then
+			updateRows()
+		end
+	end)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		setOffset(state.offset - delta * WHEEL_STEP)

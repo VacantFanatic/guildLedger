@@ -305,6 +305,7 @@ function UI.MakeTable(panel, spec)
 		row.hover:SetAllPoints()
 		row.hover:SetColorTexture(1, 1, 1, 0.07)
 		row.hover:Hide()
+		UI.AddSelection(row)
 		if spec.bar then
 			row.bar = row:CreateTexture(nil, "ARTWORK")
 			row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
@@ -407,6 +408,7 @@ function UI.MakeTable(panel, spec)
 			if rec then
 				row.rec = rec
 				self.fill(row, rec)
+				UI.RowSelect(row, spec.isSelected and spec.isSelected(rec))
 				row:Show()
 			else
 				row.rec = nil
@@ -478,6 +480,33 @@ end
 
 -- Alternate row shading: every second row (even `index`) gets a lighter
 -- band behind its content. Returns the texture, or nil for the plain rows.
+-- The highlight for the row whose details are open: an amber wash and a
+-- two pixel amber edge. Create once per row, then call UI.RowSelect.
+function UI.AddSelection(row)
+	if rawget(row, "selection") then
+		return row.selection
+	end
+	local sel = {}
+	sel.fill = row:CreateTexture(nil, "BORDER", nil, 2)
+	sel.fill:SetAllPoints()
+	UI.Fill(sel.fill, UI.Alpha(TW.amber500, 0.16))
+	sel.edge = row:CreateTexture(nil, "BORDER", nil, 3)
+	sel.edge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+	sel.edge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	sel.edge:SetWidth(2)
+	UI.Fill(sel.edge, TW.amber500)
+	sel.fill:Hide()
+	sel.edge:Hide()
+	row.selection = sel
+	return sel
+end
+
+function UI.RowSelect(row, on)
+	local sel = UI.AddSelection(row)
+	sel.fill:SetShown(on and true or false)
+	sel.edge:SetShown(on and true or false)
+end
+
 function UI.Stripe(row, index)
 	if index % 2 ~= 0 then
 		return nil
@@ -905,13 +934,28 @@ function UI.MakePanel(name, width, height, opts)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	local border = frame:CreateTexture(nil, "BACKGROUND")
-	border:SetAllPoints()
-	border:SetColorTexture(unpack(COLORS.border))
+	frame:SetToplevel(true)
+	-- The window's boundary: a strong grey edge, a dark line, then a faint
+	-- amber hairline, all on the panel itself so it shares its layer.
+	local function ring(sublevel, inset, colour)
+		local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		t:SetPoint("TOPLEFT", inset, -inset)
+		t:SetPoint("BOTTOMRIGHT", -inset, inset)
+		t:SetColorTexture(unpack(colour))
+		return t
+	end
+	frame.border = {
+		ring(-8, 0, COLORS.borderStrong),
+		ring(-7, 1, TW.gray950),
+		ring(-6, 2, UI.Alpha(TW.amber500, 0.35)),
+	}
 	local bg = frame:CreateTexture(nil, "BORDER")
-	bg:SetPoint("TOPLEFT", 1, -1)
-	bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	bg:SetPoint("TOPLEFT", 3, -3)
+	bg:SetPoint("BOTTOMRIGHT", -3, 3)
 	bg:SetColorTexture(unpack(COLORS.panel))
+	frame:HookScript("OnHide", function()
+		UI.NotifySidecar()
+	end)
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
 	if name then
@@ -1059,7 +1103,59 @@ function UI.OpenTextWindow(title, formats, getText)
 	return w
 end
 
--- Shows a panel docked to the right of the main window, hiding any other.
+-- Which side of a window a docked panel fits on: "right", "left", or
+-- "over" when neither side has room. Numbers are screen pixels.
+function UI.SidecarSide(left, right, width, screen, gap)
+	gap = gap or 6
+	if right + gap + width <= screen then
+		return "right"
+	end
+	if left - gap - width >= 0 then
+		return "left"
+	end
+	return "over"
+end
+
+local sidecarListeners = {}
+
+-- fn() runs whenever a docked panel opens or closes (to repaint the
+-- highlight of the row being viewed).
+function UI.OnSidecarChange(fn)
+	sidecarListeners[#sidecarListeners + 1] = fn
+end
+
+function UI.NotifySidecar()
+	for _, fn in ipairs(sidecarListeners) do
+		fn()
+	end
+end
+
+-- Docks `frame` beside `window` on the side that has room, above it.
+function UI.DockBeside(frame, window)
+	frame:ClearAllPoints()
+	local scale = window:GetEffectiveScale()
+	local left, right = window:GetLeft(), window:GetRight()
+	local side = "right"
+	if type(left) == "number" and type(right) == "number" then
+		side = UI.SidecarSide(
+			left * scale,
+			right * scale,
+			frame:GetWidth() * frame:GetEffectiveScale(),
+			UIParent:GetWidth() * UIParent:GetEffectiveScale()
+		)
+	end
+	if side == "left" then
+		frame:SetPoint("TOPRIGHT", window, "TOPLEFT", -6, 0)
+	elseif side == "over" then
+		frame:SetPoint("TOPLEFT", window, "TOPLEFT", 48, -48)
+	else
+		frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+	end
+	return side
+end
+
+-- Shows a panel docked beside the main window, hiding any other. The panel
+-- and everything on it is raised above the window.
 function UI.OpenSidecar(frame)
 	if sidecar and sidecar ~= frame then
 		sidecar:Hide()
@@ -1069,15 +1165,17 @@ function UI.OpenSidecar(frame)
 		GL.Settings.ApplyTo(frame)
 	end
 	if not frame:IsShown() then
-		frame:ClearAllPoints()
 		local window = _G["GuildLedgerWindow"]
 		if window and window:IsShown() then
-			frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+			UI.DockBeside(frame, window)
 		else
+			frame:ClearAllPoints()
 			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		end
 	end
 	frame:Show()
+	frame:Raise()
+	UI.NotifySidecar()
 end
 
 function UI.CloseSidecar()

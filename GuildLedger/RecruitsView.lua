@@ -379,7 +379,15 @@ function RecruitsView.Build(parent)
 		onClick = function(r)
 			RecruitsView.OpenForm(r.id)
 		end,
+		isSelected = function(r)
+			return form ~= nil and form:IsShown() and state.editId == r.id
+		end,
 	})
+	UI.OnSidecarChange(function()
+		if tbl and tbl.fill then
+			tbl:Paint()
+		end
+	end)
 	tbl.onScroll = paintList
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

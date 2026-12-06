@@ -55,9 +55,9 @@ function ScheduleView.BuildRows(events, offset)
 	local rows = {}
 	for _, ev in ipairs(events) do
 		local cells = {
-			when = Schedule.DateText(ev.wall)
-				.. "  "
-				.. Schedule.TimeText(ev.wall, offset),
+			when = Schedule.DateText(ev.wall) .. "  " .. Schedule.TimeText(
+				ev.wall
+			),
 			title = ev.title,
 			kind = Instances.TypeName(ev.type),
 			needs = "",
@@ -70,21 +70,19 @@ function ScheduleView.BuildRows(events, offset)
 			ev.title,
 			Instances.TypeName(ev.type)
 		)
-		local meta = Schedule.Meta(ev.id)
-		if meta and meta.needs then
+		local needs = Schedule.NeedsFor(ev.id)
+		if
+			needs
+			and ((needs.tank or 0) + (needs.healer or 0) + (needs.dps or 0))
+				> 0
+		then
 			cells.needs = string.format(
 				"T%d H%d D%d",
-				meta.needs.tank or 0,
-				meta.needs.healer or 0,
-				meta.needs.dps or 0
+				needs.tank or 0,
+				needs.healer or 0,
+				needs.dps or 0
 			)
-			text = text
-				.. string.format(
-					"   T%d H%d D%d",
-					meta.needs.tank or 0,
-					meta.needs.healer or 0,
-					meta.needs.dps or 0
-				)
+			text = text .. "   " .. cells.needs
 		end
 		local summary = Schedule.SignupSummary(ev.id)
 		if summary then
@@ -123,9 +121,15 @@ local function fill(row, r)
 	row.cells.kind:SetText(c.kind)
 	UI.SetColor(row.cells.kind, colour)
 	UI.Fill(row.bar, colour)
-	row.cells.needs:SetText(c.needs)
-	row.cells.signups:SetText(c.signups)
-	UI.SetColor(row.cells.signups, c.signups ~= "" and T.success or T.textFaint)
+	row.cells.needs:SetText(c.needs ~= "" and c.needs or "-")
+	UI.SetColor(row.cells.needs, c.needs ~= "" and T.text or T.textFaint)
+	local summary = c.signups ~= "" and c.signups or "-"
+	row.cells.signups:SetText(summary)
+	UI.SetColor(
+		row.cells.signups,
+		(c.signups == "" or c.signups == "none yet") and T.textFaint
+			or T.success
+	)
 end
 
 local function paint()
@@ -569,13 +573,14 @@ function ScheduleView.OpenEdit(data, eventId, anchor, onSaved)
 	if GL.Settings then
 		GL.Settings.ApplyTo(f)
 	end
-	f:ClearAllPoints()
 	if anchor then
-		f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+		UI.DockBeside(f, anchor)
 	else
+		f:ClearAllPoints()
 		f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	end
 	f:Show()
+	f:Raise()
 end
 
 -- Closes the edit panel (when its event's panel goes away).
@@ -633,6 +638,15 @@ local function showRowTooltip(r, row)
 	if ev.by then
 		lines[#lines + 1] = { "Created by " .. ev.by, UI.TIP.muted }
 	end
+	local age = Schedule.SignupAge(ev.id)
+	if age then
+		lines[#lines + 1] = {
+			"Sign-ups read "
+				.. Schedule.FormatUntil(math.max(0, time() - age))
+				.. " ago.",
+			UI.TIP.muted,
+		}
+	end
 	lines[#lines + 1] = { "Click for sign-ups.", UI.TIP.good }
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
@@ -662,6 +676,7 @@ function ScheduleView.Build(parent)
 	local refreshBtn = UI.MakeButton(panel, 76, function()
 		Schedule.RequestData()
 		ScheduleView.Reload()
+		Schedule.RefreshSignups(nil, GL.SignupView.Current() ~= nil)
 	end, 24)
 	refreshBtn:SetText("Refresh")
 	refreshBtn:SetPoint("LEFT", calBtn, "RIGHT", 6, 0)
@@ -723,7 +738,15 @@ function ScheduleView.Build(parent)
 			end
 		end,
 		onEnter = showRowTooltip,
+		isSelected = function(r)
+			return r.event.id ~= nil and GL.SignupView.Current() == r.event.id
+		end,
 	})
+	UI.OnSidecarChange(function()
+		if tbl and tbl.fill then
+			tbl:Paint()
+		end
+	end)
 	tbl.onScroll = paint
 
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -732,8 +755,8 @@ function ScheduleView.Build(parent)
 	ui.empty:SetJustifyH("LEFT")
 	UI.SetColor(ui.empty, T.textMuted)
 	ui.empty:SetText(
-		"No guild events in the next 30 days. Create one with + New event, "
-			.. "or press Refresh if you just opened the game."
+		"No guild events in the next 30 days. Click + New event to create one, "
+			.. "or Refresh if you just opened the game."
 	)
 	ui.scan = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
@@ -750,6 +773,7 @@ function ScheduleView.Build(parent)
 	panel:SetScript("OnShow", function()
 		Schedule.RequestData()
 		ScheduleView.Reload()
+		Schedule.RefreshSignups(nil, GL.SignupView.Current() ~= nil)
 	end)
 	Schedule.Subscribe(function()
 		if panel:IsShown() then

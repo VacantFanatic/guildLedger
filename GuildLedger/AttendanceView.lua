@@ -168,6 +168,7 @@ local function paintRaidRow(row, raid)
 	for _ in pairs(raid.signedUp) do
 		signed = signed + 1
 	end
+	UI.RowSelect(row, GL.RaidView.Current() == raid.id)
 	row.date:SetText(date("%m-%d %H:%M", raid.t))
 	row.title:SetText(raid.title)
 	row.present:SetText(tostring(present))
@@ -306,6 +307,11 @@ end
 
 function AttendanceView.Build(parent)
 	local panel = UI.ContentPanel(parent)
+	UI.OnSidecarChange(function()
+		if ui.empty and panel:IsShown() then
+			paint()
+		end
+	end)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(

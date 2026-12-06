@@ -786,6 +786,18 @@ function Probe.RunV5()
 		lines5[#lines5 + 1] = "open event: "
 			.. tostring(open.info.title)
 			.. (open.canEdit and " (you can edit it)" or " (read only)")
+		lines5[#lines5 + 1] = "created by: " .. tostring(open.info.invitedBy)
+		for _, inv in ipairs(open.invites) do
+			if inv.inviteIsMine then
+				lines5[#lines5 + 1] = "your invite: status "
+					.. tostring(inv.inviteStatus)
+					.. ", role "
+					.. tostring(inv.modStatus)
+			end
+		end
+		local can, why = GL.Schedule.CanEditOpen(open)
+		lines5[#lines5 + 1] = "addon verdict: "
+			.. (can and "can edit" or ("cannot edit: " .. why))
 	else
 		lines5[#lines5 + 1] =
 			"no event is open (open one in the sign-up panel, then run again)"
