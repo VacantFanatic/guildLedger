@@ -319,12 +319,46 @@ local function reread()
 		state.data = data
 		rebuild()
 		update()
+		if state.model and state.model.mine then
+			Schedule.ConfirmResponse(state.model.mine.group)
+		end
 	end
 end
 
 local function respond(kind)
-	local ok, err = Schedule.Respond(kind)
-	state.message = ok and "Answer sent. Waiting for the game..." or err
+	local group
+	for _, answer in ipairs(ANSWERS) do
+		if answer.kind == kind then
+			group = answer.group
+		end
+	end
+	state.message = "Answer sent. Waiting for the game..."
+	local ok, err = Schedule.TrackResponse(
+		state.eventId,
+		kind,
+		group,
+		function(status, data)
+			if status == "reopened" then
+				data.event = state.data and state.data.event
+				state.data = data
+				rebuild()
+				update()
+				return
+			end
+			if status == "saved" then
+				local mine = state.model and state.model.mine
+				state.message = "Answer saved: "
+					.. (mine and mine.statusText or "done")
+			else
+				state.message =
+					"The game did not accept your new answer. Change it in the game calendar, then press Refresh."
+			end
+			paint()
+		end
+	)
+	if not ok then
+		state.message = err
+	end
 	paint()
 end
 

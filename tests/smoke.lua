@@ -2914,6 +2914,76 @@ function RunSignupTests()
 		cal.removed == nil and not su.confirm:Pending("delete"),
 		"without edit rights Delete does nothing"
 	)
+	-- changing an answer after answering (the game can ignore a second answer
+	-- on a stale event, so the panel reopens it and answers again)
+	cal.canEdit = true
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	local savedAnswers = {}
+	for _, name in ipairs({
+		"EventSignUp",
+		"EventTentative",
+		"EventDecline",
+		"CloseEvent",
+	}) do
+		savedAnswers[name] = C_Calendar[name]
+	end
+	local fresh, answeredOnce = true, false
+	local codes = { signup = 3, tentative = 8, decline = 2 }
+	local function gameAnswer(kind)
+		return function()
+			if answeredOnce and not fresh then
+				return
+			end
+			answeredOnce, fresh = true, false
+			cal.invites[1].inviteStatus = codes[kind]
+			S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_INVITE_LIST")
+		end
+	end
+	C_Calendar.EventSignUp = gameAnswer("signup")
+	C_Calendar.EventTentative = gameAnswer("tentative")
+	C_Calendar.EventDecline = gameAnswer("decline")
+	C_Calendar.CloseEvent = function()
+		fresh = true
+	end
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	SU.Respond("tentative")
+	check(
+		su.model.mine.group == "maybe"
+			and su.message:find("Answer saved", 1, true),
+		"a first answer is confirmed once the game shows it"
+	)
+	SU.Respond("signup")
+	check(
+		su.model.mine.group == "maybe" and su.message:find("Waiting", 1, true),
+		"a second answer the game ignores is still waiting"
+	)
+	clock = clock + 5
+	S.CheckResponding()
+	S.OnOpenEvent()
+	check(
+		su.model.mine.group == "yes"
+			and su.message:find("Answer saved", 1, true),
+		"the panel reopens the event and the changed answer sticks"
+	)
+	C_Calendar.EventDecline = function() end
+	SU.Respond("decline")
+	clock = clock + 5
+	S.CheckResponding()
+	S.OnOpenEvent()
+	clock = clock + 5
+	S.CheckResponding()
+	check(
+		su.message:find("did not accept", 1, true)
+			and GuildLedgerDB.schedule.lastRespond.status == "failed",
+		"an answer the game never takes is reported and saved for diagnosis"
+	)
+	for name, fn in pairs(savedAnswers) do
+		C_Calendar[name] = fn
+	end
+	GuildLedgerSignups:Hide()
+
 	-- editing an event
 	local SV = ns.ScheduleView
 	local savedCal = {}

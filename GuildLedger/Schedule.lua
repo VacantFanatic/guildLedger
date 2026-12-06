@@ -901,6 +901,80 @@ local RESPONSES = {
 
 -- Answers the open event for the current player. kind: "signup",
 -- "tentative" or "decline". Call from a click handler.
+local RESPOND_WAIT = 4
+local responding
+
+-- Sends an answer and watches that the game really shows it. onDone(status,
+-- data) runs with "saved" once your invite shows the answer, "reopened"
+-- (and the event's fresh data) when we had to reopen a stale event and
+-- answer again, or "failed" when the game never took it. Returns true, or
+-- false and a message.
+function Schedule.TrackResponse(eventId, kind, group, onDone)
+	responding = {
+		id = eventId,
+		kind = kind,
+		group = group,
+		since = GetTime(),
+		tries = 0,
+		onDone = onDone,
+	}
+	local ok, err = Schedule.Respond(kind)
+	if not ok then
+		responding = nil
+		return false, err
+	end
+	return true
+end
+
+local function finishResponse(status)
+	local r = responding
+	responding = nil
+	if GL.db and GL.db.schedule then
+		GL.db.schedule.lastRespond =
+			{ at = time(), kind = r.kind, status = status, tries = r.tries }
+	end
+	r.onDone(status)
+end
+
+-- The open event shows our answer: `group` is yes, maybe or no.
+function Schedule.ConfirmResponse(group)
+	if responding and responding.group == group then
+		finishResponse("saved")
+	end
+end
+
+-- Called regularly. The first time an answer is not shown in time, the
+-- event is reopened (a stale open event can ignore a changed answer) and
+-- the answer sent again; the second time it is reported as failed.
+function Schedule.CheckResponding()
+	local r = responding
+	if not r or GetTime() - r.since <= RESPOND_WAIT then
+		return
+	end
+	if r.tries >= 1 then
+		finishResponse("failed")
+		return
+	end
+	r.tries = 1
+	r.since = GetTime()
+	Schedule.CloseOpenEvent()
+	Schedule.LoadEvent(r.id, function(data)
+		if responding ~= r then
+			return
+		end
+		if not data then
+			finishResponse("failed")
+			return
+		end
+		r.since = GetTime()
+		r.onDone("reopened", data)
+		local ok = Schedule.Respond(r.kind)
+		if not ok then
+			finishResponse("failed")
+		end
+	end)
+end
+
 function Schedule.Respond(kind)
 	local name = RESPONSES[kind]
 	local fn = name and C_Calendar and C_Calendar[name]
@@ -1197,6 +1271,7 @@ function Schedule.Init()
 			sinceLoad = 0
 			Schedule.CheckLoading()
 			Schedule.CheckRemoving()
+			Schedule.CheckResponding()
 		end
 		if sinceTick >= TICK_SECONDS then
 			sinceTick = 0

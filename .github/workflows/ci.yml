@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  format:
+    name: Formatting (StyLua)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: latest
+          args: --check .
+
+  lint:
+    name: Lint (luacheck)
+    runs-on: ubuntu-latest
+    # Advisory until the first clean run on this branch is confirmed.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lunarmodules/luacheck@v1
+        with:
+          args: GuildLedger
+
+  test:
+    name: Tests (fengari)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Addon loads (TOC lists every file)
+        run: |
+          missing=0
+          for f in GuildLedger/*.lua; do
+            grep -qx "$(basename "$f")" GuildLedger/GuildLedger.toc || { echo "not in .toc: $f"; missing=1; }
+          done
+          exit $missing
