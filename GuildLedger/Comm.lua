@@ -9,6 +9,17 @@ GL.Comm = Comm
 Comm.MAX = 250
 Comm.SEP = "~"
 local OUTBOX_INTERVAL = 0.3
+local COMBAT_INTERVAL = 1.2
+local WARMUP = 5
+
+-- Seconds between sends, or nil to hold off. Sending slows in combat and
+-- waits a few seconds after a loading screen, when the client is busy.
+function Comm.Interval(inCombat, sinceWorld)
+	if sinceWorld < WARMUP then
+		return nil
+	end
+	return inCombat and COMBAT_INTERVAL or OUTBOX_INTERVAL
+end
 
 local function esc(value)
 	return (
@@ -57,6 +68,7 @@ function Comm.New(prefix)
 	local handlers = {}
 	local outbox = {}
 	local status = "ready"
+	local peers = {}
 
 	function ch.On(kind, fn)
 		handlers[kind] = fn
@@ -67,10 +79,27 @@ function Comm.New(prefix)
 			return
 		end
 		local fields = Comm.Unpack(text)
+		if type(sender) == "string" then
+			local who = sender:match("^[^-]+")
+			if who and who ~= UnitName("player") then
+				peers[who] = math.max(peers[who] or 0, time())
+			end
+		end
 		local fn = handlers[fields[1]]
 		if fn then
 			fn(fields, sender, now)
 		end
+	end
+
+	-- How many other players sent something in the last `seconds`.
+	function ch.Peers(seconds)
+		local n = 0
+		for _, seen in pairs(peers) do
+			if time() - seen <= seconds then
+				n = n + 1
+			end
+		end
+		return n
 	end
 
 	function ch.Pending()
@@ -129,18 +158,25 @@ function Comm.New(prefix)
 			pcall(RegisterAddonMessagePrefix, prefix)
 		end
 		local frame = CreateFrame("Frame")
+		local since, world = 0, 99
 		frame:RegisterEvent("CHAT_MSG_ADDON")
-		frame:SetScript("OnEvent", function(_, _, p, text, channel, sender)
-			if p == prefix and channel == "GUILD" then
+		frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+		frame:SetScript("OnEvent", function(_, event, p, text, channel, sender)
+			if event == "PLAYER_ENTERING_WORLD" then
+				world = 0
+			elseif p == prefix and channel == "GUILD" then
 				ch.Handle(text, sender)
 			end
 		end)
-		local since = 0
 		frame:SetScript(
 			"OnUpdate",
 			GL.Perf.Wrap(prefix .. " tick", function(_, elapsed)
-				since = since + elapsed
-				if since >= OUTBOX_INTERVAL then
+				since, world = since + elapsed, world + elapsed
+				local wait = Comm.Interval(
+					InCombatLockdown and InCombatLockdown() or false,
+					world
+				)
+				if wait and since >= wait then
 					since = 0
 					ch.Pump()
 				end

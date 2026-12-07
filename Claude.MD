@@ -185,3 +185,29 @@ The Market tab has three views: Craft and sell, Bank items, Watchlist.
 Item-scan calls and event are not yet confirmed on Forever; if Bank items
 stays empty after opening the bank, run `/glprobe6` and send the output.
 The repo icon is `assets/icon.png` (400x400).
+
+## Ideas from other guild addons (0.26.0)
+
+- **Whispers** (`Util.OpenWhisper`): on Forever an addon that opens the chat
+  box taints it and the whisper is blocked, so when `ChatFrameUtil` exists the
+  name is printed as a clickable `|Hplayer|h` link ("link"); older clients use
+  `ChatFrame_OpenChat`. Never call `C_GuildInfo.GetMOTD/SetMOTD/SetNote`:
+  Forever blocks them and `pcall` cannot stop it.
+- **Trade link** (`Craft.TradeLink/ViewProfession`): `trade:<guid>:<spell>:<skill>`
+  through `SetItemRef` opens a guildmate's profession window (English
+  profession names only; the server decides). Crafting menu: "View X's Alchemy"
+  for online crafters.
+- **Recipe filters**: `Craft.RecipeRows(online, search, prof, {binding, rarity})`;
+  binding hidebop (default) / all / boe / bop / unknown, minimum quality;
+  uncached items stay visible. Remembered in `db.ui.craft`.
+- **Shared reagents**: message `T` (key, "id:n,..."): sent when my own scan
+  reads or changes a recipe's reagents; accepted from guild members only for a
+  recipe someone has, 1-8 reagents, never replacing what is held. Crafting menu
+  "Materials and what I carry" shows have/need; Market ideas now cover every
+  recipe whose reagents anyone has scanned.
+- **Bank**: clicking a member in the Overview opens the log filtered to them.
+- **Peers**: `H` beacon every 10 minutes; `ch.Peers(s)`; the window header pill
+  ("N other ledgers online") opens the troubleshooting report.
+- **Send pacing**: `Comm.Interval`: 0.3 s, 1.2 s in combat, held for 5 s after a
+  loading screen.
+- `.toc`: `IconTexture`, `Category: Guild` (the addon list entry already existed).

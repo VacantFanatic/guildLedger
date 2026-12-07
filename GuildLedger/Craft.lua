@@ -44,6 +44,9 @@ function Craft.ResetSync()
 	pendingSend, recentSent, asked, assembling = {}, {}, {}, {}
 end
 
+local PEER_SECONDS = 900
+local HELLO_EVERY = 600
+
 local function store()
 	GL.db.crafting = GL.db.crafting or { members = {}, names = {} }
 	return GL.db.crafting
@@ -165,6 +168,33 @@ function Craft.ScanOwn(at)
 		{ skill = rec.skill, max = rec.max, recipes = recipes, at = rec.at }
 	events.fire()
 	return rec
+end
+
+-- Spell and skill-line ids the game's trade link needs, by profession name.
+local TRADE = {
+	Alchemy = { 2259, 171 },
+	Blacksmithing = { 2018, 164 },
+	Enchanting = { 7411, 333 },
+	Engineering = { 4036, 202 },
+	Leatherworking = { 2108, 165 },
+	Tailoring = { 3908, 197 },
+	Cooking = { 2550, 185 },
+	["First Aid"] = { 3273, 129 },
+}
+
+-- The link that opens a guildmate's own profession window, or nil.
+function Craft.TradeLink(guid, prof)
+	local t = TRADE[prof]
+	return t and guid and ("trade:%s:%d:%d"):format(guid, t[1], t[2]) or nil
+end
+
+-- Asks the game to open it. The server decides whether it is served.
+function Craft.ViewProfession(guid, prof)
+	local link = Craft.TradeLink(guid, prof)
+	if not (link and type(SetItemRef) == "function") then
+		return false
+	end
+	return pcall(SetItemRef, link, "[" .. prof .. "]", "LeftButton")
 end
 
 -- Keeps a received record when it is newer than the one held. Only guild
@@ -654,7 +684,38 @@ end
 
 -- One row per recipe: { key, name, prof, crafters, count, online }.
 -- online: { [guid] = true }. Crafters list online ones first, then by skill.
-function Craft.RecipeRows(online, search, onlyProf)
+-- Quality and binding of an item (bind: 0 none, 1 pickup, 2 equip, 3 use,
+-- 4 quest), or nil while the game has not cached it.
+function Craft.ItemFacts(key)
+	local fn = key > 0 and ((C_Item and C_Item.GetItemInfo) or GetItemInfo)
+	if not fn then
+		return nil
+	end
+	local ok, _, _, quality, _, _, _, _, _, _, _, _, _, _, bind = pcall(fn, key)
+	if ok and type(quality) == "number" then
+		return quality, bind
+	end
+	return nil
+end
+
+local function passes(row, opts)
+	local quality, bind = Craft.ItemFacts(row.key)
+	local want = opts.binding
+	if want == "hidebop" and bind == 1 then
+		return false
+	elseif want == "boe" and bind ~= 2 then
+		return false
+	elseif want == "bop" and bind ~= 1 then
+		return false
+	elseif want == "unknown" and bind ~= nil then
+		return false
+	end
+	return not (opts.rarity and quality and quality < opts.rarity)
+end
+
+-- opts (optional): binding ("hidebop", "all", "boe", "bop", "unknown") and
+-- rarity (minimum quality).
+function Craft.RecipeRows(online, search, onlyProf, opts)
 	local byKey, order = {}, {}
 	for guid, m in pairs(store().members) do
 		local member = GL.db.members[guid]
@@ -696,9 +757,11 @@ function Craft.RecipeRows(online, search, onlyProf)
 			return a.name < b.name
 		end)
 		if
-			needle == ""
-			or row.name:lower():find(needle, 1, true)
-			or row.prof:lower():find(needle, 1, true)
+			(
+				needle == ""
+				or row.name:lower():find(needle, 1, true)
+				or row.prof:lower():find(needle, 1, true)
+			) and (not opts or passes(row, opts))
 		then
 			out[#out + 1] = row
 		end
@@ -744,6 +807,37 @@ function Craft.Coverage()
 	return out
 end
 
+-- True when any member's recipe list holds this key.
+function Craft.KnownKey(key)
+	for _, m in pairs(store().members) do
+		for _, rec in pairs(m.profs) do
+			for _, k in ipairs(rec.recipes) do
+				if k == key then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Others running the addon, as the header shows it.
+function Craft.PeerText()
+	local n = ch.Peers(PEER_SECONDS)
+	if n == 0 then
+		return "No other ledgers online"
+	end
+	return n == 1 and "1 other ledger online" or n .. " other ledgers online"
+end
+
+ch.On("H", function()
+	events.fire()
+end)
+
+function Craft.Hello()
+	ch.Send(Comm.Pack("H", GL.version or ""))
+end
+
 function Craft.Counts()
 	local people, keys, nPeople, nKeys = {}, {}, 0, 0
 	for guid, m in pairs(store().members) do
@@ -776,15 +870,21 @@ function Craft.Init()
 	frame:SetScript("OnEvent", function(_, event)
 		if event == "PLAYER_ENTERING_WORLD" then
 			C_Timer.After(LOGIN_DELAY, Craft.Announce)
+			C_Timer.After(LOGIN_DELAY, Craft.Hello)
 		else
 			scanDue = GetTime() + SCAN_DELAY
 		end
 	end)
-	local sinceAnnounce = 0
+	local sinceAnnounce, sinceHello = 0, 0
 	frame:SetScript(
 		"OnUpdate",
 		GL.Perf.Wrap("Craft tick", function(_, elapsed)
 			sinceAnnounce = sinceAnnounce + elapsed
+			sinceHello = sinceHello + elapsed
+			if sinceHello >= HELLO_EVERY then
+				sinceHello = 0
+				Craft.Hello()
+			end
 			if scanDue and GetTime() >= scanDue then
 				scanDue = nil
 				if Craft.ScanOwn() then

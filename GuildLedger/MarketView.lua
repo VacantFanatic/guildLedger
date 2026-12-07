@@ -257,7 +257,7 @@ function MarketView.RowMenu(r)
 		items[#items + 1] = {
 			text = "Whisper " .. c.name,
 			onClick = function()
-				ChatFrame_OpenChat("/w " .. c.name .. " ")
+				GL.Util.OpenWhisper(c.name)
 			end,
 		}
 	end

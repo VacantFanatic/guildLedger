@@ -57,3 +57,32 @@ function Util.Events()
 		end,
 	}
 end
+
+-- A clickable [Name] link to a player's whisper.
+function Util.PlayerLink(name)
+	local text = "[" .. name .. "]"
+	if type(GetPlayerLink) == "function" then
+		local ok, link = pcall(GetPlayerLink, name, text)
+		if ok and type(link) == "string" and link ~= "" then
+			return link
+		end
+	end
+	return ("|Hplayer:%s|h%s|h"):format(name, text)
+end
+
+-- Starts a whisper. On Forever an addon that opens the chat box taints it and
+-- the whisper is then blocked, so there the name goes to chat as a link and
+-- the player clicks it. Returns true (chat box opened), "link" or false.
+function Util.OpenWhisper(name)
+	if type(ChatFrameUtil) == "table" then
+		GL.Print("Click " .. Util.PlayerLink(name) .. " to whisper them.")
+		return "link"
+	end
+	if
+		type(ChatFrame_OpenChat) == "function"
+		and pcall(ChatFrame_OpenChat, "/w " .. name .. " ")
+	then
+		return true
+	end
+	return false
+end

@@ -198,6 +198,15 @@ function BankView.SetSearch(text)
 	refresh()
 end
 
+-- Opens the log filtered to one member.
+function BankView.ShowMember(name)
+	if ui.search then
+		ui.search:SetText(name)
+	end
+	state.mode = "log"
+	BankView.SetSearch(name)
+end
+
 function BankView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 	ui.tabs = UI.MakeStatRow(
@@ -243,6 +252,10 @@ function BankView.Build(parent)
 		headerY = -76,
 		ruleY = -92,
 		onClick = function(r)
+			if state.mode == "overview" and r.name then
+				BankView.ShowMember(r.name)
+				return
+			end
 			local items = BankView.RowMenu(r)
 			if #items > 0 then
 				UI.OpenMenu(items)

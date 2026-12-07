@@ -210,6 +210,22 @@ local function build()
 	end)
 	gear:SetScript("OnLeave", UI.HideTooltip)
 
+	-- who else has the addon; a click opens the troubleshooting report
+	frame.pill = UI.MakeButton(frame, 170, function()
+		GL.Report.Open()
+	end, 22)
+	frame.pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -12)
+	frame.pill:SetScript("OnEnter", function(self)
+		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
+			{ "Other players running GuildLedger" },
+			{ "Click for the troubleshooting report." },
+		})
+	end)
+	frame.pill:SetScript("OnLeave", UI.HideTooltip)
+	GL.Craft.Subscribe(function()
+		frame.pill:SetText(GL.Craft.PeerText())
+	end)
+
 	panels.overview = GL.OverviewView.Build(frame)
 	panels.activity = GL.ActivityView.Build(frame)
 	panels.roster = GL.RosterView.Build(frame)
@@ -237,6 +253,7 @@ end
 function Window.Refresh()
 	if frame then
 		GL.Settings.Apply()
+		frame.pill:SetText(GL.Craft.PeerText())
 		layoutTabs()
 		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 		GL.ScheduleView.ApplyPermissions()
@@ -254,6 +271,10 @@ function Window.OpenTab(key)
 		frame:Show()
 	end
 	Window.Refresh()
+end
+
+function Window.IsShown()
+	return frame ~= nil and frame:IsShown()
 end
 
 function Window.Toggle()

@@ -3,6 +3,7 @@
 local _, GL = ...
 
 local Prices = GL.Prices
+local Comm = GL.Comm
 local Craft = GL.Craft
 
 local Market = {}
@@ -15,6 +16,60 @@ local function mats()
 	s.mats = s.mats or {}
 	return s.mats
 end
+
+local ch = Craft.Channel()
+local MAX_REAGENTS = 8
+
+local function sameMats(a, b)
+	if not (a and b) or #a ~= #b then
+		return false
+	end
+	for i, m in ipairs(a) do
+		if m.id ~= b[i].id or m.n ~= b[i].n then
+			return false
+		end
+	end
+	return true
+end
+
+-- What a recipe needs, as { { id, n } }, or nil when it is not known.
+function Market.Mats(key)
+	return mats()[tostring(key)]
+end
+
+local function share(key, list)
+	local parts = {}
+	for _, m in ipairs(list) do
+		parts[#parts + 1] = m.id .. ":" .. m.n
+	end
+	ch.Send(Comm.Pack("T", key, table.concat(parts, ",")))
+end
+
+-- "2000:4,2001:2" to a list, or nil when anything in it is out of range.
+local function parseMats(text)
+	local list = {}
+	for id, n in tostring(text):gmatch("(%d+):(%d+)") do
+		id, n = tonumber(id), tonumber(n)
+		if id < 1 or id > 1e8 or n < 1 or n > 999 then
+			return nil
+		end
+		list[#list + 1] = { id = id, n = n }
+	end
+	return #list > 0 and #list <= MAX_REAGENTS and list or nil
+end
+
+-- A guildmate's reagents for a recipe someone in the guild can make. What I
+-- read myself, or already hold, is never replaced.
+ch.On("T", function(f, sender)
+	local key = tonumber(f[2])
+	local list = key and key > 0 and parseMats(f[3])
+	if not (list and Craft.GuidOf(sender) and Craft.KnownKey(key)) then
+		return
+	end
+	if not Market.Mats(key) then
+		mats()[tostring(key)] = list
+	end
+end)
 
 -- Stores what the recipe needs, under the item it makes. Returns whether
 -- anything was read.
@@ -37,7 +92,10 @@ function Market.ReadMats(recipeID, key)
 	if #list == 0 then
 		return false
 	end
-	mats()[tostring(key)] = list
+	if not sameMats(Market.Mats(key), list) then
+		mats()[tostring(key)] = list
+		share(key, list)
+	end
 	return true
 end
 

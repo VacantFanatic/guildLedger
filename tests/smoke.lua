@@ -4075,6 +4075,7 @@ RunArea("market")
 RunArea("marketview")
 RunArea("bankitems")
 RunArea("watch")
+RunArea("ideas")
 
 RunArea("review")
 
