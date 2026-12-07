@@ -140,6 +140,9 @@ function Craft.ScanOwn(at)
 			local link = T.GetRecipeItemLink and T.GetRecipeItemLink(id)
 			local key = Craft.ParseItemID(link) or -id
 			recipes[#recipes + 1] = key
+			if key > 0 and GL.Market then
+				GL.Market.ReadMats(id, key)
+			end
 			if ri.name then
 				names[tostring(key)] = ri.name
 			end

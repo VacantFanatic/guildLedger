@@ -146,3 +146,15 @@ records at login. `BankView` gained Goals and Requests views with a New
 button (`BankView.NewKind()`), a row menu (`BankView.RowMenu`) and
 `BankForm.lua` (frame `GuildLedgerBankForm`; gold is typed in gold, stored in
 copper). Market (Auctionator) follows.
+
+## Market (0.23.0)
+
+`Market.lua` plus a Market view in the Bank & gold tab. Reagents are read
+when my own professions are scanned (`Craft.ScanOwn` calls
+`Market.ReadMats`, via `C_TradeSkillUI.GetRecipeSchematic`) and kept in
+`db.crafting.mats[itemKey]`; they are not shared, so ideas cover recipes whose
+reagents I have seen myself. `Market.Ideas()` prices each with Auctionator
+(`Prices.Auction`, vendor price as fallback for reagents): sells for, cost,
+profit after the 5% auction cut, and who can craft it. A row click offers a
+whisper to each crafter. Without Auctionator the view says so. Not built:
+bank items worth selling, an officer watchlist.

@@ -4,6 +4,7 @@ local _, GL = ...
 
 local Bank = GL.Bank
 local Goals = GL.Goals
+local Market = GL.Market
 local Prices = GL.Prices
 local UI = GL.UI
 local T = UI.TOKENS
@@ -13,7 +14,7 @@ local BankView = {}
 GL.BankView = BankView
 
 local TAB_W, TAB_H, TAB_GAP = 110, 44, 4
-local MODES = { "overview", "log", "goals", "requests" }
+local MODES = { "overview", "log", "goals", "requests", "market" }
 
 local state = { mode = "overview", list = {}, search = "" }
 local ui = {}
@@ -31,6 +32,7 @@ local HEADERS = {
 	log = { L["When"], L["Member"], L["What"], "" },
 	goals = { L["Goal"], L["Target"], L["Progress"], L["Status"] },
 	requests = { L["Member"], L["Gold"], L["Wanted"], L["Status"] },
+	market = { L["Item"], L["Sells for"], L["Costs"], L["Profit"] },
 }
 
 local function officer()
@@ -66,6 +68,15 @@ function BankView.RowMenu(r)
 		add("Cancel the goal", function()
 			Goals.EndGoal(r.id, "cancelled")
 		end)
+	elseif state.mode == "market" then
+		for i, c in ipairs(r.crafters) do
+			if i > 8 then
+				break
+			end
+			add("Whisper " .. c.name, function()
+				ChatFrame_OpenChat("/w " .. c.name .. " ")
+			end)
+		end
 	elseif state.mode == "requests" then
 		local live = r.status == "open" or r.status == "approved"
 		if officer() and r.status == "open" then
@@ -102,6 +113,8 @@ end
 function BankView.Summary()
 	if state.mode == "goals" then
 		return L["Progress is gold added to the bank since each goal began."]
+	elseif state.mode == "market" then
+		return Market.Summary()
 	elseif state.mode == "requests" then
 		return string.format("%d waiting for the bank.", Goals.OpenRequests())
 	end
@@ -137,6 +150,12 @@ local function fill(row, r)
 		)
 		c.c4:SetText(goalStatus(r))
 		UI.SetColor(c.c4, r.reached and T.success or T.textMuted)
+	elseif state.mode == "market" then
+		c.c1:SetText(r.name)
+		c.c2:SetText(Prices.Money(r.sell))
+		c.c3:SetText(Prices.Money(r.cost))
+		c.c4:SetText(signed(r.profit))
+		UI.SetColor(c.c4, r.profit > 0 and T.success or T.danger)
 	elseif state.mode == "requests" then
 		c.c1:SetText(r.requesterName)
 		c.c2:SetText(r.gold > 0 and Prices.Money(r.gold) or "-")
@@ -156,6 +175,7 @@ local function paint()
 	ui.tabs[2].number:SetText(tostring(#Bank.LogRows("")))
 	ui.tabs[3].number:SetText(tostring(Goals.ActiveGoals()))
 	ui.tabs[4].number:SetText(tostring(Goals.OpenRequests()))
+	ui.tabs[5].number:SetText(tostring(Market.Count()))
 	for i, mode in ipairs(MODES) do
 		UI.SetButtonActive(ui.tabs[i], mode == state.mode)
 	end
@@ -169,6 +189,10 @@ local function paint()
 	if kind then
 		ui.new:SetText(kind == "goal" and "New goal" or "New request")
 	end
+	ui.empty:SetText(
+		state.mode == "market" and Market.Summary()
+			or L["Nothing here yet. Open the guild bank and this fills in."]
+	)
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(BankView.Summary())
 end
@@ -180,6 +204,8 @@ local function refresh()
 		state.list = Goals.Goals()
 	elseif state.mode == "requests" then
 		state.list = Goals.Requests()
+	elseif state.mode == "market" then
+		state.list = Market.Ideas()
 	else
 		state.list = Bank.Contributors()
 	end
@@ -207,6 +233,7 @@ function BankView.Build(parent)
 			{ label = L["Log"], colour = T.text },
 			{ label = L["Goals"], colour = T.text },
 			{ label = L["Requests"], colour = T.accent },
+			{ label = L["Market"], colour = T.success },
 		},
 		TAB_W,
 		TAB_H,
