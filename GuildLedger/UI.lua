@@ -274,7 +274,7 @@ end
 -- Returns a table object: tbl:Paint(list, fill) shows list[offset + i] in
 -- the visible rows by calling fill(row, rec) (row.cells[key] are the font
 -- strings); tbl.offset, tbl:Visible(), tbl:Relayout(), tbl.onScroll.
-function UI.MakeTable(panel, spec)
+function UI.MakeTable(panel, spec) -- fnsize: allow
 	local tbl = { offset = 0, spec = spec, rows = {}, headers = {}, list = {} }
 	local base = spec.base or UI.CONTENT_W
 	local rowH = spec.rowHeight

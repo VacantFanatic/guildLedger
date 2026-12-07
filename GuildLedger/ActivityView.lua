@@ -169,7 +169,7 @@ local function small(panel, template)
 	return fs
 end
 
-function ActivityView.Build(parent)
+function ActivityView.Build(parent) -- fnsize: allow
 	local panel = UI.ContentPanel(parent)
 
 	local head = small(panel, "GameFontNormalSmall")

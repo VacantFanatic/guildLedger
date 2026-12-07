@@ -595,7 +595,7 @@ local function requestRoster()
 	end
 end
 
-function View.Build(parent)
+function View.Build(parent) -- fnsize: allow
 	loadState()
 	local panel = UI.ContentPanel(parent)
 	UI.OnSidecarChange(function()

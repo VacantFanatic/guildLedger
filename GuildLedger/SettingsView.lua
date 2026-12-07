@@ -188,7 +188,7 @@ function SettingsView.LoadFile()
 	paint()
 end
 
-local function build()
+local function build() -- fnsize: allow
 	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
 		minW = 380,
 		minH = 420,

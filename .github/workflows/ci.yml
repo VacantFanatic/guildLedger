@@ -36,6 +36,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Functions stay under 150 lines
+        run: node scripts/fnsize.js 150
       - name: .toc names the addon compartment handlers
         run: |
           for k in AddonCompartmentFunc:GuildLedger_OnAddonCompartmentClick \

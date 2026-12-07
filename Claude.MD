@@ -19,3 +19,7 @@ Plan: see `docs/PLAN.md`. Status: 0.1.0 has the launcher, roster, alt linking, c
 lint job is blocking. Declare new WoW API names in `read_globals`; use
 `-- luacheck: ignore <code>` only with a reason. Avoid shadowing and unused
 variables.
+
+Function size: `node scripts/fnsize.js 150` (CI step) fails on functions over
+150 lines. Existing large builders are marked `-- fnsize: allow`; split them
+when next touched and never add new exemptions.
