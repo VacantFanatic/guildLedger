@@ -12,7 +12,7 @@ local CraftView = {}
 GL.CraftView = CraftView
 
 local TAB_W, TAB_H, TAB_GAP = 110, 44, 4
-local MODES = { "recipes", "coverage" }
+local MODES = { "recipes", "coverage", "requests" }
 
 local state = { mode = "recipes", list = {}, search = "" }
 local ui = {}
@@ -35,6 +35,7 @@ local COLUMNS = {
 local HEADERS = {
 	recipes = { L["Recipe"], L["Profession"], L["Crafters"], L["Sells for"] },
 	coverage = { L["Profession"], L["Crafters"], L["Top skill"], L["Status"] },
+	requests = { L["Item"], L["Asked by"], L["Status"], L["Materials"] },
 }
 
 local STATUS = {
@@ -72,9 +73,23 @@ local function sellsText(r)
 	return price and Prices.Money(price) or "-"
 end
 
+local function requestStatus(r)
+	if r.status == "claimed" then
+		return "Claimed by " .. (r.claimerName or "?")
+	end
+	return r.status:sub(1, 1):upper() .. r.status:sub(2)
+end
+
 local function fill(row, r)
 	local c = row.cells
-	if state.mode == "recipes" then
+	if state.mode == "requests" then
+		c.c1:SetText(r.itemName)
+		c.c2:SetText(r.requesterName)
+		c.c3:SetText(requestStatus(r))
+		c.c4:SetText(r.mats and "Brings materials" or "Needs materials")
+		UI.SetColor(c.c3, r.status == "open" and T.accent or T.textMuted)
+		UI.SetColor(c.c4, T.textMuted)
+	elseif state.mode == "recipes" then
 		c.c1:SetText(r.name)
 		c.c2:SetText(r.prof)
 		c.c3:SetText(crafterText(r))
@@ -94,6 +109,7 @@ local function paint()
 	local counts = Craft.Counts()
 	ui.tabs[1].number:SetText(tostring(counts.recipes))
 	ui.tabs[2].number:SetText(tostring(#Craft.Coverage()))
+	ui.tabs[3].number:SetText(tostring(Craft.OpenCount()))
 	for i, mode in ipairs(MODES) do
 		UI.SetButtonActive(ui.tabs[i], mode == state.mode)
 	end
@@ -123,6 +139,8 @@ end
 local function refresh()
 	if state.mode == "recipes" then
 		state.list = Craft.RecipeRows(onlineMap(), state.search)
+	elseif state.mode == "requests" then
+		state.list = Craft.Requests()
 	else
 		state.list = Craft.Coverage()
 	end
@@ -141,12 +159,68 @@ function CraftView.SetSearch(text)
 	refresh()
 end
 
--- Clicking a recipe: a menu of the people who can make it, to whisper.
+local function whisper(name)
+	if ChatFrame_OpenChat then
+		ChatFrame_OpenChat("/w " .. name .. " ")
+	end
+end
+
+-- Clicking a request: what I may do with it, and a whisper to the asker.
+function CraftView.RequestMenu(r)
+	local items = {}
+	local function add(text, fn)
+		items[#items + 1] = { text = text, onClick = fn }
+	end
+	if r.status == "open" and not r.mine then
+		add("Claim: I will make it", function()
+			Craft.Claim(r.id)
+		end)
+	end
+	local active = r.status == "open" or r.status == "claimed"
+	if active and (r.mine or r.claimedByMe) then
+		add("Done: it was handed over", function()
+			Craft.Complete(r.id)
+		end)
+	end
+	if active and (r.mine or GL.Polls.IsOfficer(UnitGUID("player"))) then
+		add("Cancel the request", function()
+			Craft.Cancel(r.id)
+		end)
+	end
+	if not r.mine then
+		add("Whisper " .. r.requesterName, function()
+			whisper(r.requesterName)
+		end)
+	end
+	return items
+end
+
+-- Clicking a recipe: ask for it, or a menu of the people who can make it.
 function CraftView.OpenCrafters(r)
+	if state.mode == "requests" and r then
+		local items = CraftView.RequestMenu(r)
+		if #items > 0 then
+			UI.OpenMenu(items)
+		end
+		return
+	end
 	if state.mode ~= "recipes" or not r then
 		return
 	end
-	local items = {}
+	local items = {
+		{
+			text = "Request this: I bring materials",
+			onClick = function()
+				Craft.CreateRequest(r.key, true)
+			end,
+		},
+		{
+			text = "Request this: I need materials",
+			onClick = function()
+				Craft.CreateRequest(r.key, false)
+			end,
+		},
+	}
 	for _, who in ipairs(r.crafters) do
 		items[#items + 1] = {
 			text = string.format(
@@ -156,9 +230,7 @@ function CraftView.OpenCrafters(r)
 				who.online and "" or " - offline"
 			),
 			onClick = function()
-				if ChatFrame_OpenChat then
-					ChatFrame_OpenChat("/w " .. who.name .. " ")
-				end
+				whisper(who.name)
 			end,
 		}
 	end
@@ -174,6 +246,7 @@ function CraftView.Build(parent)
 		{
 			{ label = L["Recipes"], colour = T.text },
 			{ label = L["Coverage"], colour = T.text },
+			{ label = L["Requests"], colour = T.accent },
 		},
 		TAB_W,
 		TAB_H,

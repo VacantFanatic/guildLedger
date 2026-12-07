@@ -9,6 +9,9 @@
 --   V guid prof at              "this is what I have" (my own, hourly)
 --   N guid prof at              "I lack this or have an older one"
 --   R guid prof skill max at i n list   the recipe list, chunk i of n
+--   Q id key by mats status claimedBy at   a craft request
+-- Requests: db.crafting.requests[id], status open -> claimed -> done, or
+-- cancelled; the newest `at` wins, and who may make each change is checked.
 local _, GL = ...
 
 local Comm = GL.Comm
@@ -258,14 +261,18 @@ function Craft.Chunks(guid, prof, rec)
 	return out
 end
 
+local resendMine
+
 -- Tells the guild what I have. Called after a scan, at login and hourly.
 function Craft.Announce()
 	local me = myGuid()
 	local member = me and store().members[me]
-	if not (member and sharing()) then
+	if not sharing() then
 		return
 	end
-	for prof, rec in pairs(member.profs) do
+	Craft.PruneRequests()
+	resendMine()
+	for prof, rec in pairs(member and member.profs or {}) do
 		ch.Send(Comm.Pack("V", me, prof, rec.at))
 	end
 end
@@ -363,6 +370,260 @@ function Craft.Tick(at)
 				end
 				recentSent[key] = at
 			end
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Requests
+------------------------------------------------------------------------
+
+local REQUEST_DAYS, FINISHED_DAYS = 14, 3
+local STATUSES = { open = true, claimed = true, done = true, cancelled = true }
+
+local function reqs()
+	local s = store()
+	s.requests = s.requests or {}
+	return s.requests
+end
+
+local function sendRequest(r)
+	ch.Send(
+		Comm.Pack(
+			"Q",
+			r.id,
+			r.key,
+			r.by,
+			r.mats and 1 or 0,
+			r.status,
+			r.claimedBy or "",
+			r.at
+		)
+	)
+end
+
+local function memberName(guid)
+	local m = GL.db.members[guid]
+	return m and m.name or "?"
+end
+
+local function isOfficer(guid)
+	return guid ~= nil and GL.Polls.IsOfficer(guid) or false
+end
+
+-- "Name-Realm" or "Name" to a member's guid.
+local function guidOf(sender)
+	if not sender then
+		return nil
+	end
+	local name = sender:match("^[^-]+"):lower()
+	for guid, m in pairs(GL.db.members) do
+		if m.name and m.name:lower() == name then
+			return guid
+		end
+	end
+end
+
+local function iHold(key)
+	local mine = store().members[myGuid() or ""]
+	if not mine then
+		return false
+	end
+	for _, rec in pairs(mine.profs) do
+		for _, k in ipairs(rec.recipes) do
+			if k == key then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Craft.CreateRequest(key, mats, at)
+	local me = myGuid()
+	if not (me and type(key) == "number") then
+		return nil
+	end
+	local s = store()
+	s.reqSeq = (s.reqSeq or 0) + 1
+	local r = {
+		id = s.reqSeq .. "@" .. me,
+		key = key,
+		by = me,
+		mats = mats and true or false,
+		status = "open",
+		claimedBy = "",
+		at = at or now(),
+	}
+	reqs()[r.id] = r
+	sendRequest(r)
+	events.fire()
+	return r
+end
+
+local function change(id, status, claimedBy, at, allowed)
+	local r = reqs()[id]
+	if not (r and allowed(r)) then
+		return false
+	end
+	r.status = status
+	r.claimedBy = claimedBy or r.claimedBy
+	r.at = math.max(at or now(), r.at + 1)
+	sendRequest(r)
+	events.fire()
+	return true
+end
+
+function Craft.Claim(id, at)
+	local me = myGuid()
+	return change(id, "claimed", me, at, function(r)
+		return r.status == "open" and r.by ~= me
+	end)
+end
+
+function Craft.Complete(id, at)
+	local me = myGuid()
+	return change(id, "done", nil, at, function(r)
+		return (r.status == "open" or r.status == "claimed")
+			and (r.by == me or r.claimedBy == me or isOfficer(me))
+	end)
+end
+
+function Craft.Cancel(id, at)
+	local me = myGuid()
+	return change(id, "cancelled", nil, at, function(r)
+		return (r.status == "open" or r.status == "claimed")
+			and (r.by == me or isOfficer(me))
+	end)
+end
+
+-- May `sender` (a member guid) make this change to the request?
+local function authorised(r, existing, sender)
+	if r.status == "open" then
+		return existing == nil and sender == r.by
+	elseif r.status == "claimed" then
+		return sender ~= nil and sender == r.claimedBy and sender ~= r.by
+	end
+	local claimed = existing and existing.claimedBy or r.claimedBy
+	if r.status == "done" then
+		return sender == r.by or sender == claimed or isOfficer(sender)
+	end
+	return sender == r.by or isOfficer(sender)
+end
+
+local function announceRequest(r)
+	local me = myGuid()
+	if r.status == "open" and r.by ~= me and iHold(r.key) then
+		GL.Print(
+			string.format(
+				"%s asked for %s. Open the Crafting tab to claim it.",
+				memberName(r.by),
+				Craft.RecipeName(r.key)
+			)
+		)
+	elseif r.status == "claimed" and r.by == me and r.claimedBy ~= me then
+		GL.Print(
+			string.format(
+				"%s will make your %s.",
+				memberName(r.claimedBy),
+				Craft.RecipeName(r.key)
+			)
+		)
+	end
+end
+
+ch.On("Q", function(f, sender)
+	local id, key, by = f[2], tonumber(f[3]), f[4]
+	local status, claimed, stamp = f[6], f[7] or "", tonumber(f[8])
+	if not (id and key and by and stamp and STATUSES[status]) then
+		return
+	end
+	if not GL.db.members[by] or stamp > now() + 300 then
+		return
+	end
+	local existing = reqs()[id]
+	if existing and existing.at >= stamp then
+		return
+	end
+	local r = {
+		id = id,
+		key = key,
+		by = by,
+		mats = f[5] == "1",
+		status = status,
+		claimedBy = claimed,
+		at = stamp,
+	}
+	if not authorised(r, existing, guidOf(sender)) then
+		return
+	end
+	reqs()[id] = r
+	announceRequest(r)
+	events.fire()
+end)
+
+-- Open ones first (newest first), then claimed, then finished.
+function Craft.Requests()
+	local me = myGuid()
+	local rank = { open = 1, claimed = 2, done = 3, cancelled = 3 }
+	local out = {}
+	for _, r in pairs(reqs()) do
+		out[#out + 1] = {
+			id = r.id,
+			key = r.key,
+			status = r.status,
+			mats = r.mats,
+			at = r.at,
+			by = r.by,
+			claimedBy = r.claimedBy,
+			itemName = Craft.RecipeName(r.key),
+			requesterName = memberName(r.by),
+			claimerName = r.claimedBy ~= "" and memberName(r.claimedBy) or nil,
+			mine = r.by == me,
+			claimedByMe = r.claimedBy == me,
+		}
+	end
+	table.sort(out, function(a, b)
+		if rank[a.status] ~= rank[b.status] then
+			return rank[a.status] < rank[b.status]
+		end
+		return a.at > b.at
+	end)
+	return out
+end
+
+function Craft.OpenCount()
+	local n = 0
+	for _, r in pairs(reqs()) do
+		if r.status == "open" then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function Craft.PruneRequests(at)
+	at = at or now()
+	for id, r in pairs(reqs()) do
+		local age = at - r.at
+		local finished = r.status == "done" or r.status == "cancelled"
+		if
+			age > REQUEST_DAYS * 86400
+			or (finished and age > FINISHED_DAYS * 86400)
+		then
+			reqs()[id] = nil
+		end
+	end
+end
+
+-- My own open and claimed requests again, for members who missed them.
+function resendMine()
+	local me, n = myGuid(), 0
+	for _, r in pairs(reqs()) do
+		local active = r.status == "open" or r.status == "claimed"
+		if active and (r.by == me or r.claimedBy == me) and n < 10 then
+			sendRequest(r)
+			n = n + 1
 		end
 	end
 end

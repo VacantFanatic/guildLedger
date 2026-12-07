@@ -4053,6 +4053,10 @@ RunArea("craft")
 
 RunArea("craftview")
 
+RunArea("craftreq")
+
+RunArea("craftreqview")
+
 RunArea("review")
 
 RunArea("absence")

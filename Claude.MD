@@ -98,3 +98,18 @@ Phase 1 of the economy tabs; new "Economy" group in `Window.lua`.
 - Not yet: craft requests (phase 2), reagents and profit (Market phase).
 - Forever API: `/glprobe7` showed GetAllRecipeIDs returns every recipe of the
   open profession (262), so the scan filters on `learned`.
+
+## Craft requests (0.19.0)
+
+Third view of the Crafting tab. Records in `db.crafting.requests[id]`
+(`{id, key, by, mats, status, claimedBy, at}`; id is `seq@guid`), status
+open -> claimed -> done, or cancelled; message `Q`. Newest `at` wins and each
+change is authorised against the sender's member guid: only the requester
+opens, only the claimer claims (not their own), done by requester/claimer/
+officer, cancel by requester/officer (`Polls.IsOfficer`). Future-dated and
+unknown-member records are dropped. Owners resend their active requests at
+login and hourly; finished ones are pruned after 3 days, any after 14.
+Players who hold the recipe get a chat line for a new request, and the
+requester is told when it is claimed. A recipe click offers "Request this"
+(with or without materials); a request click offers Claim, Done, Cancel and
+Whisper (`CraftView.RequestMenu`).

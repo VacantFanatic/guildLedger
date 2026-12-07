@@ -49,14 +49,14 @@ ns.UI.OpenMenu = function(items)
 end
 V.OpenCrafters(V.GetState().list[1])
 check(
-	menu and #menu == 1 and menu[1].text:find("Bob", 1, true),
+	menu and #menu == 3 and menu[3].text:find("Bob", 1, true),
 	"the menu lists the crafter"
 )
 local opened
 ChatFrame_OpenChat = function(text)
 	opened = text
 end
-menu[1].onClick()
+menu[3].onClick()
 check(opened == "/w Bob ", "the menu opens a whisper")
 ChatFrame_OpenChat = nil
 ns.UI.OpenMenu = realMenu
