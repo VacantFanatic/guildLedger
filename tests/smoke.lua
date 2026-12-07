@@ -255,6 +255,8 @@ for _, f in ipairs({
 	"Locale.lua",
 	"Perf.lua",
 	"Anim.lua",
+	"Comm.lua",
+	"Prices.lua",
 	"UI.lua",
 	"Instances.lua",
 	"Alts.lua",
@@ -4042,6 +4044,8 @@ RunArea("setup")
 RunArea("extras")
 
 RunArea("settingsux")
+
+RunArea("comm")
 
 RunArea("review")
 

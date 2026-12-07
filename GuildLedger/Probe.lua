@@ -813,6 +813,51 @@ function Probe.RunV5()
 	)
 end
 
+-- Which profession, item and guild bank calls (and Auctionator) exist in
+-- this client, for the crafting and bank tabs. Saved under `probe6`.
+local ECONOMY_CALLS = {
+	"GetNumTradeSkills",
+	"GetTradeSkillInfo",
+	"GetTradeSkillLine",
+	"GetTradeSkillItemLink",
+	"GetTradeSkillNumReagents",
+	"GetTradeSkillReagentInfo",
+	"GetTradeSkillReagentItemLink",
+	"GetNumCrafts",
+	"GetCraftInfo",
+	"GetCraftItemLink",
+	"GetItemInfo",
+	"GetItemCount",
+	"GetMoney",
+	"GetGuildBankMoney",
+	"GetNumGuildBankTabs",
+	"GetGuildBankTabInfo",
+	"QueryGuildBankLog",
+	"QueryGuildBankTab",
+	"GetNumGuildBankMoneyTransactions",
+	"GetGuildBankMoneyTransaction",
+	"GetNumGuildBankTransactions",
+	"GetGuildBankTransaction",
+	"GetGuildBankItemLink",
+}
+
+function Probe.RunV6()
+	local found, lines6 = {}, {}
+	for _, name in ipairs(ECONOMY_CALLS) do
+		local has = type(_G[name]) == "function"
+		found[name] = has
+		lines6[#lines6 + 1] = (has and "yes  " or "NO   ") .. name
+	end
+	local ui = type(C_TradeSkillUI) == "table"
+	found.C_TradeSkillUI = ui
+	lines6[#lines6 + 1] = (ui and "yes  " or "NO   ") .. "C_TradeSkillUI"
+	found.Auctionator = GL.Prices.Available()
+	lines6[#lines6 + 1] = (found.Auctionator and "yes  " or "NO   ")
+		.. "Auctionator.API.v1.GetAuctionPriceByItemID"
+	GuildLedgerDB.probe6 = { takenAt = time(), found = found, lines = lines6 }
+	return found, lines6
+end
+
 ------------------------------------------------------------------------
 -- slash commands
 ------------------------------------------------------------------------
@@ -842,4 +887,13 @@ end
 SLASH_GLPROBE51 = "/glprobe5"
 SlashCmdList["GLPROBE5"] = function()
 	Probe.RunV5()
+end
+
+SLASH_GLPROBE61 = "/glprobe6"
+SlashCmdList["GLPROBE6"] = function()
+	local _, lines6 = Probe.RunV6()
+	GL.Print("economy probe (copy this into a bug report):")
+	for _, line in ipairs(lines6) do
+		GL.Print("  " .. line)
+	end
 end

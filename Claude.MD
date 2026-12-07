@@ -58,3 +58,17 @@ Schedule reminders, Raid attendance, Role fit, Review rules), each a rule, a
 title and a one-line description (`heading(title, desc)`, listed by
 `SettingsView.Sections()`). Toggles read "Name: On/Off" (`setToggle`); every
 button has a tooltip (`tip`, or a default). Reset appearance asks twice.
+
+## Economy groundwork (0.17.0)
+
+Phase 0 of the crafting and bank tabs (plan: Crafting + Bank & gold in a new
+Economy group). Nothing else is built until `/glprobe6` shows which calls
+Forever has.
+- `Comm.lua`: `Comm.New(prefix)` -> channel with `On(kind, fn)`, `Send`,
+  `Pump` (one per 0.3 s, identical queued messages sent once), `Handle`,
+  `transport` hook, `Init`. `Comm.Pack/Unpack/Fit`. Used by new modules only.
+- `Prices.lua`: optional Auctionator (`Prices.Available/Auction`), `Vendor`
+  (item sell price), `Money(copper)` -> "1g 23s 45c". `## OptionalDeps:
+  Auctionator` in the .toc. The Auctionator function name is from memory.
+- `/glprobe6` (`Probe.RunV6`): profession, item and guild bank calls plus
+  Auctionator; saved in `GuildLedgerDB.probe6`.

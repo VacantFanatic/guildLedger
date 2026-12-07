@@ -1,0 +1,62 @@
+-- Item prices. Auctionator is optional: with it installed the auction price
+-- is its last scan; without it every price is nil and callers show a hint.
+local _, GL = ...
+
+local Prices = {}
+GL.Prices = Prices
+
+local CALLER = "GuildLedger"
+
+local function api()
+	return Auctionator and Auctionator.API and Auctionator.API.v1
+end
+
+function Prices.Available()
+	local v1 = api()
+	return v1 ~= nil and type(v1.GetAuctionPriceByItemID) == "function"
+end
+
+-- Auction price in copper, or nil.
+function Prices.Auction(itemID)
+	if not Prices.Available() then
+		return nil
+	end
+	local ok, price = pcall(api().GetAuctionPriceByItemID, CALLER, itemID)
+	if ok and type(price) == "number" and price > 0 then
+		return price
+	end
+	return nil
+end
+
+-- What a vendor pays, in copper, or nil while the item is not cached.
+function Prices.Vendor(itemID)
+	if not GetItemInfo then
+		return nil
+	end
+	local ok, _, _, _, _, _, _, _, _, _, _, sell = pcall(GetItemInfo, itemID)
+	if ok and type(sell) == "number" then
+		return sell
+	end
+	return nil
+end
+
+-- 12345 -> "1g 23s 45c"; zero parts are left out.
+function Prices.Money(copper)
+	copper = math.floor(tonumber(copper) or 0)
+	local sign = copper < 0 and "-" or ""
+	copper = math.abs(copper)
+	local g = math.floor(copper / 10000)
+	local s = math.floor(copper / 100) % 100
+	local c = copper % 100
+	local parts = {}
+	if g > 0 then
+		parts[#parts + 1] = g .. "g"
+	end
+	if s > 0 then
+		parts[#parts + 1] = s .. "s"
+	end
+	if c > 0 or #parts == 0 then
+		parts[#parts + 1] = c .. "c"
+	end
+	return sign .. table.concat(parts, " ")
+end
