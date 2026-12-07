@@ -1649,7 +1649,7 @@ check(
 	#I.For(0) == 7 and I.For(0)[1].name == "Molten Core",
 	"Instances: raid list"
 )
-check(#I.For(1) == 20 and I.For(1)[1].size == 5, "Instances: dungeon list")
+check(#I.For(1) == 29 and I.For(1)[1].size == 5, "Instances: dungeon list")
 check(#I.For(4) == 0, "Instances: no list for other types")
 check(
 	I.TypeName(1) == "Dungeon" and I.TypeName(99) == "Event",

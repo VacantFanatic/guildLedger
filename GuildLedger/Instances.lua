@@ -44,6 +44,16 @@ local DUNGEON_NAMES = {
 	"Dire Maul",
 	"Stratholme",
 	"Scholomance",
+	-- World of Warcraft: Forever (levels 13-60)
+	"Hall of Thanes",
+	"Ruins of Lordaeron",
+	"Excavation Site",
+	"City of Dalaran",
+	"Krol'dok Stronghold",
+	"The Drowned City",
+	"Alcaz Prison",
+	"Blackmaw Hold",
+	"Shaper's Terrace",
 }
 
 local LIST = { [0] = RAIDS, [1] = {} }

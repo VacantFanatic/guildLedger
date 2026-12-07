@@ -118,3 +118,24 @@ check(
 	not rows[1].cells.when:find("local", 1, true),
 	"the When cell no longer carries the local-time suffix"
 )
+
+-- the dungeon list includes the WoW: Forever dungeons
+local have = {}
+for _, inst in ipairs(ns.Instances.For(1)) do
+	check(not have[inst.name], "no dungeon is listed twice: " .. inst.name)
+	have[inst.name] = inst.size
+end
+for _, name in ipairs({
+	"Hall of Thanes",
+	"Ruins of Lordaeron",
+	"Excavation Site",
+	"City of Dalaran",
+	"Krol'dok Stronghold",
+	"The Drowned City",
+	"Alcaz Prison",
+	"Blackmaw Hold",
+	"Shaper's Terrace",
+	"Scarlet Monastery",
+}) do
+	check(have[name] == 5, name .. " is a five-player dungeon in the list")
+end
