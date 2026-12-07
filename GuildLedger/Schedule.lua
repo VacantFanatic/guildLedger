@@ -54,6 +54,7 @@ Schedule.REMINDERS = {
 local events = GL.Util.Events()
 local awaiting
 local loadState
+local refreshActive
 local removing
 local openListeners = {}
 local signupCache = {}
@@ -874,6 +875,23 @@ function Schedule.CanEditOpen(data)
 		) .. " with calendar rights can change this event."
 end
 
+local busyForTest
+
+-- Whether an event is open for a reason of ours: the sign-up panel shows
+-- one, or one is loading or being read in the background.
+function Schedule.EventBusy()
+	if busyForTest ~= nil then
+		return busyForTest
+	end
+	return loadState ~= nil
+		or refreshActive == true
+		or (GL.SignupView ~= nil and GL.SignupView.Current() ~= nil)
+end
+
+function Schedule.SetBusyForTest(value)
+	busyForTest = value
+end
+
 function Schedule.CloseOpenEvent()
 	loadState = nil
 	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
@@ -1180,7 +1198,7 @@ function Schedule.NeedsFor(eventId)
 	return c and c.needs or nil
 end
 
-local refreshQueue, refreshActive
+local refreshQueue
 
 local function refreshNext()
 	local ev = table.remove(refreshQueue, 1)

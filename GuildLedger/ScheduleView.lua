@@ -133,6 +133,7 @@ local function fill(row, r)
 end
 
 local function paint()
+	ScheduleView.ApplyPermissions()
 	tbl:Paint(state.rows, fill)
 	ui.empty:SetShown(#state.rows == 0)
 	ui.scan:SetShown(#state.rows == 0)

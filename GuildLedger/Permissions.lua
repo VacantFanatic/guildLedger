@@ -8,7 +8,16 @@ local _, GL = ...
 local Permissions = {}
 GL.Permissions = Permissions
 
+-- The game answers "no" while an existing event is open, so a leftover open
+-- event (from reading sign-ups) must not hide New event: close it first,
+-- unless one is really in use right now (then the answer is unknown).
 local function canAddEvent()
+	if GL.Schedule.EventBusy() then
+		return nil
+	end
+	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
+		pcall(C_Calendar.CloseEvent)
+	end
 	if C_Calendar and type(C_Calendar.CanAddEvent) == "function" then
 		local ok, result = pcall(C_Calendar.CanAddEvent)
 		if ok then

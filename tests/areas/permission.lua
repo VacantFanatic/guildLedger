@@ -51,6 +51,32 @@ function RunPermissionTests()
 		return true
 	end
 	check(Pm.Can("createEvent"), "the game's check can allow")
+	-- an event left open in the game makes CanAddEvent say no: close it first
+	local eventOpen = true
+	local hadClose = C_Calendar.CloseEvent
+	C_Calendar.CloseEvent = function()
+		eventOpen = false
+	end
+	C_Calendar.CanAddEvent = function()
+		return not eventOpen
+	end
+	check(
+		Pm.Can("createEvent"),
+		"a leftover open event does not hide New event"
+	)
+	-- while the sign-up panel really holds an event, do not close it
+	eventOpen = true
+	local closedWhileBusy = false
+	C_Calendar.CloseEvent = function()
+		closedWhileBusy = true
+	end
+	ns.Schedule.SetBusyForTest(true)
+	check(
+		Pm.Can("createEvent") and not closedWhileBusy,
+		"while an event is in use the check is skipped and nothing is closed"
+	)
+	ns.Schedule.SetBusyForTest(false)
+	C_Calendar.CloseEvent = hadClose
 	C_Calendar.CanAddEvent = hadCal
 	me = "M1"
 	Pm.SetEnabled(false)
