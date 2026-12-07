@@ -642,6 +642,11 @@ function Schedule.ReminderEnabled(key)
 	return store().reminders[key] and true or false
 end
 
+function Schedule.SetReminder(key, on)
+	store().reminders[key] = on and true or false
+	fire()
+end
+
 function Schedule.ToggleReminder(key)
 	store().reminders[key] = not store().reminders[key]
 	fire()

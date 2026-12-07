@@ -264,6 +264,8 @@ for _, f in ipairs({
 	"Polls.lua",
 	"Permissions.lua",
 	"Settings.lua",
+	"Report.lua",
+	"Setup.lua",
 	"Recruits.lua",
 	"Blocklist.lua",
 	"Absences.lua",
@@ -288,6 +290,7 @@ for _, f in ipairs({
 	"AnnounceView.lua",
 	"ReviewView.lua",
 	"SettingsView.lua",
+	"SetupView.lua",
 	"Window.lua",
 	"Commands.lua",
 	"Probe.lua",
@@ -4027,6 +4030,8 @@ RunArea("polish")
 RunArea("rank")
 
 RunArea("blocklist")
+
+RunArea("setup")
 
 RunArea("review")
 

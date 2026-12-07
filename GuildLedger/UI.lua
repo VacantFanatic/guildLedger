@@ -574,6 +574,9 @@ function UI.Guard(name, fn)
 	local reported = false
 	return function(...)
 		local ok, err = pcall(fn, ...)
+		if not ok and GL.Report then
+			GL.Report.Note(name, err)
+		end
 		if not ok and not reported then
 			reported = true
 			GL.Print("|cffff4040error in " .. name .. ":|r " .. tostring(err))
@@ -943,7 +946,12 @@ function UI.MakePanel(name, width, height, opts)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStart", function(self)
+		local shift = IsShiftKeyDown and IsShiftKeyDown() or false
+		if GL.Settings.CanDrag(shift) then
+			self:StartMoving()
+		end
+	end)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 	frame:SetToplevel(true)
 	-- The window's boundary: a strong grey edge, a dark line, then a faint
@@ -964,6 +972,8 @@ function UI.MakePanel(name, width, height, opts)
 	bg:SetPoint("TOPLEFT", 3, -3)
 	bg:SetPoint("BOTTOMRIGHT", -3, 3)
 	bg:SetColorTexture(unpack(COLORS.panel))
+	frame.ground = bg
+	GL.Settings.ApplyOpacity(frame)
 	frame:HookScript("OnHide", function()
 		UI.NotifySidecar()
 	end)

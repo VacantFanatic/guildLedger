@@ -71,6 +71,7 @@ read_globals = {
 	"date",
 	"time",
 	"tinsert",
+	"IsShiftKeyDown",
 	"GuildControlGetRankName",
 	"GuildControlGetNumRanks",
 	"GuildPromote",

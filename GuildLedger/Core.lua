@@ -29,6 +29,7 @@ local function readVersion()
 end
 
 local function initDB()
+	local fresh = GuildLedgerDB == nil or next(GuildLedgerDB) == nil
 	GuildLedgerDB = GuildLedgerDB or {}
 	local db = GuildLedgerDB
 	db.launcher = db.launcher or {}
@@ -109,6 +110,8 @@ local function initDB()
 			db.settings[key] = value
 		end
 	end
+	-- Players who already had data skip the first-run setup.
+	db.setup = db.setup or { seen = not fresh }
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
 	db.recruits.seq = db.recruits.seq or 0
@@ -145,6 +148,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Activity.Init()
 	GL.Recruits.Init()
 	GL.Announce.Init()
+	GL.Setup.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

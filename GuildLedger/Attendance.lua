@@ -78,6 +78,11 @@ function Attendance.CycleWindow()
 	fire()
 end
 
+function Attendance.SetAuto(on)
+	store().auto = on and true or false
+	fire()
+end
+
 function Attendance.ToggleAuto()
 	store().auto = not store().auto
 	fire()

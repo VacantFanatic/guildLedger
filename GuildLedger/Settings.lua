@@ -20,6 +20,8 @@ Settings.DEFAULTS = {
 	headingScale = 1,
 	windowScale = 1,
 	customFont = "",
+	opacity = 1,
+	shiftToMove = false,
 }
 
 -- path nil keeps the face each text already has.
@@ -119,7 +121,41 @@ function Settings.Apply()
 	for _, panel in ipairs(UI.Panels()) do
 		Settings.ApplyTo(panel)
 		panel:SetScale(s.windowScale)
+		Settings.ApplyOpacity(panel)
 	end
+end
+
+Settings.MIN_OPACITY = 0.4
+
+-- The window ground's opacity; text and borders stay solid.
+function Settings.Opacity()
+	return (GL.db and GL.db.settings and GL.db.settings.opacity) or 1
+end
+
+function Settings.ApplyOpacity(panel)
+	if panel.ground then
+		panel.ground:SetAlpha(Settings.Opacity())
+	end
+end
+
+-- 40% to 100% in 5% steps.
+function Settings.SetOpacity(value)
+	value = tonumber(value) or 1
+	value = math.max(Settings.MIN_OPACITY, math.min(1, value))
+	store().opacity = math.floor(value * 20 + 0.5) / 20
+	Settings.Apply()
+	fire()
+	return true
+end
+
+function Settings.SetShiftToMove(on)
+	store().shiftToMove = on and true or false
+	fire()
+end
+
+-- May a drag start? Always, unless windows move only with Shift held.
+function Settings.CanDrag(shiftDown)
+	return not store().shiftToMove or shiftDown == true
 end
 
 -- Sets one of textScale, headingScale or windowScale.

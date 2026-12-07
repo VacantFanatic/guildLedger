@@ -38,6 +38,9 @@ local function paint()
 	ui.heading.value:SetText(percent(s.headingScale))
 	ui.window:Set(s.windowScale)
 	ui.window.value:SetText(percent(s.windowScale))
+	ui.opacity:Set(Settings.Opacity())
+	ui.opacity.value:SetText(percent(Settings.Opacity()))
+	UI.SetButtonActive(ui.toggles.shiftMove, s.shiftToMove)
 
 	local launcher = GL.db.launcher
 	UI.SetButtonActive(ui.toggles.shown, not launcher.hidden)
@@ -167,6 +170,27 @@ local function sliderRow(label, key, scaleKey)
 	y = y - ROW
 end
 
+-- Window opacity: 40% to 100%.
+local function opacityRow()
+	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("TOPLEFT", 16, y - 4)
+	fs:SetText("Window opacity")
+	UI.SetColor(fs, T.textMuted)
+	local s = UI.MakeSlider(
+		host,
+		170,
+		Settings.MIN_OPACITY,
+		1,
+		0.05,
+		Settings.SetOpacity
+	)
+	s:SetPoint("TOPLEFT", 130, y - 4)
+	s.value = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
+	ui.opacity = s
+	y = y - ROW
+end
+
 local function fontItems()
 	local items = {}
 	for i, f in ipairs(Settings.FONTS) do
@@ -218,6 +242,18 @@ local function buildAppearance()
 	sliderRow("Text size", "text", "textScale")
 	sliderRow("Heading size", "heading", "headingScale")
 	sliderRow("Window size", "window", "windowScale")
+	opacityRow()
+	buttons({
+		{
+			key = "shiftMove",
+			text = "Move windows with Shift",
+			width = 190,
+			toggle = true,
+			onClick = function()
+				Settings.SetShiftToMove(not Settings.Get().shiftToMove)
+			end,
+		},
+	})
 	buttons({
 		{
 			key = "reset",

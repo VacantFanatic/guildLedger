@@ -23,3 +23,15 @@ variables.
 Function size: `node scripts/fnsize.js 150` (CI step) fails on functions over
 150 lines. Split big builders into helpers; `-- fnsize: allow` exists but
 nothing uses it, so do not add exemptions.
+
+## Window options, report, setup (0.15.0)
+
+- `Settings.SetOpacity` (40-100%, 5% steps, `panel.ground` alpha) and
+  `Settings.SetShiftToMove` / `Settings.CanDrag`; both are in Settings
+  defaults, so Reset appearance restores them.
+- `Report.lua`: `/gl report` opens a copyable block (version, build, rank,
+  calendar APIs, permissions, last five errors from `UI.Guard`). It must never
+  include character, guild or member names.
+- `Setup.lua` / `SetupView.lua`: three-page first-run setup, shown once after
+  login for fresh saved data (`db.setup.seen`; existing users are marked seen).
+  `/gl setup` reopens it. Skipping changes no setting.

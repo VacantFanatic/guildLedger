@@ -67,6 +67,14 @@ Commands.Register("settings", "open the settings panel", function()
 	GL.SettingsView.Toggle()
 end)
 
+Commands.Register("report", "copy a report for a bug report", function()
+	GL.Report.Open()
+end)
+
+Commands.Register("setup", "run the first-time setup again", function()
+	GL.Setup.Open()
+end)
+
 Commands.Register("announce", "open the announcement composer", function()
 	if GL.Permissions.Can("announce") then
 		GL.AnnounceView.Open(nil)
