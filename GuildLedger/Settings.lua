@@ -232,6 +232,7 @@ end
 -- chosen; open windows change at the next /reload.
 Settings.LOOKS = {
 	{ key = "horde", label = "Horde" },
+	{ key = "pixel", label = "Pixel" },
 	{ key = "dark", label = "Dark" },
 	{ key = "contrast", label = "High contrast" },
 	{ key = "slate", label = "Slate" },

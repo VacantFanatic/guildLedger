@@ -762,6 +762,8 @@ UI.LOOKS = {
 		tokens = { accent = hex("#38bdf8"), border = hex("#334155") },
 	},
 }
+-- The Pixel look wears the Horde palette; only its window art differs.
+UI.LOOKS.pixel = UI.LOOKS.horde
 
 -- Puts the palette of a look into COLORS and TOKENS (in place, so views
 -- that hold the tables see it).

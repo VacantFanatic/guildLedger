@@ -1,20 +1,42 @@
--- The Horde look's window dressing: a crown of iron spikes along the top
--- edge, a spiked medallion beside the title, brackets on the bottom corners
--- and a red war banner at the foot of the left menu. The art is in Media\
--- (hd-*.tga, drawn for this addon). Only the Horde look uses it; the rest
--- of the window stays flat so numbers and text keep the stage.
+-- The Horde and Pixel looks' window dressing: a crown of iron spikes along
+-- the top edge, a spiked medallion beside the title, brackets on the bottom
+-- corners and a red war banner at the foot of the left menu. The art is in
+-- Media\ (hd-*.tga smooth, px-*.tga pixel art). Other looks stay flat so
+-- numbers and text keep the stage.
 local _, GL = ...
 
 local Chrome = {}
 GL.Chrome = Chrome
 
 local MEDIA = "Interface\\AddOns\\GuildLedger\\Media\\"
-local ART = {
-	spikes = MEDIA .. "hd-spikes.tga",
-	corner = MEDIA .. "hd-corner.tga",
-	sigil = MEDIA .. "hd-sigil.tga",
-	banner = MEDIA .. "hd-banner.tga",
+
+-- Per look: file prefix, sizes, and whether to keep texels sharp.
+local STYLES = {
+	horde = {
+		prefix = "hd-",
+		crown = 50,
+		corner = 36,
+		sigil = 44,
+		banner = { 84, 168 },
+	},
+	pixel = {
+		prefix = "px-",
+		crown = 45,
+		corner = 40,
+		sigil = 48,
+		banner = { 92, 123 },
+		sharp = true,
+	},
 }
+local NAMES = { "spikes", "corner", "sigil", "banner" }
+
+local function style()
+	return STYLES[GL.db.settings.look]
+end
+
+local function path(st, name)
+	return MEDIA .. st.prefix .. name .. ".tga"
+end
 
 -- The art added to each window (a plain table, so it works on any frame).
 local pieces = setmetatable({}, { __mode = "k" })
@@ -24,34 +46,42 @@ function Chrome.Pieces(frame)
 end
 
 function Chrome.Paths()
-	return { ART.spikes, ART.corner, ART.sigil, ART.banner }
+	local st, out = style() or STYLES.horde, {}
+	for i, name in ipairs(NAMES) do
+		out[i] = path(st, name)
+	end
+	return out
 end
 
 function Chrome.Active()
-	return GL.db.settings.look == "horde"
+	return style() ~= nil
 end
 
-local function texture(frame, path, layer)
+local function texture(frame, st, name, layer)
 	local t = frame:CreateTexture(nil, layer or "OVERLAY")
-	t:SetTexture(path)
+	if st.sharp then
+		pcall(t.SetTexture, t, path(st, name), nil, nil, "NEAREST")
+	else
+		t:SetTexture(path(st, name))
+	end
 	return t
 end
 
-local function crown(frame)
-	local t = texture(frame, ART.spikes, "ARTWORK")
-	t:SetHeight(50)
+local function crown(frame, st)
+	local t = texture(frame, st, "spikes", "ARTWORK")
+	t:SetHeight(st.crown)
 	t:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 12, -3)
 	t:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -12, -3)
-	-- the 128 x 50 tile repeats along the edge
+	-- the tile repeats along the edge
 	t:SetHorizTile(true)
 	return t
 end
 
-local function corners(frame)
+local function corners(frame, st)
 	local list = {}
 	for i, side in ipairs({ "BOTTOMLEFT", "BOTTOMRIGHT" }) do
-		local t = texture(frame, ART.corner)
-		t:SetSize(36, 36)
+		local t = texture(frame, st, "corner")
+		t:SetSize(st.corner, st.corner)
 		t:SetPoint(side, frame, side, i == 1 and -4 or 4, -4)
 		if i == 2 then
 			t:SetTexCoord(1, 0, 0, 1)
@@ -61,9 +91,9 @@ local function corners(frame)
 	return list
 end
 
-local function sigil(frame)
-	local t = texture(frame, ART.sigil)
-	t:SetSize(44, 44)
+local function sigil(frame, st)
+	local t = texture(frame, st, "sigil")
+	t:SetSize(st.sigil, st.sigil)
 	t:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
 	if frame.title then
 		frame.title:ClearAllPoints()
@@ -72,24 +102,25 @@ local function sigil(frame)
 	return t
 end
 
-local function banner(frame, nav)
-	local t = texture(frame, ART.banner)
-	t:SetSize(84, 168)
+local function banner(frame, nav, st)
+	local t = texture(frame, st, "banner")
+	t:SetSize(st.banner[1], st.banner[2])
 	t:SetPoint("BOTTOM", nav or frame, "BOTTOM", 0, 14)
 	return t
 end
 
 -- Adds the art once; false when this look has none.
 function Chrome.Dress(frame, nav)
-	if not Chrome.Active() then
+	local st = style()
+	if not st then
 		return false
 	end
 	if not pieces[frame] then
 		pieces[frame] = {
-			spikes = crown(frame),
-			corners = corners(frame),
-			sigil = sigil(frame),
-			banner = banner(frame, nav),
+			spikes = crown(frame, st),
+			corners = corners(frame, st),
+			sigil = sigil(frame, st),
+			banner = banner(frame, nav, st),
 		}
 	end
 	return true

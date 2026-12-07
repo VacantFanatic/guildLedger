@@ -71,3 +71,10 @@ Put the four PNGs somewhere Claude can read (attach them to the chat). They
 are converted with Pillow: magenta keyed to transparent with a soft edge,
 resized to the sizes above, saved as uncompressed 32-bit TGA into
 `GuildLedger/Media/`. `hd-spikes` is checked for a clean seam.
+
+## Pixel set (`px-*`)
+
+Second Gemini set in pixel-art style, magenta background keyed out and
+downsampled on the logical pixel grid: `px-banner` 123x165, `px-sigil` 48x48
+(Horde crest, used as is for the guild's personal use), `px-corner` 40x40,
+`px-spikes` 37x45 (tiles horizontally).

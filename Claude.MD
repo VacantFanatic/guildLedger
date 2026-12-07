@@ -227,4 +227,14 @@ The art is TGA in `GuildLedger/Media/`, made with Gemini from
 from the banner's own fang medallion, because Gemini's separate sigil was
 Blizzard's real Horde emblem and is not shipped). `hd-spikes` is 128x50,
 stretched wide so the teeth stay chunky, and tiles every 250 source px. `node scripts/media.js` (CI)
-checks every named texture exists. A new look needs /reload.
+checks every named texture exists (including the per-look prefixes in Chrome.lua). A new look needs /reload.
+
+## The Pixel look (0.28.0)
+
+`UI.LOOKS.pixel` is the Horde palette; `Chrome.lua` picks art per look from its
+`STYLES` table (`hd-*` smooth, `px-*` pixel art with `NEAREST` filtering set via
+pcall). Pixel art came from a second Gemini set (magenta keyed, downsampled on
+the logical pixel grid): banner 123x165, sigil 48x48, corner 40x40, spikes
+37x45 (one 500 source-px period, tiled). The Pixel sigil is Gemini's Horde
+crest used as is (personal guild use; the Horde look still cuts its sigil from
+the banner medallion).

@@ -58,4 +58,25 @@ check(not art.spikes:IsShown(), "the dressing can be hidden")
 Chrome.SetShown(f, true)
 check(art.spikes:IsShown(), "and shown again")
 
+-- the pixel look: same palette, pixel-art dressing
+found = false
+for _, look in ipairs(St.LOOKS) do
+	found = found or look.key == "pixel"
+end
+check(found, "the Pixel look can be chosen")
+check(St.SetLook("pixel"), "the Pixel look is accepted")
+check(C.primary[1] > C.primary[2] * 2, "it keeps the blood red palette")
+check(Chrome.Active(), "the Pixel look is dressed too")
+local pf, pnav = fakeWindow()
+check(Chrome.Dress(pf, pnav) == true, "the Pixel look dresses the window")
+local part = Chrome.Pieces(pf)
+check(part.spikes and part.sigil and part.banner, "it has the same pieces")
+check(#part.corners == 2, "and two corner brackets")
+for _, path in ipairs(Chrome.Paths()) do
+	check(path:find("Media\\px-", 1, true), "pixel art is kept in Media")
+end
+check(#Chrome.Paths() == 4, "four pixel pieces are used")
+St.SetLook("horde")
+check(Chrome.Paths()[1]:find("hd-", 1, true), "Horde keeps its own art")
+
 St.SetLook(savedLook or "dark")
