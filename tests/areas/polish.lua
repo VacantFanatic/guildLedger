@@ -4,6 +4,7 @@ local ns, check = ...
 local UI = ns.UI
 local S = ns.Schedule
 local SV = ns.ScheduleView
+local db = GuildLedgerDB
 
 -- which side a docked panel goes on
 check(
@@ -209,3 +210,57 @@ check(
 	"switching to dungeon shows a 5-player group"
 )
 GuildLedgerEventDialog:Hide()
+
+-- the announcement for a new event tells people how to sign up
+local Ann = ns.Announce
+local fresh
+for _, t in ipairs(Ann.DEFAULT_TEMPLATES) do
+	if t.id == "recruiting" then
+		fresh = t
+	end
+end
+check(fresh and fresh.name == "New event", "the call is named New event")
+check(
+	fresh.text:find("calendar", 1, true) and fresh.text:find("Sign Up", 1, true),
+	"it says how to register on the calendar"
+)
+check(
+	not fresh.text:find("recruiting", 1, true)
+		and not fresh.text:find("Whisper", 1, true),
+	"it no longer reads as a recruiting call"
+)
+local filled = Ann.Fill(fresh.text, {
+	event = "Ruins of Lordaeron",
+	date = "Tue 12-08",
+	time = "18:00",
+	needs = "Tanks 0/1 - Healers 1/1 - DPS 0/3",
+})
+check(#filled <= 255, "a filled message fits one chat line")
+-- a saved copy of the old default is replaced, a customised one is kept
+local savedTemplates = db.announce.templates
+db.announce.templates = {
+	{
+		id = "recruiting",
+		name = "Recruiting call",
+		text = "{guild} is recruiting. We run {event} on {date}. "
+			.. "Looking for: {needs}. Whisper an officer if you are interested.",
+	},
+	{ id = "mine", name = "Mine", text = "custom" },
+}
+Ann.Init()
+check(
+	db.announce.templates[1].text == fresh.text
+		and db.announce.templates[1].name == "New event",
+	"an unchanged saved recruiting call is upgraded"
+)
+check(
+	db.announce.templates[2].text == "custom",
+	"other templates are untouched"
+)
+db.announce.templates[1].text = "my own words"
+Ann.Init()
+check(
+	db.announce.templates[1].text == "my own words",
+	"an edited version is kept"
+)
+db.announce.templates = savedTemplates
