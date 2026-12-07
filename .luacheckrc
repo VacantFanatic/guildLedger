@@ -75,6 +75,7 @@ read_globals = {
 	"time",
 	"tinsert",
 	"IsShiftKeyDown",
+	"MAX_GUILDBANK_TABS",
 	"GetNumTradeSkills",
 	"GetTradeSkillInfo",
 	"GetTradeSkillLine",

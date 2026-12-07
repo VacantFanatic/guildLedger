@@ -155,6 +155,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Announce.Init()
 	GL.Setup.Init()
 	GL.Craft.Init()
+	GL.Bank.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

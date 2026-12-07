@@ -89,6 +89,10 @@ Commands.Register("crafting", "open the crafting tab", function()
 	GL.Window.OpenTab("crafting")
 end)
 
+Commands.Register("bank", "open the bank and gold tab", function()
+	GL.Window.OpenTab("bank")
+end)
+
 Commands.Register("setup", "run the first-time setup again", function()
 	GL.Setup.Open()
 end)

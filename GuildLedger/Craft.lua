@@ -424,6 +424,8 @@ local function guidOf(sender)
 	end
 end
 
+Craft.GuidOf = guidOf
+
 local function iHold(key)
 	local mine = store().members[myGuid() or ""]
 	if not mine then

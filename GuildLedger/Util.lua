@@ -32,6 +32,18 @@ end
 
 -- A listener list: events.Subscribe(fn) adds one, events.fire() calls them.
 -- A module keeps `events` private and exposes Subscribe.
+-- "just now", "5 min ago", "3 h ago", "2 d ago" for an age in seconds.
+function Util.Ago(seconds)
+	if seconds < 60 then
+		return "just now"
+	elseif seconds < 3600 then
+		return math.floor(seconds / 60) .. " min ago"
+	elseif seconds < 86400 then
+		return math.floor(seconds / 3600) .. " h ago"
+	end
+	return math.floor(seconds / 86400) .. " d ago"
+end
+
 function Util.Events()
 	local listeners = {}
 	return {

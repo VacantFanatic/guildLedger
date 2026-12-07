@@ -121,3 +121,16 @@ profession with its crafter count; amber text when only one person has it).
 A chip filters the recipe list (`Craft.RecipeRows(online, search, prof)`);
 `CraftView.Summary()` states the selection in words; Requests is a button
 beside the search. Chips: up to 12 in two rows of six.
+
+## Bank & gold, part 1 (0.21.0)
+
+`Bank.lua` + `BankView.lua`, tab "Bank & gold" in the Economy group
+(`/gl bank`). Captured at the bank (GUILDBANKFRAME_OPENED, GUILDBANKLOG_UPDATE,
+GUILDBANK_UPDATE_MONEY): balance, tab names, daily snapshots, and the money
+and item logs (`GetGuildBankMoneyTransaction`, `GetGuildBankTransaction`).
+Log times are hours-ago, so lines are bucketed by hour and de-duplicated with
+the hour either side. Only the balance is shared (message `M`, officers'
+only, newest wins); the log stays on the machines that opened the bank.
+`Bank.NetChange(days)` needs a snapshot between `days` and `2*days` old.
+Views: Overview (contributors) and Log (searchable). Goals, requests and
+market follow.
