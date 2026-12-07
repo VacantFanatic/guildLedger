@@ -11,10 +11,9 @@ local L = GL.L
 local CraftView = {}
 GL.CraftView = CraftView
 
-local TAB_W, TAB_H, TAB_GAP = 110, 44, 4
-local MODES = { "recipes", "coverage", "requests" }
+local CHIP_W, CHIP_H, CHIP_GAP, CHIPS_PER_ROW = 96, 24, 4, 6
 
-local state = { mode = "recipes", list = {}, search = "" }
+local state = { mode = "recipes", list = {}, search = "", chips = {} }
 local ui = {}
 local tbl
 
@@ -34,14 +33,7 @@ local COLUMNS = {
 
 local HEADERS = {
 	recipes = { L["Recipe"], L["Profession"], L["Crafters"], L["Sells for"] },
-	coverage = { L["Profession"], L["Crafters"], L["Top skill"], L["Status"] },
 	requests = { L["Item"], L["Asked by"], L["Status"], L["Materials"] },
-}
-
-local STATUS = {
-	ok = { text = "Covered", colour = T.success },
-	only = { text = "Only one", colour = T.warning },
-	none = { text = "Nobody", colour = T.danger },
 }
 
 function CraftView.GetState()
@@ -95,24 +87,81 @@ local function fill(row, r)
 		c.c3:SetText(crafterText(r))
 		c.c4:SetText(sellsText(r))
 		UI.SetColor(c.c4, T.textMuted)
-	else
-		local s = STATUS[r.status]
-		c.c1:SetText(r.prof)
-		c.c2:SetText(tostring(r.crafters))
-		c.c3:SetText(tostring(r.highest))
-		c.c4:SetText(s.text)
-		UI.SetColor(c.c4, s.colour)
+	end
+end
+
+-- One chip per profession (and All), with how many people can craft it.
+local function buildChips()
+	local chips = { { prof = nil, label = "All", status = "ok" } }
+	for _, c in ipairs(Craft.Coverage()) do
+		chips[#chips + 1] = {
+			prof = c.prof,
+			label = c.prof,
+			crafters = c.crafters,
+			highest = c.highest,
+			status = c.status,
+		}
+	end
+	return chips
+end
+
+-- The line under the chips: what is selected, in words.
+function CraftView.Summary()
+	if state.mode == "requests" then
+		return string.format("%d open request(s).", Craft.OpenCount())
+	end
+	if state.prof then
+		for _, chip in ipairs(state.chips) do
+			if chip.prof == state.prof then
+				return string.format(
+					"%s: %d crafter%s, top skill %d.%s",
+					chip.prof,
+					chip.crafters,
+					chip.crafters == 1 and "" or "s",
+					chip.highest,
+					chip.status == "only" and " Only one person can make these."
+						or ""
+				)
+			end
+		end
+		return state.prof .. ": nobody has shared this profession yet."
+	end
+	local counts = Craft.Counts()
+	return string.format(
+		"%d recipes from %d crafters.",
+		counts.recipes,
+		counts.crafters
+	)
+end
+
+local function paintChips()
+	for i, chip in ipairs(state.chips) do
+		local b = ui.chips[i]
+		if b then
+			local text = chip.prof and (chip.label .. " " .. chip.crafters)
+				or chip.label
+			b:SetText(text)
+			UI.SetButtonActive(
+				b,
+				state.mode == "recipes" and chip.prof == state.prof
+			)
+			local fs = b.GetFontString and b:GetFontString()
+			if fs then
+				UI.SetColor(fs, chip.status == "only" and T.warning or T.text)
+			end
+			b:Show()
+		end
+	end
+	for i = #state.chips + 1, #ui.chips do
+		ui.chips[i]:Hide()
 	end
 end
 
 local function paint()
-	local counts = Craft.Counts()
-	ui.tabs[1].number:SetText(tostring(counts.recipes))
-	ui.tabs[2].number:SetText(tostring(#Craft.Coverage()))
-	ui.tabs[3].number:SetText(tostring(Craft.OpenCount()))
-	for i, mode in ipairs(MODES) do
-		UI.SetButtonActive(ui.tabs[i], mode == state.mode)
-	end
+	state.chips = buildChips()
+	paintChips()
+	UI.SetButtonActive(ui.requestsBtn, state.mode == "requests")
+	ui.requestsBtn:SetText("Requests " .. Craft.OpenCount())
 	for i, key in ipairs({ "c1", "c2", "c3", "c4" }) do
 		tbl.headers[key]:SetText(HEADERS[state.mode][i])
 	end
@@ -124,31 +173,33 @@ local function paint()
 	ui.empty:SetShown(#state.list == 0)
 	local sharing = GL.db.settings.shareRecipes ~= false
 	ui.note:SetText(
-		(
-			sharing and L["Your recipes are shared with the guild."]
-			or L["You are not sharing your recipes (Settings)."]
-		)
-			.. " "
+		CraftView.Summary()
 			.. (
-				Prices.Available() and L["Prices from Auctionator."]
-				or L["Install Auctionator to see prices."]
+				sharing and ""
+				or "  You are not sharing your recipes (Settings)."
 			)
 	)
 end
 
 local function refresh()
 	if state.mode == "recipes" then
-		state.list = Craft.RecipeRows(onlineMap(), state.search)
-	elseif state.mode == "requests" then
-		state.list = Craft.Requests()
+		state.list = Craft.RecipeRows(onlineMap(), state.search, state.prof)
 	else
-		state.list = Craft.Coverage()
+		state.list = Craft.Requests()
 	end
 	paint()
 end
 
 function CraftView.SetMode(mode)
 	state.mode = mode
+	tbl.offset = 0
+	refresh()
+end
+
+-- Picks a profession chip; nil is All. Also leaves the Requests view.
+function CraftView.SetProfession(prof)
+	state.prof = prof
+	state.mode = "recipes"
 	tbl.offset = 0
 	refresh()
 end
@@ -241,22 +292,32 @@ end
 
 function CraftView.Build(parent)
 	local panel = UI.ContentPanel(parent)
-	ui.tabs = UI.MakeStatRow(
-		panel,
-		{
-			{ label = L["Recipes"], colour = T.text },
-			{ label = L["Coverage"], colour = T.text },
-			{ label = L["Requests"], colour = T.accent },
-		},
-		TAB_W,
-		TAB_H,
-		TAB_GAP,
-		function(i)
-			CraftView.SetMode(MODES[i])
-		end
-	)
+	ui.chips = {}
+	for i = 1, CHIPS_PER_ROW * 2 do
+		local b = UI.MakeButton(panel, CHIP_W, function()
+			local chip = state.chips[i]
+			if chip then
+				CraftView.SetProfession(chip.prof)
+			end
+		end, CHIP_H)
+		local col, row =
+			(i - 1) % CHIPS_PER_ROW, math.floor((i - 1) / CHIPS_PER_ROW)
+		b:SetPoint(
+			"TOPLEFT",
+			panel,
+			"TOPLEFT",
+			col * (CHIP_W + CHIP_GAP),
+			-row * (CHIP_H + CHIP_GAP)
+		)
+		b:Hide()
+		ui.chips[i] = b
+	end
+	ui.requestsBtn = UI.MakeButton(panel, 110, function()
+		CraftView.SetMode(state.mode == "requests" and "recipes" or "requests")
+	end, 28, "primary")
+	ui.requestsBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60)
 	ui.search = UI.MakeEditBox(panel, 200)
-	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
+	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
 	ui.search:SetScript("OnTextChanged", function(self)
 		CraftView.SetSearch(self:GetText())
 	end)
@@ -264,7 +325,7 @@ function CraftView.Build(parent)
 		self:ClearFocus()
 	end)
 	ui.note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
+	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -94)
 	ui.note:SetWidth(UI.CONTENT_W - 8)
 	ui.note:SetJustifyH("LEFT")
 	UI.SetColor(ui.note, T.textMuted)
@@ -272,9 +333,9 @@ function CraftView.Build(parent)
 	tbl = UI.MakeTable(panel, {
 		columns = COLUMNS,
 		rowHeight = 26,
-		top = -96,
-		headerY = -76,
-		ruleY = -92,
+		top = -136,
+		headerY = -116,
+		ruleY = -132,
 		onClick = CraftView.OpenCrafters,
 	})
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

@@ -31,6 +31,7 @@ ns.UI.OpenMenu = function(items)
 	menu = items
 end
 V.SetMode("recipes")
+V.SetProfession(nil)
 V.OpenCrafters(V.GetState().list[1])
 check(
 	menu[1].text:find("Request", 1, true),

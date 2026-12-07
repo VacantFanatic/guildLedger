@@ -638,12 +638,14 @@ end
 
 -- One row per recipe: { key, name, prof, crafters, count, online }.
 -- online: { [guid] = true }. Crafters list online ones first, then by skill.
-function Craft.RecipeRows(online, search)
+function Craft.RecipeRows(online, search, onlyProf)
 	local byKey, order = {}, {}
 	for guid, m in pairs(store().members) do
 		local member = GL.db.members[guid]
 		for prof, rec in pairs(m.profs) do
-			for _, key in ipairs(rec.recipes) do
+			for _, key in
+				ipairs(onlyProf and onlyProf ~= prof and {} or rec.recipes)
+			do
 				local row = byKey[key]
 				if not row then
 					row = { key = key, prof = prof, crafters = {}, online = 0 }

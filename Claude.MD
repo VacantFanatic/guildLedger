@@ -113,3 +113,11 @@ Players who hold the recipe get a chat line for a new request, and the
 requester is told when it is claimed. A recipe click offers "Request this"
 (with or without materials); a request click offers Claim, Done, Cancel and
 Whisper (`CraftView.RequestMenu`).
+
+## Crafting by profession (0.20.0)
+
+The Coverage view became a row of profession chips (All first, then one per
+profession with its crafter count; amber text when only one person has it).
+A chip filters the recipe list (`Craft.RecipeRows(online, search, prof)`);
+`CraftView.Summary()` states the selection in words; Requests is a button
+beside the search. Chips: up to 12 in two rows of six.
