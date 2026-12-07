@@ -251,7 +251,7 @@ local function instanceItems()
 	local items = {}
 	for _, inst in ipairs(Instances.For(types()[dlg.typeIdx].value)) do
 		items[#items + 1] = {
-			text = inst.name .. " (" .. inst.size .. ")",
+			text = Instances.Label(inst),
 			value = inst.name,
 			size = inst.size,
 		}

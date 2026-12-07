@@ -139,3 +139,39 @@ for _, name in ipairs({
 }) do
 	check(have[name] == 5, name .. " is a five-player dungeon in the list")
 end
+
+-- dungeons carry level ranges and are sorted by them
+local dungeons = ns.Instances.For(1)
+local sorted = true
+for i = 2, #dungeons do
+	local a, b = dungeons[i - 1], dungeons[i]
+	if
+		a.min > b.min
+		or (a.min == b.min and a.max > b.max)
+		or (a.min == b.min and a.max == b.max and a.name > b.name)
+	then
+		sorted = false
+	end
+end
+check(sorted, "dungeons are sorted by level range, then name")
+for _, inst in ipairs(dungeons) do
+	check(
+		inst.min and inst.max and inst.min <= inst.max and inst.max <= 60,
+		inst.name .. " has a level range"
+	)
+end
+check(
+	ns.Instances.Label(dungeons[1]) == "Hall of Thanes (13-18)",
+	"the label shows the level range"
+)
+check(
+	ns.Instances.Label({ name = "X", min = 60, max = 60 }) == "X (60)",
+	"a single level shows as one number"
+)
+SV.OpenDialog()
+check(
+	SV.InstanceItems()[1].text == "Raid"
+		or SV.InstanceItems()[1].text:find("(60)", 1, true),
+	"raids show level 60"
+)
+GuildLedgerEventDialog:Hide()
