@@ -205,3 +205,24 @@ function Launcher.Init()
 	end
 	Launcher.button = button
 end
+
+-- The game's addon menu entry (named in the .toc): a click opens or closes
+-- the window, the tooltip says so.
+function GuildLedger_OnAddonCompartmentClick()
+	GL.Window.Toggle()
+end
+
+function GuildLedger_OnAddonCompartmentEnter(_, row)
+	if row and GL.UI then
+		GL.UI.ShowTooltip(row, "ANCHOR_LEFT", {
+			{ "GuildLedger", GL.UI.TIP.title },
+			{ "Click to open or close the window.", GL.UI.TIP.muted },
+		})
+	end
+end
+
+function GuildLedger_OnAddonCompartmentLeave()
+	if GL.UI then
+		GL.UI.HideTooltip()
+	end
+end

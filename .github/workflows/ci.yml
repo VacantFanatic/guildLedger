@@ -38,6 +38,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: .toc names the addon compartment handlers
+        run: |
+          for k in AddonCompartmentFunc:GuildLedger_OnAddonCompartmentClick \
+                   AddonCompartmentFuncOnEnter:GuildLedger_OnAddonCompartmentEnter \
+                   AddonCompartmentFuncOnLeave:GuildLedger_OnAddonCompartmentLeave; do
+            grep -q "^## ${k%%:*}: ${k##*:}$" GuildLedger/GuildLedger.toc || { echo "missing ${k%%:*}"; exit 1; }
+          done
       - name: Addon loads (TOC lists every file)
         run: |
           missing=0

@@ -54,7 +54,7 @@ local DUNGEONS = {
 	-- World of Warcraft: Forever
 	{ "Hall of Thanes", 13, 18 },
 	{ "Ruins of Lordaeron", 15, 20 },
-	{ "Excavation Site", 24, 29 },
+	{ "Excavation Site: Wetlands", 24, 29 },
 	{ "City of Dalaran", 28, 33 },
 	{ "The Drowned City", 35, 40 },
 	{ "Krol'dok Stronghold", 40, 45 },

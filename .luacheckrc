@@ -11,6 +11,9 @@ globals = {
 	"SLASH_GLPROBE31",
 	"SLASH_GLPROBE41",
 	"SLASH_GLPROBE51",
+	"GuildLedger_OnAddonCompartmentClick",
+	"GuildLedger_OnAddonCompartmentEnter",
+	"GuildLedger_OnAddonCompartmentLeave",
 	"UISpecialFrames",
 }
 read_globals = {

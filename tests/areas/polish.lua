@@ -129,7 +129,7 @@ end
 for _, name in ipairs({
 	"Hall of Thanes",
 	"Ruins of Lordaeron",
-	"Excavation Site",
+	"Excavation Site: Wetlands",
 	"City of Dalaran",
 	"Krol'dok Stronghold",
 	"The Drowned City",
@@ -264,3 +264,19 @@ check(
 	"an edited version is kept"
 )
 db.announce.templates = savedTemplates
+
+-- the addon compartment entry (the game's addon menu)
+check(
+	type(GuildLedger_OnAddonCompartmentClick) == "function"
+		and type(GuildLedger_OnAddonCompartmentEnter) == "function"
+		and type(GuildLedger_OnAddonCompartmentLeave) == "function",
+	"the addon compartment handlers exist"
+)
+GuildLedgerWindow:Hide()
+GuildLedger_OnAddonCompartmentClick(nil, "LeftButton")
+check(
+	GuildLedgerWindow.shown,
+	"clicking the compartment entry opens the window"
+)
+GuildLedger_OnAddonCompartmentClick(nil, "LeftButton")
+check(not GuildLedgerWindow.shown, "clicking again closes it")
