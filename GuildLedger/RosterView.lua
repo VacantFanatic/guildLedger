@@ -595,19 +595,7 @@ local function requestRoster()
 	end
 end
 
-function View.Build(parent) -- fnsize: allow
-	loadState()
-	local panel = UI.ContentPanel(parent)
-	UI.OnSidecarChange(function()
-		if ui.rows[1] and panel:IsShown() then
-			updateRows()
-		end
-	end)
-	panel:EnableMouseWheel(true)
-	panel:SetScript("OnMouseWheel", function(_, delta)
-		setOffset(state.offset - delta * WHEEL_STEP)
-	end)
-
+local function buildSearchRow(panel)
 	-- Row 1: search and refresh
 	local searchLabel =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -631,7 +619,9 @@ function View.Build(parent) -- fnsize: allow
 	end, 24)
 	ui.refreshBtn:SetText("Refresh")
 	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+end
 
+local function buildFilterRow(panel)
 	-- Row 2: filters
 	ui.onlineBtn = UI.MakeButton(panel, 112, View.ToggleOnlineOnly)
 	ui.onlineBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -32)
@@ -643,21 +633,9 @@ function View.Build(parent) -- fnsize: allow
 	ui.groupBtn:SetPoint("LEFT", ui.inactiveBtn, "RIGHT", 6, 0)
 	ui.roleBtn = UI.MakeButton(panel, 100, View.CycleRole)
 	ui.roleBtn:SetPoint("LEFT", ui.groupBtn, "RIGHT", 6, 0)
+end
 
-	-- Table
-	buildHeaders(panel, -68)
-	local rowsWidth = 0
-	for _, col in ipairs(COLUMNS) do
-		rowsWidth = rowsWidth + col.width + COL_GAP
-	end
-	local rows = CreateFrame("Frame", nil, panel)
-	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -90)
-	rows:SetSize(rowsWidth, visible * ROW_H)
-	UI.BoxAround(panel, rows, 1)
-	for i = 1, MAX_ROWS do
-		ui.rows[i] = buildRow(rows, i, rowsWidth)
-	end
-
+local function buildScrollbar(panel, rows)
 	-- Scrollbar
 	local slider = CreateFrame("Slider", nil, panel)
 	slider:SetOrientation("VERTICAL")
@@ -680,8 +658,10 @@ function View.Build(parent) -- fnsize: allow
 		updateRows()
 	end)
 	ui.slider = slider
+end
 
-	-- More or fewer rows as the window is resized.
+-- More or fewer rows as the window is resized.
+local function watchResize(panel, rows, rowsWidth)
 	panel:SetScript("OnSizeChanged", function()
 		visible = UI.FitRows(panel, 90, ROW_H, 24, MAX_ROWS, DEFAULT_ROWS)
 		local w = panel:GetWidth()
@@ -690,7 +670,7 @@ function View.Build(parent) -- fnsize: allow
 		end
 		local pos, right = columnLayout(w)
 		rows:SetSize(math.max(right - COL_GAP, w - 16), visible * ROW_H)
-		slider:SetHeight(visible * ROW_H)
+		ui.slider:SetHeight(visible * ROW_H)
 		for key, h in pairs(ui.headers) do
 			h:SetWidth(pos[key].w)
 			h:ClearAllPoints()
@@ -710,7 +690,9 @@ function View.Build(parent) -- fnsize: allow
 		ui.pos = pos
 		setOffset(state.offset)
 	end)
+end
 
+local function buildFooter(panel)
 	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, 20)
 	ui.exportBtn:SetText("Export")
 	ui.exportBtn:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
@@ -718,7 +700,9 @@ function View.Build(parent) -- fnsize: allow
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
 	UI.SetColor(ui.footer, T.textMuted)
+end
 
+local function watchLive(panel)
 	-- Live updates while the tab is open
 	local events = CreateFrame("Frame")
 	events:RegisterEvent("GUILD_ROSTER_UPDATE")
@@ -743,6 +727,40 @@ function View.Build(parent) -- fnsize: allow
 			View.Retag()
 		end
 	end)
+end
+
+function View.Build(parent)
+	loadState()
+	local panel = UI.ContentPanel(parent)
+	UI.OnSidecarChange(function()
+		if ui.rows[1] and panel:IsShown() then
+			updateRows()
+		end
+	end)
+	panel:EnableMouseWheel(true)
+	panel:SetScript("OnMouseWheel", function(_, delta)
+		setOffset(state.offset - delta * WHEEL_STEP)
+	end)
+	buildSearchRow(panel)
+	buildFilterRow(panel)
+
+	-- Table
+	buildHeaders(panel, -68)
+	local rowsWidth = 0
+	for _, col in ipairs(COLUMNS) do
+		rowsWidth = rowsWidth + col.width + COL_GAP
+	end
+	local rows = CreateFrame("Frame", nil, panel)
+	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -90)
+	rows:SetSize(rowsWidth, visible * ROW_H)
+	UI.BoxAround(panel, rows, 1)
+	for i = 1, MAX_ROWS do
+		ui.rows[i] = buildRow(rows, i, rowsWidth)
+	end
+	buildScrollbar(panel, rows)
+	watchResize(panel, rows, rowsWidth)
+	buildFooter(panel)
+	watchLive(panel)
 
 	panel:SetScript("OnShow", function()
 		requestRoster()

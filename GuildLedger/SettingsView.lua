@@ -188,18 +188,7 @@ function SettingsView.LoadFile()
 	paint()
 end
 
-local function build() -- fnsize: allow
-	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
-		minW = 380,
-		minH = 420,
-		maxH = 900,
-	})
-	UI.PanelTitle(frame, "Settings")
-	local scroll
-	scroll, host = UI.MakeScrollBody(frame, 44, 44)
-	rowDefs = {}
-	y = 0
-
+local function buildAppearance()
 	heading("Appearance")
 	local label =
 		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -240,7 +229,9 @@ local function build() -- fnsize: allow
 			end,
 		},
 	})
+end
 
+local function buildFloating()
 	heading("Floating button")
 	buttons({
 		{
@@ -270,7 +261,9 @@ local function build() -- fnsize: allow
 			onClick = GL.Launcher.ResetPosition,
 		},
 	})
+end
 
+local function buildPermissions()
 	heading("Who sees what")
 	buttons({
 		{
@@ -293,7 +286,9 @@ local function build() -- fnsize: allow
 			end,
 		},
 	})
+end
 
+local function buildReminders()
 	heading("Schedule reminders")
 	local chips = {}
 	for _, r in ipairs(GL.Schedule.REMINDERS) do
@@ -308,7 +303,9 @@ local function build() -- fnsize: allow
 		}
 	end
 	buttons(chips)
+end
 
+local function buildAttendance()
 	heading("Raid attendance")
 	buttons({
 		{
@@ -324,7 +321,9 @@ local function build() -- fnsize: allow
 			onClick = GL.Attendance.CycleWindow,
 		},
 	})
+end
 
+local function buildRoleFit()
 	heading("Role fit")
 	buttons({
 		{ key = "size", width = 120, onClick = GL.Roles.CycleSize },
@@ -347,7 +346,9 @@ local function build() -- fnsize: allow
 			onClick = GL.Roles.ToggleSkipAway,
 		},
 	})
+end
 
+local function buildReview()
 	heading("Review rules")
 	buttons({
 		{
@@ -423,6 +424,40 @@ local function build() -- fnsize: allow
 			onClick = GL.Review.ClearDismissed,
 		},
 	})
+end
+
+local function subscribeAll()
+	local function again()
+		SettingsView.Refresh()
+	end
+	Settings.Subscribe(again)
+	GL.Roles.Subscribe(again)
+	GL.Attendance.Subscribe(again)
+	GL.Schedule.Subscribe(again)
+	GL.Polls.Subscribe(again)
+	GL.Review.Subscribe(again)
+	GL.Absences.Subscribe(again)
+end
+
+local function build()
+	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
+		minW = 380,
+		minH = 420,
+		maxH = 900,
+	})
+	UI.PanelTitle(frame, "Settings")
+	local scroll
+	scroll, host = UI.MakeScrollBody(frame, 44, 44)
+	rowDefs = {}
+	y = 0
+
+	buildAppearance()
+	buildFloating()
+	buildPermissions()
+	buildReminders()
+	buildAttendance()
+	buildRoleFit()
+	buildReview()
 
 	scroll:SetContentHeight(-y + 16)
 	scroll.onResize = layoutRows
@@ -436,16 +471,7 @@ local function build() -- fnsize: allow
 	UI.SetColor(ui.message, T.warning)
 
 	frame:SetScript("OnShow", paint)
-	local function again()
-		SettingsView.Refresh()
-	end
-	Settings.Subscribe(again)
-	GL.Roles.Subscribe(again)
-	GL.Attendance.Subscribe(again)
-	GL.Schedule.Subscribe(again)
-	GL.Polls.Subscribe(again)
-	GL.Review.Subscribe(again)
-	GL.Absences.Subscribe(again)
+	subscribeAll()
 end
 
 function SettingsView.Open()

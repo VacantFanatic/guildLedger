@@ -21,5 +21,5 @@ lint job is blocking. Declare new WoW API names in `read_globals`; use
 variables.
 
 Function size: `node scripts/fnsize.js 150` (CI step) fails on functions over
-150 lines. Existing large builders are marked `-- fnsize: allow`; split them
-when next touched and never add new exemptions.
+150 lines. Split big builders into helpers; `-- fnsize: allow` exists but
+nothing uses it, so do not add exemptions.

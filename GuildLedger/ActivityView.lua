@@ -169,9 +169,7 @@ local function small(panel, template)
 	return fs
 end
 
-function ActivityView.Build(parent) -- fnsize: allow
-	local panel = UI.ContentPanel(parent)
-
+local function buildHeader(panel)
 	local head = small(panel, "GameFontNormalSmall")
 	head:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -4)
 	head:SetText("When the guild is online (your local time)")
@@ -180,7 +178,9 @@ function ActivityView.Build(parent) -- fnsize: allow
 	ui.top = small(panel, "GameFontHighlightSmall")
 	ui.top:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -20)
 	UI.SetColor(ui.top, T.textFaint)
+end
 
+local function buildLabels(panel)
 	for day = 1, 7 do
 		local fs = small(panel, "GameFontNormalSmall")
 		fs:SetJustifyH("CENTER")
@@ -196,6 +196,9 @@ function ActivityView.Build(parent) -- fnsize: allow
 		UI.SetColor(fs, T.text)
 		ui.partLabels[part] = fs
 	end
+end
+
+local function buildCells(panel)
 	-- an empty frame the border is drawn around; Relayout sizes it
 	ui.gridFrame = CreateFrame("Frame", nil, panel)
 	UI.BoxAround(panel, ui.gridFrame, 0)
@@ -218,7 +221,9 @@ function ActivityView.Build(parent) -- fnsize: allow
 			ui.cells[day][part] = cell
 		end
 	end
+end
 
+local function buildLegend(panel)
 	ui.quiet = small(panel, "GameFontHighlightSmall")
 	ui.quiet:SetText("Quiet")
 	UI.SetColor(ui.quiet, T.textMuted)
@@ -235,99 +240,113 @@ function ActivityView.Build(parent) -- fnsize: allow
 	ui.status:SetJustifyH("LEFT")
 	ui.status:SetJustifyV("TOP")
 	UI.SetColor(ui.status, T.textMuted)
+end
 
-	-- Spreads the grid over the panel's current size.
-	function ActivityView.Relayout()
-		local w, h = panel:GetWidth(), panel:GetHeight()
-		if type(w) ~= "number" or w <= 0 then
-			w = UI.CONTENT_W
-		end
-		if type(h) ~= "number" or h <= 0 then
-			h = 424
-		end
-		local cellW = math.floor((w - 2 * INSET - LABEL_W - 6 * GAP) / 7)
-		local cellH = GL.Util.clamp(
-			math.floor((h - 170) / 4) - GAP,
-			CELL_MIN_H,
-			CELL_MAX_H
-		)
-		local gridTop = GRID_TOP + HEAD_H
-		for day = 1, 7 do
-			local x = INSET + LABEL_W + (day - 1) * (cellW + GAP)
-			local label = ui.dayLabels[day]
-			label:ClearAllPoints()
-			label:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -GRID_TOP)
-			label:SetWidth(cellW)
-			for part = 1, 4 do
-				local cell = ui.cells[day][part]
-				cell:ClearAllPoints()
-				cell:SetPoint(
-					"TOPLEFT",
-					panel,
-					"TOPLEFT",
-					x,
-					-(gridTop + (part - 1) * (cellH + GAP))
-				)
-				cell:SetSize(cellW, cellH)
-			end
-		end
+-- Day headings and cells, column by column.
+local function layoutColumns(panel, cellW, cellH, gridTop)
+	for day = 1, 7 do
+		local x = INSET + LABEL_W + (day - 1) * (cellW + GAP)
+		local label = ui.dayLabels[day]
+		label:ClearAllPoints()
+		label:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -GRID_TOP)
+		label:SetWidth(cellW)
 		for part = 1, 4 do
-			local label = ui.partLabels[part]
-			label:ClearAllPoints()
-			label:SetPoint(
+			local cell = ui.cells[day][part]
+			cell:ClearAllPoints()
+			cell:SetPoint(
 				"TOPLEFT",
 				panel,
 				"TOPLEFT",
-				INSET,
-				-(
-						gridTop
-						+ (part - 1) * (cellH + GAP)
-						+ math.floor(cellH / 2)
-						- 12
-					)
+				x,
+				-(gridTop + (part - 1) * (cellH + GAP))
 			)
-			label:SetWidth(LABEL_W - 8)
+			cell:SetSize(cellW, cellH)
 		end
-		local cellsBottom = gridTop + 4 * cellH + 3 * GAP
-		local boxTop = GRID_TOP - 8
-		ui.gridFrame:ClearAllPoints()
-		ui.gridFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -boxTop)
-		ui.gridFrame:SetSize(w, cellsBottom + 8 - boxTop)
-		local below = cellsBottom + 8 + 10
-		ui.quiet:ClearAllPoints()
-		ui.quiet:SetPoint("TOPLEFT", panel, "TOPLEFT", LABEL_W, -below)
-		ui.quiet:SetWidth(34)
-		for i, sw in ipairs(ui.swatches) do
-			sw:ClearAllPoints()
-			sw:SetPoint(
-				"TOPLEFT",
-				panel,
-				"TOPLEFT",
-				LABEL_W + 40 + (i - 1) * 22,
-				-(below + 1)
-			)
-			sw:SetSize(18, 10)
-		end
-		ui.busy:ClearAllPoints()
-		ui.busy:SetPoint(
+	end
+end
+
+local function layoutPartLabels(panel, cellH, gridTop)
+	for part = 1, 4 do
+		local label = ui.partLabels[part]
+		label:ClearAllPoints()
+		label:SetPoint(
 			"TOPLEFT",
 			panel,
 			"TOPLEFT",
-			LABEL_W + 40 + LEGEND_STEPS * 22 + 4,
-			-below
+			INSET,
+			-(gridTop + (part - 1) * (cellH + GAP) + math.floor(cellH / 2) - 12)
 		)
-		ui.busy:SetWidth(34)
-		ui.status:ClearAllPoints()
-		ui.status:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(below + 26))
-		ui.status:SetSize(w, 34)
+		label:SetWidth(LABEL_W - 8)
 	end
+end
+
+-- Legend swatches and the status line under the grid.
+local function layoutLegend(panel, w, below)
+	ui.quiet:ClearAllPoints()
+	ui.quiet:SetPoint("TOPLEFT", panel, "TOPLEFT", LABEL_W, -below)
+	ui.quiet:SetWidth(34)
+	for i, sw in ipairs(ui.swatches) do
+		sw:ClearAllPoints()
+		sw:SetPoint(
+			"TOPLEFT",
+			panel,
+			"TOPLEFT",
+			LABEL_W + 40 + (i - 1) * 22,
+			-(below + 1)
+		)
+		sw:SetSize(18, 10)
+	end
+	ui.busy:ClearAllPoints()
+	ui.busy:SetPoint(
+		"TOPLEFT",
+		panel,
+		"TOPLEFT",
+		LABEL_W + 40 + LEGEND_STEPS * 22 + 4,
+		-below
+	)
+	ui.busy:SetWidth(34)
+	ui.status:ClearAllPoints()
+	ui.status:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(below + 26))
+	ui.status:SetSize(w, 34)
+end
+
+-- Spreads the grid over the panel's current size.
+function ActivityView.Relayout()
+	local panel = ActivityView.panel
+	local w, h = panel:GetWidth(), panel:GetHeight()
+	if type(w) ~= "number" or w <= 0 then
+		w = UI.CONTENT_W
+	end
+	if type(h) ~= "number" or h <= 0 then
+		h = 424
+	end
+	local cellW = math.floor((w - 2 * INSET - LABEL_W - 6 * GAP) / 7)
+	local cellH =
+		GL.Util.clamp(math.floor((h - 170) / 4) - GAP, CELL_MIN_H, CELL_MAX_H)
+	local gridTop = GRID_TOP + HEAD_H
+	layoutColumns(panel, cellW, cellH, gridTop)
+	layoutPartLabels(panel, cellH, gridTop)
+	local cellsBottom = gridTop + 4 * cellH + 3 * GAP
+	local boxTop = GRID_TOP - 8
+	ui.gridFrame:ClearAllPoints()
+	ui.gridFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -boxTop)
+	ui.gridFrame:SetSize(w, cellsBottom + 8 - boxTop)
+	layoutLegend(panel, w, cellsBottom + 8 + 10)
+end
+
+function ActivityView.Build(parent)
+	local panel = UI.ContentPanel(parent)
+	ActivityView.panel = panel
+	buildHeader(panel)
+	buildLabels(panel)
+	buildCells(panel)
+	buildLegend(panel)
 	panel:SetScript(
 		"OnSizeChanged",
 		UI.Guard("Activity layout", ActivityView.Relayout)
 	)
 	ActivityView.Relayout()
 
-	ActivityView.panel = panel
 	panel:SetScript("OnShow", UI.Guard("Activity", ActivityView.Reload))
 	Activity.Subscribe(function()
 		if panel:IsShown() then

@@ -263,6 +263,72 @@ function UI.FitRows(panel, top, rowH, bottom, maxRows, default)
 	return math.max(1, math.min(maxRows, math.floor((h - top - bottom) / rowH)))
 end
 
+-- Column headings and the rule under them (only when spec.ruleY is set).
+local function makeTableHeaders(panel, spec, tbl, base)
+	if spec.ruleY then
+		for _, c in ipairs(spec.columns) do
+			local fs =
+				panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			fs:SetText(c.label or "")
+			UI.SetColor(fs, T.textMuted)
+			tbl.headers[c.key] = fs
+		end
+		tbl.rule = UI.Divider(panel, 0, spec.ruleY, base)
+	end
+end
+
+-- One data row of a table: stripe, hover, selection, cells and click handlers.
+local function makeTableRow(tbl, spec, index)
+	local rowH = spec.rowHeight
+	local row = CreateFrame("Frame", nil, tbl.holder)
+	row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
+	row:EnableMouse(true)
+	UI.Stripe(row, index)
+	row.hover = row:CreateTexture(nil, "BORDER")
+	row.hover:SetAllPoints()
+	row.hover:SetColorTexture(1, 1, 1, 0.07)
+	row.hover:Hide()
+	UI.AddSelection(row)
+	if spec.bar then
+		row.bar = row:CreateTexture(nil, "ARTWORK")
+		row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
+		row.bar:SetSize(3, rowH - 12)
+	end
+	row.cells = {}
+	for _, c in ipairs(spec.columns) do
+		local fs = row:CreateFontString(
+			nil,
+			"OVERLAY",
+			c.font or "GameFontHighlightSmall"
+		)
+		fs:SetJustifyH(c.justify or "LEFT")
+		fs:SetWordWrap(false)
+		UI.SetColor(fs, c.color or T.text)
+		row.cells[c.key] = fs
+	end
+	row:SetScript("OnMouseUp", function(self)
+		if self.rec and spec.onClick then
+			spec.onClick(self.rec, self)
+		end
+	end)
+	row:SetScript("OnEnter", function(self)
+		self.hover:Show()
+		if self.rec and spec.onEnter then
+			spec.onEnter(self.rec, self)
+		end
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.hover:Hide()
+		if spec.onLeave then
+			spec.onLeave(self.rec, self)
+		else
+			UI.HideTooltip()
+		end
+	end)
+	row:Hide()
+	return row
+end
+
 -- Builds a table inside `panel`. spec:
 --   columns   { key, label, x, w, flex, font, color } for each column
 --   rowHeight, top (y of the first row), headerY, ruleY (omit for no header)
@@ -274,76 +340,21 @@ end
 -- Returns a table object: tbl:Paint(list, fill) shows list[offset + i] in
 -- the visible rows by calling fill(row, rec) (row.cells[key] are the font
 -- strings); tbl.offset, tbl:Visible(), tbl:Relayout(), tbl.onScroll.
-function UI.MakeTable(panel, spec) -- fnsize: allow
+function UI.MakeTable(panel, spec)
 	local tbl = { offset = 0, spec = spec, rows = {}, headers = {}, list = {} }
 	local base = spec.base or UI.CONTENT_W
 	local rowH = spec.rowHeight
 	local maxRows = spec.maxRows or 40
 	local defaultRows = spec.defaultRows or 12
 
-	if spec.ruleY then
-		for _, c in ipairs(spec.columns) do
-			local fs =
-				panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-			fs:SetText(c.label or "")
-			UI.SetColor(fs, T.textMuted)
-			tbl.headers[c.key] = fs
-		end
-		tbl.rule = UI.Divider(panel, 0, spec.ruleY, base)
-	end
+	makeTableHeaders(panel, spec, tbl, base)
 
 	tbl.holder = CreateFrame("Frame", nil, panel)
 	tbl.holder:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, spec.top)
 	tbl.box = UI.BoxAround(panel, tbl.holder, 1)
 
 	for index = 1, maxRows do
-		local row = CreateFrame("Frame", nil, tbl.holder)
-		row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
-		row:EnableMouse(true)
-		UI.Stripe(row, index)
-		row.hover = row:CreateTexture(nil, "BORDER")
-		row.hover:SetAllPoints()
-		row.hover:SetColorTexture(1, 1, 1, 0.07)
-		row.hover:Hide()
-		UI.AddSelection(row)
-		if spec.bar then
-			row.bar = row:CreateTexture(nil, "ARTWORK")
-			row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-			row.bar:SetSize(3, rowH - 12)
-		end
-		row.cells = {}
-		for _, c in ipairs(spec.columns) do
-			local fs = row:CreateFontString(
-				nil,
-				"OVERLAY",
-				c.font or "GameFontHighlightSmall"
-			)
-			fs:SetJustifyH(c.justify or "LEFT")
-			fs:SetWordWrap(false)
-			UI.SetColor(fs, c.color or T.text)
-			row.cells[c.key] = fs
-		end
-		row:SetScript("OnMouseUp", function(self)
-			if self.rec and spec.onClick then
-				spec.onClick(self.rec, self)
-			end
-		end)
-		row:SetScript("OnEnter", function(self)
-			self.hover:Show()
-			if self.rec and spec.onEnter then
-				spec.onEnter(self.rec, self)
-			end
-		end)
-		row:SetScript("OnLeave", function(self)
-			self.hover:Hide()
-			if spec.onLeave then
-				spec.onLeave(self.rec, self)
-			else
-				UI.HideTooltip()
-			end
-		end)
-		row:Hide()
-		tbl.rows[index] = row
+		tbl.rows[index] = makeTableRow(tbl, spec, index)
 	end
 	tbl.visible = math.min(maxRows, defaultRows)
 
