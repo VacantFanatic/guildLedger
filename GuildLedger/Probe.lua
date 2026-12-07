@@ -858,6 +858,66 @@ function Probe.RunV6()
 	return found, lines6
 end
 
+-- The newer profession and item calls (C_TradeSkillUI, C_Item). Run it with a
+-- profession window open to also count the recipes the game lists. Saved
+-- under `probe7`.
+local PROFESSION_CALLS = {
+	"GetAllRecipeIDs",
+	"GetRecipeInfo",
+	"GetRecipeSchematic",
+	"GetRecipeItemLink",
+	"GetRecipeNumReagents",
+	"GetRecipeReagentInfo",
+	"GetRecipeReagentItemLink",
+	"GetBaseProfessionInfo",
+	"GetProfessionInfoBySkillLineID",
+	"GetTradeSkillLine",
+	"GetAllProfessionTradeSkillLines",
+	"IsTradeSkillReady",
+	"IsTradeSkillLinked",
+	"OpenTradeSkill",
+	"CloseTradeSkill",
+	"GetCategories",
+	"GetCategoryInfo",
+}
+local ITEM_CALLS = {
+	"GetItemInfo",
+	"GetItemCount",
+	"GetItemInfoInstant",
+	"GetItemNameByID",
+	"RequestLoadItemDataByID",
+}
+
+function Probe.RunV7()
+	local found, lines7 = {}, {}
+	local function note(key, has)
+		found[key] = has
+		lines7[#lines7 + 1] = (has and "yes  " or "NO   ") .. key
+	end
+	for _, name in ipairs(PROFESSION_CALLS) do
+		note(
+			"C_TradeSkillUI." .. name,
+			type(C_TradeSkillUI) == "table"
+				and type(C_TradeSkillUI[name]) == "function"
+		)
+	end
+	for _, name in ipairs(ITEM_CALLS) do
+		note(
+			"C_Item." .. name,
+			type(C_Item) == "table" and type(C_Item[name]) == "function"
+		)
+	end
+	if found["C_TradeSkillUI.GetAllRecipeIDs"] then
+		local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+		local n = (ok and type(ids) == "table") and #ids or 0
+		lines7[#lines7 + 1] = n
+			.. " recipe ids listed"
+			.. (n == 0 and " (open a profession window, then run again)" or "")
+	end
+	GuildLedgerDB.probe7 = { takenAt = time(), found = found, lines = lines7 }
+	return found, lines7
+end
+
 ------------------------------------------------------------------------
 -- slash commands
 ------------------------------------------------------------------------
@@ -894,6 +954,15 @@ SlashCmdList["GLPROBE6"] = function()
 	local _, lines6 = Probe.RunV6()
 	GL.Print("economy probe (copy this into a bug report):")
 	for _, line in ipairs(lines6) do
+		GL.Print("  " .. line)
+	end
+end
+
+SLASH_GLPROBE71 = "/glprobe7"
+SlashCmdList["GLPROBE7"] = function()
+	local _, lines7 = Probe.RunV7()
+	GL.Print("profession probe (copy this into a bug report):")
+	for _, line in ipairs(lines7) do
 		GL.Print("  " .. line)
 	end
 end

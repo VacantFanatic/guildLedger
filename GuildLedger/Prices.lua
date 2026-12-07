@@ -28,13 +28,20 @@ function Prices.Auction(itemID)
 	return nil
 end
 
--- What a vendor pays, in copper, or nil while the item is not cached.
-function Prices.Vendor(itemID)
-	if not GetItemInfo then
+-- GetItemInfo moved to C_Item in newer clients.
+local function itemInfo(itemID)
+	local fn = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+	if not fn then
 		return nil
 	end
-	local ok, _, _, _, _, _, _, _, _, _, _, sell = pcall(GetItemInfo, itemID)
-	if ok and type(sell) == "number" then
+	local ok, _, _, _, _, _, _, _, _, _, _, sell = pcall(fn, itemID)
+	return ok and sell or nil
+end
+
+-- What a vendor pays, in copper, or nil while the item is not cached.
+function Prices.Vendor(itemID)
+	local sell = itemInfo(itemID)
+	if type(sell) == "number" then
 		return sell
 	end
 	return nil

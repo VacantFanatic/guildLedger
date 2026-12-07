@@ -99,3 +99,39 @@ check(
 	GuildLedgerDB.probe6 and GuildLedgerDB.probe6.found,
 	"probe v6 is saved for a report"
 )
+
+-- items through C_Item when the old global is gone
+local oldGet = GetItemInfo
+GetItemInfo = nil
+C_Item = {
+	GetItemInfo = function()
+		return "Item", nil, 1, 1, 1, "", "", 1, "", 1, 321
+	end,
+}
+check(ns.Prices.Vendor(5) == 321, "vendor price falls back to C_Item")
+C_Item = nil
+check(ns.Prices.Vendor(5) == nil, "no item API means no vendor price")
+GetItemInfo = oldGet
+
+-- probe v7 lists the newer profession and item calls
+C_TradeSkillUI = {
+	GetAllRecipeIDs = function()
+		return { 1, 2, 3 }
+	end,
+	GetRecipeInfo = function() end,
+}
+C_Item = { GetItemInfo = function() end }
+local found7, lines7 = ns.Probe.RunV7()
+check(
+	found7["C_TradeSkillUI.GetAllRecipeIDs"] == true,
+	"probe v7 sees recipe ids"
+)
+check(
+	found7["C_TradeSkillUI.GetRecipeSchematic"] == false,
+	"probe v7 sees a missing call"
+)
+check(found7["C_Item.GetItemInfo"] == true, "probe v7 sees C_Item")
+local joined = table.concat(lines7, "\n")
+check(joined:find("3 recipe", 1, true), "probe v7 counts the known recipes")
+check(GuildLedgerDB.probe7 and GuildLedgerDB.probe7.found, "probe v7 is saved")
+C_TradeSkillUI, C_Item = nil, nil

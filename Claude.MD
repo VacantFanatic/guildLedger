@@ -72,3 +72,10 @@ Forever has.
   Auctionator` in the .toc. The Auctionator function name is from memory.
 - `/glprobe6` (`Probe.RunV6`): profession, item and guild bank calls plus
   Auctionator; saved in `GuildLedgerDB.probe6`.
+
+`/glprobe6` result on Forever (0.17.0): guild bank calls all exist
+(GetGuildBankMoney, tabs, QueryGuildBankLog, money and item transaction
+calls); the classic profession calls (GetNumTradeSkills etc.) and the global
+GetItemInfo/GetItemCount do NOT; `C_TradeSkillUI` exists; Auctionator's
+`GetAuctionPriceByItemID` exists. So: bank tab as planned, crafting scan via
+`C_TradeSkillUI` (see `/glprobe7`), items via `C_Item`.
