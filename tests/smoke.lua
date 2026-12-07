@@ -4024,6 +4024,8 @@ RunArea("activity")
 
 RunArea("polish")
 
+RunArea("rank")
+
 RunArea("blocklist")
 
 RunArea("review")

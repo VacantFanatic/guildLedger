@@ -242,6 +242,93 @@ function Roster.RankOf(guid)
 	return nil
 end
 
+-- Where a member would go when moved one rank up or down. Rank 0 is the
+-- guild master and a bigger number is a lower rank; you can only change
+-- members below your own rank, and only to a rank below yours. Returns the
+-- new rank index, or nil and the reason. An unknown own rank (nil) is left
+-- for the game to judge.
+function Roster.RankChange(target, mine, maxIndex, direction)
+	if mine ~= nil and target <= mine then
+		return nil, "You can only change ranks below your own."
+	end
+	if direction == "promote" then
+		local new = target - 1
+		if new < 1 then
+			return nil, "Nobody can be promoted to guild master here."
+		end
+		if mine ~= nil and new <= mine then
+			return nil, "You can only promote to ranks below yours."
+		end
+		return new
+	end
+	local new = target + 1
+	if maxIndex ~= nil and new > maxIndex then
+		return nil, "Already at the lowest rank."
+	end
+	return new
+end
+
+-- The name of a rank index: the guild's own list when the game has it, else
+-- a name seen on the roster.
+function Roster.RankName(index, list)
+	if type(GuildControlGetRankName) == "function" then
+		local name = GuildControlGetRankName(index + 1)
+		if name and name ~= "" then
+			return name
+		end
+	end
+	for _, e in ipairs(list or {}) do
+		if e.rankIndex == index then
+			return e.rank
+		end
+	end
+	return "rank " .. index
+end
+
+-- The lowest rank index in the guild.
+function Roster.MaxRankIndex(list)
+	if type(GuildControlGetNumRanks) == "function" then
+		local n = GuildControlGetNumRanks()
+		if type(n) == "number" and n > 0 then
+			return n - 1
+		end
+	end
+	local max
+	for _, e in ipairs(list or {}) do
+		if
+			e.rankIndex
+			and e.rankIndex < 99
+			and (not max or e.rankIndex > max)
+		then
+			max = e.rankIndex
+		end
+	end
+	return max
+end
+
+-- Moves a member one rank "promote" or "demote". Returns true, or false and
+-- a message.
+function Roster.ChangeRank(name, direction)
+	local call = direction == "promote" and GuildPromote or GuildDemote
+	local can = direction == "promote" and CanGuildPromote or CanGuildDemote
+	if type(call) ~= "function" then
+		return false, "Changing ranks is not available in this client."
+	end
+	if type(can) == "function" then
+		local okCan, allowed = pcall(can)
+		if okCan and allowed == false then
+			return false,
+				"Your guild rank does not allow "
+					.. (direction == "promote" and "promoting." or "demoting.")
+		end
+	end
+	local ok, err = pcall(call, name)
+	if not ok then
+		return false, direction .. " failed: " .. tostring(err)
+	end
+	return true
+end
+
 -- Members at or above this rank index count as officers.
 function Roster.OfficerRank()
 	return GL.db.polls.officerRank
