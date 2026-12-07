@@ -222,6 +222,9 @@ tiled), a spiked medallion beside the title (`hd-sigil.tga`), brackets on the
 bottom corners (`hd-corner.tga`) and a red war banner at the foot of the left
 menu (`hd-banner.tga`). `Chrome.Pieces(frame)` holds the textures (frames in
 the test stub return a function for unknown keys, so never test `frame.chrome`).
-The art is TGA in `GuildLedger/Media/`, drawn in code; `docs/ART_BRIEF.md`
-has the specs and Gemini prompts to replace it. `node scripts/media.js` (CI)
+The art is TGA in `GuildLedger/Media/`, made with Gemini from
+`docs/ART_BRIEF.md` (magenta keyed to transparency; the title sigil is cut
+from the banner's own fang medallion, because Gemini's separate sigil was
+Blizzard's real Horde emblem and is not shipped). `hd-spikes` is 128x50,
+stretched wide so the teeth stay chunky, and tiles every 250 source px. `node scripts/media.js` (CI)
 checks every named texture exists. A new look needs /reload.

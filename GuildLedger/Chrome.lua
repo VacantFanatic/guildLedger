@@ -39,10 +39,10 @@ end
 
 local function crown(frame)
 	local t = texture(frame, ART.spikes, "ARTWORK")
-	t:SetHeight(32)
+	t:SetHeight(50)
 	t:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 12, -3)
 	t:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -12, -3)
-	-- 128 px of art shows at 64: the spikes repeat along the edge
+	-- the 128 x 50 tile repeats along the edge
 	t:SetHorizTile(true)
 	return t
 end

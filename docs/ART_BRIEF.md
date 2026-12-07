@@ -5,6 +5,12 @@ are drawn in code already (`hd-*.tga`); this brief is for richer replacements.
 Send the PNGs back to Claude and they are converted to TGA, resized and
 keyed to transparency. Keep the file names.
 
+> Used so far: `hd-banner`, `hd-corner` and `hd-spikes` from Gemini. The
+> sigil Gemini returned was Blizzard's actual Horde emblem, so the title
+> sigil is cut from the banner's fang medallion instead. If you want a
+> separate sigil, re-prompt with "an original orcish fang crest, not the
+> Warcraft Horde logo".
+
 ## Rules for every image
 
 - Flat background of pure magenta `#FF00FF`, nothing else in that colour. The
