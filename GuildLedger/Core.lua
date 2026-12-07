@@ -112,6 +112,9 @@ local function initDB()
 	end
 	-- Players who already had data skip the first-run setup.
 	db.setup = db.setup or { seen = not fresh }
+	db.crafting = db.crafting or {}
+	db.crafting.members = db.crafting.members or {}
+	db.crafting.names = db.crafting.names or {}
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
 	db.recruits.seq = db.recruits.seq or 0
@@ -151,6 +154,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Recruits.Init()
 	GL.Announce.Init()
 	GL.Setup.Init()
+	GL.Craft.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

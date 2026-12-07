@@ -272,6 +272,7 @@ for _, f in ipairs({
 	"Polls.lua",
 	"Permissions.lua",
 	"Settings.lua",
+	"Craft.lua",
 	"Report.lua",
 	"Setup.lua",
 	"Recruits.lua",
@@ -299,6 +300,7 @@ for _, f in ipairs({
 	"ReviewView.lua",
 	"SettingsView.lua",
 	"SetupView.lua",
+	"CraftView.lua",
 	"Window.lua",
 	"Commands.lua",
 	"Probe.lua",
@@ -4046,6 +4048,10 @@ RunArea("extras")
 RunArea("settingsux")
 
 RunArea("comm")
+
+RunArea("craft")
+
+RunArea("craftview")
 
 RunArea("review")
 

@@ -62,14 +62,14 @@ function Comm.New(prefix)
 		handlers[kind] = fn
 	end
 
-	function ch.Handle(text, sender)
+	function ch.Handle(text, sender, now)
 		if type(text) ~= "string" or #text > Comm.MAX + 5 then
 			return
 		end
 		local fields = Comm.Unpack(text)
 		local fn = handlers[fields[1]]
 		if fn then
-			fn(fields, sender)
+			fn(fields, sender, now)
 		end
 	end
 

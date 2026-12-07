@@ -100,6 +100,8 @@ read_globals = {
 	"GetGuildBankItemLink",
 	"C_TradeSkillUI",
 	"C_Item",
+	"C_Spell",
+	"ChatFrame_OpenChat",
 	"debugprofilestop",
 	"GetLocale",
 	"GuildControlGetRankName",

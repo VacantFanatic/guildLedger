@@ -79,3 +79,22 @@ calls); the classic profession calls (GetNumTradeSkills etc.) and the global
 GetItemInfo/GetItemCount do NOT; `C_TradeSkillUI` exists; Auctionator's
 `GetAuctionPriceByItemID` exists. So: bank tab as planned, crafting scan via
 `C_TradeSkillUI` (see `/glprobe7`), items via `C_Item`.
+
+## Crafting tab (0.18.0)
+
+Phase 1 of the economy tabs; new "Economy" group in `Window.lua`.
+- `Craft.lua`: `ScanOwn` reads `C_TradeSkillUI` (GetBaseProfessionInfo,
+  GetAllRecipeIDs, GetRecipeInfo.learned, GetRecipeItemLink); keys are item ids
+  or minus the recipe id. `db.crafting.members[guid].profs[prof]`, names cache.
+  Sync over `GuildLedgerEco` via `Comm`: V (version), N (need), R (chunks,
+  base-36 keys); newest `at` wins; answers are jittered and cancelled when
+  someone else answers first; accepts only guids in `db.members`.
+  "Share my recipes" (Settings, default on) stops V/R sending.
+- Queries: `RecipeRows(online, search)`, `Coverage()` (alt and main count
+  once), `Counts()`.
+- `CraftView.lua`: Recipes and Coverage views over one `UI.MakeTable`
+  (`c1..c4` columns relabelled per mode); a recipe click opens a whisper menu;
+  "Sells for" shows only with Auctionator. `/gl crafting`.
+- Not yet: craft requests (phase 2), reagents and profit (Market phase).
+- Forever API: `/glprobe7` showed GetAllRecipeIDs returns every recipe of the
+  open profession (262), so the scan filters on `learned`.

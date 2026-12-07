@@ -23,6 +23,7 @@ Settings.DEFAULTS = {
 	opacity = 1,
 	shiftToMove = false,
 	reduceMotion = false,
+	shareRecipes = true,
 	look = "dark",
 }
 
@@ -214,6 +215,11 @@ function Settings.Reset()
 		s[k] = v
 	end
 	Settings.Apply()
+	fire()
+end
+
+function Settings.SetShareRecipes(on)
+	store().shareRecipes = on and true or false
 	fire()
 end
 

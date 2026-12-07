@@ -85,6 +85,10 @@ Commands.Register("perf", "time the addon: on, off, or show results", function()
 	Perf.Enable(false)
 end)
 
+Commands.Register("crafting", "open the crafting tab", function()
+	GL.Window.OpenTab("crafting")
+end)
+
 Commands.Register("setup", "run the first-time setup again", function()
 	GL.Setup.Open()
 end)

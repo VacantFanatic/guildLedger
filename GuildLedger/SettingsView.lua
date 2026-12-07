@@ -49,6 +49,7 @@ local function paint()
 	ui.opacity:Set(Settings.Opacity())
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	setToggle(ui.toggles.shiftMove, s.shiftToMove)
+	setToggle(ui.toggles.share, s.shareRecipes ~= false)
 	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
 	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
 
@@ -404,6 +405,22 @@ local function buildPermissions()
 	})
 end
 
+local function buildCrafting()
+	heading("Crafting", "Which recipes you share with the guild.")
+	buttons({
+		{
+			key = "share",
+			text = "Share my recipes",
+			width = 170,
+			toggle = true,
+			tip = "Your professions and recipes are sent to guild members who run GuildLedger.",
+			onClick = function()
+				Settings.SetShareRecipes(Settings.Get().shareRecipes == false)
+			end,
+		},
+	})
+end
+
 local function buildReminders()
 	heading(
 		"Schedule reminders",
@@ -578,6 +595,7 @@ local function build()
 	buildWindows()
 	buildFloating()
 	buildPermissions()
+	buildCrafting()
 	buildReminders()
 	buildAttendance()
 	buildRoleFit()

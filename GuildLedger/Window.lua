@@ -35,12 +35,14 @@ local TABS = {
 	{ key = "schedule", label = "Schedule", group = "events" },
 	{ key = "raids", label = "Raids", group = "events", feature = "tabRaids" },
 	{ key = "polls", label = "Polls", group = "events" },
+	{ key = "crafting", label = "Crafting", group = "economy" },
 }
 
 local GROUPS = {
 	{ key = "guild", label = "Guild" },
 	{ key = "members", label = "Members" },
 	{ key = "events", label = "Events" },
+	{ key = "economy", label = "Economy" },
 }
 
 local function allowed(tab)
@@ -217,6 +219,7 @@ local function build()
 	panels.schedule = GL.ScheduleView.Build(frame)
 	panels.polls = GL.PollsView.Build(frame)
 	panels.log = GL.LogView.Build(frame)
+	panels.crafting = GL.CraftView.Build(frame)
 
 	frame:SetScript("OnHide", function()
 		UI.CloseSidecar()
