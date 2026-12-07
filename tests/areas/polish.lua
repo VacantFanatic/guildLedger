@@ -175,3 +175,37 @@ check(
 	"raids show level 60"
 )
 GuildLedgerEventDialog:Hide()
+
+-- the New event dialog shows real values and its time boxes fit them
+SV.OpenDialog()
+local f = SV.DialogFields()
+check(
+	f.hour:GetText() == "20" and f.minute:GetText() == "00",
+	"the default time is shown"
+)
+check(
+	f.hour:GetWidth() >= 44 and f.minute:GetWidth() >= 44,
+	"the time boxes are wide enough for two digits"
+)
+check(
+	f.size:GetWidth() >= 44 and f.tank:GetWidth() >= 44,
+	"the number boxes are wide enough"
+)
+local spec = SV.ReadSpec()
+check(
+	spec.size == 40 and spec.needs.tank == 4 and spec.needs.healer == 10,
+	"a raid starts with a 40-player group and default role needs"
+)
+check(
+	f.size:GetText() == "40" and f.tank:GetText() == "4",
+	"and the boxes show them"
+)
+SV.SelectType(2)
+check(
+	f.size:GetText() == "5"
+		and f.tank:GetText() == "1"
+		and f.healer:GetText() == "1"
+		and f.dps:GetText() == "3",
+	"switching to dungeon shows a 5-player group"
+)
+GuildLedgerEventDialog:Hide()

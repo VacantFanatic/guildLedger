@@ -231,9 +231,27 @@ local function chooseInstance(item)
 	refreshDialog()
 end
 
+-- A group size to start from when no instance is picked yet.
+local DEFAULT_SIZES = { [0] = 40, [1] = 5 }
+
+local function seedGroup()
+	local size = DEFAULT_SIZES[types()[dlg.typeIdx].value]
+	if size then
+		dialog.size:SetText(tostring(size))
+		setNeeds(size)
+	else
+		dialog.size:SetText("")
+		dialog.tank:SetText("")
+		dialog.healer:SetText("")
+		dialog.dps:SetText("")
+	end
+end
+
 local function selectType(index)
 	if dlg.typeIdx ~= index then
 		dlg.instance = nil
+		dlg.typeIdx = index
+		seedGroup()
 	end
 	dlg.typeIdx = index
 	refreshDialog()
@@ -380,6 +398,9 @@ local function fieldAt(parent, width, x, y, numeric)
 	box:SetPoint("TOPLEFT", x, y)
 	if numeric then
 		box:SetNumeric(true)
+		-- Short boxes: centred text and tight insets so two digits fit.
+		box:SetTextInsets(2, 2, 0, 0)
+		box:SetJustifyH("CENTER")
 	end
 	box:SetScript("OnEscapePressed", function(self)
 		self:ClearFocus()
@@ -388,7 +409,7 @@ local function fieldAt(parent, width, x, y, numeric)
 end
 
 local function buildDialog()
-	local frame = UI.MakePanel("GuildLedgerEventDialog", 380, 470)
+	local frame = UI.MakePanel("GuildLedgerEventDialog", 380, 510)
 	dialog = { frame = frame }
 
 	local heading =
@@ -400,70 +421,73 @@ local function buildDialog()
 		dlg.editing = nil
 	end)
 
-	labelAt(frame, "Type", 14, -54)
+	UI.Divider(frame, 0, -44, 380)
+	labelAt(frame, "Type", 14, -62)
 	dialog.typeBtn = UI.MakeDropdown(frame, 250, typeItems, function(item)
 		selectType(item.value)
 	end)
-	dialog.typeBtn:SetPoint("TOPLEFT", 100, -50)
+	dialog.typeBtn:SetPoint("TOPLEFT", 100, -58)
 
-	labelAt(frame, "Instance", 14, -88)
+	labelAt(frame, "Instance", 14, -96)
 	dialog.instanceBtn =
 		UI.MakeDropdown(frame, 250, instanceItems, chooseInstance)
-	dialog.instanceBtn:SetPoint("TOPLEFT", 100, -84)
+	dialog.instanceBtn:SetPoint("TOPLEFT", 100, -92)
 
-	labelAt(frame, "Title", 14, -122)
-	dialog.title = fieldAt(frame, 250, 100, -118)
+	labelAt(frame, "Title", 14, -130)
+	dialog.title = fieldAt(frame, 250, 100, -126)
 	dialog.title:SetMaxLetters(Schedule.TITLE_MAX)
 
-	labelAt(frame, "Date", 14, -156)
+	UI.Divider(frame, 14, -160, 352)
+	labelAt(frame, "Date", 14, -180)
 	dialog.dateBtn = UI.MakeDropdown(frame, 250)
 	dialog.dateBtn:SetScript("OnClick", openDatePicker)
-	dialog.dateBtn:SetPoint("TOPLEFT", 100, -152)
+	dialog.dateBtn:SetPoint("TOPLEFT", 100, -176)
 
-	labelAt(frame, "Time", 14, -192)
-	dialog.hour = fieldAt(frame, 36, 100, -188, true)
-	dialog.minute = fieldAt(frame, 36, 150, -188, true)
+	labelAt(frame, "Time", 14, -216)
+	dialog.hour = fieldAt(frame, 46, 100, -212, true)
+	dialog.minute = fieldAt(frame, 46, 158, -212, true)
 	dialog.hour:SetMaxLetters(2)
 	dialog.minute:SetMaxLetters(2)
 	local colon = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	colon:SetPoint("TOPLEFT", 140, -194)
+	colon:SetPoint("TOPLEFT", 150, -218)
 	colon:SetText(":")
-	local timeHint = labelAt(frame, "calendar time, 24-hour", 196, -194)
+	local timeHint = labelAt(frame, "24-hour, calendar time", 216, -218)
 	UI.SetColor(timeHint, T.textFaint)
 
-	dialog.repeatLabel = labelAt(frame, "Repeat", 14, -228)
+	dialog.repeatLabel = labelAt(frame, "Repeat", 14, -252)
 	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
 		selectRepeat(item.value)
 	end)
-	dialog.repeatBtn:SetPoint("TOPLEFT", 100, -224)
+	dialog.repeatBtn:SetPoint("TOPLEFT", 100, -248)
 
-	labelAt(frame, "Size", 14, -264)
-	dialog.size = fieldAt(frame, 40, 100, -260, true)
+	UI.Divider(frame, 14, -284, 352)
+	labelAt(frame, "Size", 14, -304)
+	dialog.size = fieldAt(frame, 46, 100, -300, true)
 	dialog.size:SetMaxLetters(3)
 
-	labelAt(frame, "Tanks", 14, -296)
-	dialog.tank = fieldAt(frame, 36, 60, -292, true)
-	labelAt(frame, "Healers", 112, -296)
-	dialog.healer = fieldAt(frame, 36, 164, -292, true)
-	labelAt(frame, "DPS", 216, -296)
-	dialog.dps = fieldAt(frame, 36, 246, -292, true)
+	labelAt(frame, "Tanks", 14, -340)
+	dialog.tank = fieldAt(frame, 46, 62, -336, true)
+	labelAt(frame, "Healers", 120, -340)
+	dialog.healer = fieldAt(frame, 46, 172, -336, true)
+	labelAt(frame, "DPS", 230, -340)
+	dialog.dps = fieldAt(frame, 46, 262, -336, true)
 	for _, box in ipairs({ dialog.tank, dialog.healer, dialog.dps }) do
 		box:SetMaxLetters(3)
 	end
 
-	labelAt(frame, "Notes", 14, -332)
-	dialog.description = fieldAt(frame, 250, 100, -328)
+	labelAt(frame, "Notes", 14, -376)
+	dialog.description = fieldAt(frame, 250, 100, -372)
 	dialog.description:SetMaxLetters(100)
 
 	dialog.info =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	dialog.info:SetPoint("TOPLEFT", 14, -362)
+	dialog.info:SetPoint("TOPLEFT", 14, -408)
 	dialog.info:SetWidth(352)
 	dialog.info:SetJustifyH("LEFT")
 	UI.SetColor(dialog.info, T.textMuted)
 
 	dialog.error = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	dialog.error:SetPoint("TOPLEFT", 14, -408)
+	dialog.error:SetPoint("TOPLEFT", 14, -452)
 	dialog.error:SetWidth(352)
 	dialog.error:SetJustifyH("LEFT")
 	UI.SetColor(dialog.error, T.danger)
@@ -497,10 +521,7 @@ function ScheduleView.OpenDialog()
 	dialog.title:SetText("")
 	dialog.hour:SetText(tostring(DEFAULT_HOUR))
 	dialog.minute:SetText(string.format("%02d", DEFAULT_MINUTE))
-	dialog.size:SetText("")
-	dialog.tank:SetText("")
-	dialog.healer:SetText("")
-	dialog.dps:SetText("")
+	seedGroup()
 	dialog.description:SetText("")
 	dialog.error:SetText("")
 	dialog.info:SetText(
@@ -600,6 +621,11 @@ function ScheduleView.PickInstance(name)
 		end
 	end
 	return false
+end
+
+-- For the tests: the dialog's fields.
+function ScheduleView.DialogFields()
+	return dialog
 end
 
 function ScheduleView.SelectType(index)
