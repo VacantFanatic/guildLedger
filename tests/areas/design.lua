@@ -28,6 +28,7 @@ function RunDesignTests()
 		end
 	end
 	check(allTokens, "every design token is a valid colour")
+	ns.Settings.SetLook("dark")
 	check(
 		U.TOKENS.accent == U.TW.amber400 and U.TOKENS.danger == U.TW.rose400,
 		"tokens map to the Tailwind palette"

@@ -80,6 +80,7 @@ check(L["Welcome"] == "Welcome", "switching back restores English")
 
 -- looks
 local C = ns.UI.COLORS
+St.SetLook("dark")
 local base = C.panel[1]
 check(St.SetLook("contrast"), "a known look is accepted")
 check(db.settings.look == "contrast", "the look is saved")

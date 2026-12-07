@@ -38,6 +38,8 @@ jobs:
       - run: npm test
       - name: Functions stay under 150 lines
         run: node scripts/fnsize.js 150
+      - name: Media files the addon names exist
+        run: node scripts/media.js
       - name: .toc names the addon compartment handlers
         run: |
           for k in AddonCompartmentFunc:GuildLedger_OnAddonCompartmentClick \

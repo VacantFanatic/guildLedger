@@ -197,6 +197,8 @@ local function build()
 		navButtons[tab.key] = b
 	end
 
+	GL.Chrome.Dress(frame, navFrame)
+
 	local gear = UI.MakeButton(frame, 24, function()
 		GL.SettingsView.Toggle()
 	end, 24)

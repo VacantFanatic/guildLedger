@@ -211,3 +211,17 @@ The repo icon is `assets/icon.png` (400x400).
 - **Send pacing**: `Comm.Interval`: 0.3 s, 1.2 s in combat, held for 5 s after a
   loading screen.
 - `.toc`: `IconTexture`, `Category: Guild` (the addon list entry already existed).
+
+## The Horde look (0.27.0)
+
+`UI.LOOKS.horde` (forge iron `#140F0D`, rust `#3A2A24`, blood red `#C0352E`,
+bone text `#E9DFCF`, brass warnings) is the default look for new installs;
+existing users keep theirs. `Chrome.lua` dresses the main window only when
+that look is on: a crown of iron spikes along the top edge (`hd-spikes.tga`,
+tiled), a spiked medallion beside the title (`hd-sigil.tga`), brackets on the
+bottom corners (`hd-corner.tga`) and a red war banner at the foot of the left
+menu (`hd-banner.tga`). `Chrome.Pieces(frame)` holds the textures (frames in
+the test stub return a function for unknown keys, so never test `frame.chrome`).
+The art is TGA in `GuildLedger/Media/`, drawn in code; `docs/ART_BRIEF.md`
+has the specs and Gemini prompts to replace it. `node scripts/media.js` (CI)
+checks every named texture exists. A new look needs /reload.

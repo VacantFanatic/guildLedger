@@ -258,6 +258,7 @@ for _, f in ipairs({
 	"Comm.lua",
 	"Prices.lua",
 	"UI.lua",
+	"Chrome.lua",
 	"Instances.lua",
 	"Alts.lua",
 	"Roster.lua",
@@ -4076,6 +4077,7 @@ RunArea("marketview")
 RunArea("bankitems")
 RunArea("watch")
 RunArea("ideas")
+RunArea("horde")
 
 RunArea("review")
 

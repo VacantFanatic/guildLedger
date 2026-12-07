@@ -24,7 +24,7 @@ Settings.DEFAULTS = {
 	shiftToMove = false,
 	reduceMotion = false,
 	shareRecipes = true,
-	look = "dark",
+	look = "horde",
 }
 
 -- path nil keeps the face each text already has.
@@ -231,6 +231,7 @@ end
 -- The colour looks (UI.LOOKS). A new look reaches windows built after it is
 -- chosen; open windows change at the next /reload.
 Settings.LOOKS = {
+	{ key = "horde", label = "Horde" },
 	{ key = "dark", label = "Dark" },
 	{ key = "contrast", label = "High contrast" },
 	{ key = "slate", label = "Slate" },
