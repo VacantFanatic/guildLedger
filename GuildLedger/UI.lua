@@ -572,6 +572,7 @@ end
 -- silently leaving a tab half drawn.
 function UI.Guard(name, fn)
 	local reported = false
+	fn = GL.Perf.Wrap(name, fn)
 	return function(...)
 		local ok, err = pcall(fn, ...)
 		if not ok and GL.Report then
@@ -684,6 +685,61 @@ local COLORS = {
 	panel = alpha(TW.gray900, 0.97),
 }
 UI.COLORS = COLORS
+
+-- Looks replace some of the palette. "dark" is the palette above.
+local BASE = {}
+for k, v in pairs(COLORS) do
+	BASE[k] = v
+end
+local BASE_TOKENS = {}
+for k, v in pairs(T) do
+	BASE_TOKENS[k] = v
+end
+UI.LOOKS = {
+	dark = { colors = {}, tokens = {} },
+	contrast = {
+		colors = {
+			panel = { 0, 0, 0, 1 },
+			bg = { 0.04, 0.04, 0.04, 1 },
+			bgHover = { 0.16, 0.16, 0.16, 1 },
+			border = { 0.75, 0.75, 0.75, 1 },
+			borderStrong = { 1, 1, 1, 1 },
+			text = { 1, 1, 1, 1 },
+		},
+		tokens = {
+			text = { 1, 1, 1, 1 },
+			textMuted = { 0.85, 0.85, 0.85, 1 },
+			textFaint = { 0.7, 0.7, 0.7, 1 },
+			border = { 0.75, 0.75, 0.75, 1 },
+		},
+	},
+	slate = {
+		colors = {
+			panel = alpha(hex("#0f172a"), 0.97),
+			bg = alpha(hex("#1e293b"), 0.95),
+			bgHover = alpha(hex("#334155"), 0.95),
+			border = hex("#334155"),
+			borderStrong = hex("#475569"),
+			borderActive = hex("#38bdf8"),
+			primary = alpha(hex("#0ea5e9"), 0.95),
+			primaryHover = alpha(hex("#38bdf8"), 0.95),
+			primaryDown = alpha(hex("#0284c7"), 0.95),
+		},
+		tokens = { accent = hex("#38bdf8"), border = hex("#334155") },
+	},
+}
+
+-- Puts the palette of a look into COLORS and TOKENS (in place, so views
+-- that hold the tables see it).
+function UI.ApplyLook(key)
+	local look = UI.LOOKS[key] or UI.LOOKS.dark
+	for k, v in pairs(BASE) do
+		COLORS[k] = look.colors[k] or v
+	end
+	for k, v in pairs(BASE_TOKENS) do
+		T[k] = look.tokens[k] or v
+	end
+end
 
 ------------------------------------------------------------------------
 -- Buttons
@@ -974,6 +1030,9 @@ function UI.MakePanel(name, width, height, opts)
 	bg:SetColorTexture(unpack(COLORS.panel))
 	frame.ground = bg
 	GL.Settings.ApplyOpacity(frame)
+	frame:HookScript("OnShow", function(self)
+		GL.Anim.Fade(self, 0, 1, GL.Anim.FAST)
+	end)
 	frame:HookScript("OnHide", function()
 		UI.NotifySidecar()
 	end)

@@ -1286,33 +1286,36 @@ function Schedule.Init()
 	end)
 
 	local sinceTick, sinceRefresh, sinceLoad, sinceSignups = 0, 0, 0, 0
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		sinceTick = sinceTick + elapsed
-		sinceRefresh = sinceRefresh + elapsed
-		sinceLoad = sinceLoad + elapsed
-		if sinceLoad >= LOAD_CHECK_SECONDS then
-			sinceLoad = 0
-			Schedule.CheckLoading()
-			Schedule.CheckRemoving()
-			Schedule.CheckResponding()
-		end
-		if sinceTick >= TICK_SECONDS then
-			sinceTick = 0
-			Schedule.CheckAwaiting()
-			Schedule.CheckReminders()
-		end
-		if sinceRefresh >= REFRESH_SECONDS then
-			sinceRefresh = 0
-			Schedule.RequestData()
-		end
-		sinceSignups = sinceSignups + elapsed
-		if sinceSignups >= SIGNUP_REFRESH_SECONDS then
-			sinceSignups = 0
-			Schedule.RefreshSignups(
-				nil,
-				GL.SignupView and GL.SignupView.Current() ~= nil
-			)
-		end
-	end)
+	frame:SetScript(
+		"OnUpdate",
+		GL.Perf.Wrap("Schedule tick", function(_, elapsed)
+			sinceTick = sinceTick + elapsed
+			sinceRefresh = sinceRefresh + elapsed
+			sinceLoad = sinceLoad + elapsed
+			if sinceLoad >= LOAD_CHECK_SECONDS then
+				sinceLoad = 0
+				Schedule.CheckLoading()
+				Schedule.CheckRemoving()
+				Schedule.CheckResponding()
+			end
+			if sinceTick >= TICK_SECONDS then
+				sinceTick = 0
+				Schedule.CheckAwaiting()
+				Schedule.CheckReminders()
+			end
+			if sinceRefresh >= REFRESH_SECONDS then
+				sinceRefresh = 0
+				Schedule.RequestData()
+			end
+			sinceSignups = sinceSignups + elapsed
+			if sinceSignups >= SIGNUP_REFRESH_SECONDS then
+				sinceSignups = 0
+				Schedule.RefreshSignups(
+					nil,
+					GL.SignupView and GL.SignupView.Current() ~= nil
+				)
+			end
+		end)
+	)
 	Schedule.frame = frame
 end

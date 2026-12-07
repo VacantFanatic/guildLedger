@@ -35,3 +35,18 @@ nothing uses it, so do not add exemptions.
 - `Setup.lua` / `SetupView.lua`: three-page first-run setup, shown once after
   login for fresh saved data (`db.setup.seen`; existing users are marked seen).
   `/gl setup` reopens it. Skipping changes no setting.
+
+## Motion, perf, strings, looks (0.16.0)
+
+- `Anim.Fade(obj, from, to, dur)`: one driver frame, only while fading;
+  panels fade in on show. "Reduce motion" (`Settings.SetReduceMotion`) jumps
+  to the end.
+- `Perf.Wrap(name, fn)`: free while off; `/gl perf` turns it on, run again
+  to read and turn off. `UI.Guard` and the four OnUpdate ticks are wrapped.
+- `GL.L["English text"]` reads as itself when untranslated;
+  `Locale.Register(code, tbl)`; `Locale.Use(GetLocale())` at load. So far only
+  the setup window uses it; move other strings over when touching them.
+- Looks: `UI.LOOKS` (dark, contrast, slate) mutate `UI.COLORS`/`UI.TOKENS`
+  in place via `UI.ApplyLook`; windows already built keep their colours until
+  /reload.
+- `CONTRIBUTING.md` and the bug-report template ask for `/gl report`.

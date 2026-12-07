@@ -124,6 +124,8 @@ local function initDB()
 	db.log.seq = db.log.seq or 0
 	db.log.seen = db.log.seen or 0
 	GL.db = db
+	GL.UI.ApplyLook(db.settings.look)
+	GL.Locale.Use(GetLocale())
 end
 
 SLASH_GUILDLEDGER1 = "/gl"

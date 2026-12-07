@@ -22,6 +22,8 @@ Settings.DEFAULTS = {
 	customFont = "",
 	opacity = 1,
 	shiftToMove = false,
+	reduceMotion = false,
+	look = "dark",
 }
 
 -- path nil keeps the face each text already has.
@@ -213,4 +215,48 @@ function Settings.Reset()
 	end
 	Settings.Apply()
 	fire()
+end
+
+function Settings.SetReduceMotion(on)
+	store().reduceMotion = on and true or false
+	fire()
+end
+
+-- The colour looks (UI.LOOKS). A new look reaches windows built after it is
+-- chosen; open windows change at the next /reload.
+Settings.LOOKS = {
+	{ key = "dark", label = "Dark" },
+	{ key = "contrast", label = "High contrast" },
+	{ key = "slate", label = "Slate" },
+}
+
+function Settings.SetLook(key)
+	for _, look in ipairs(Settings.LOOKS) do
+		if look.key == key then
+			store().look = key
+			UI.ApplyLook(key)
+			fire()
+			return true
+		end
+	end
+	return false
+end
+
+function Settings.CycleLook()
+	local current = store().look
+	for i, look in ipairs(Settings.LOOKS) do
+		if look.key == current then
+			return Settings.SetLook(Settings.LOOKS[i % #Settings.LOOKS + 1].key)
+		end
+	end
+	return Settings.SetLook(Settings.LOOKS[1].key)
+end
+
+function Settings.LookLabel(key)
+	for _, look in ipairs(Settings.LOOKS) do
+		if look.key == key then
+			return look.label
+		end
+	end
+	return Settings.LOOKS[1].label
 end

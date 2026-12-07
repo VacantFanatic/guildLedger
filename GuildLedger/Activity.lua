@@ -923,13 +923,16 @@ function Activity.Init()
 	end)
 
 	local since = 0
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if since >= OUTBOX_INTERVAL then
-			since = 0
-			Activity.CheckPending()
-			Activity.Pump()
-		end
-	end)
+	frame:SetScript(
+		"OnUpdate",
+		GL.Perf.Wrap("Activity tick", function(_, elapsed)
+			since = since + elapsed
+			if since >= OUTBOX_INTERVAL then
+				since = 0
+				Activity.CheckPending()
+				Activity.Pump()
+			end
+		end)
+	)
 	Activity.frame = frame
 end

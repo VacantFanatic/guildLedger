@@ -71,6 +71,20 @@ Commands.Register("report", "copy a report for a bug report", function()
 	GL.Report.Open()
 end)
 
+Commands.Register("perf", "time the addon: on, off, or show results", function()
+	local Perf = GL.Perf
+	if not Perf.Enabled() then
+		Perf.Reset()
+		Perf.Enable(true)
+		GL.Print("performance probe on. Play a while, then type /gl perf.")
+		return
+	end
+	for _, line in ipairs(Perf.Lines()) do
+		print("  " .. line)
+	end
+	Perf.Enable(false)
+end)
+
 Commands.Register("setup", "run the first-time setup again", function()
 	GL.Setup.Open()
 end)

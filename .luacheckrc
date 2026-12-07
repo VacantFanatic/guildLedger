@@ -72,6 +72,8 @@ read_globals = {
 	"time",
 	"tinsert",
 	"IsShiftKeyDown",
+	"debugprofilestop",
+	"GetLocale",
 	"GuildControlGetRankName",
 	"GuildControlGetNumRanks",
 	"GuildPromote",

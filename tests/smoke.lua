@@ -157,6 +157,9 @@ end
 GetGuildRosterLastOnline = function()
 	return 0, 0, 3, 5
 end
+GetLocale = function()
+	return "enUS"
+end
 GetBuildInfo = function()
 	return "1.60.1", "71139", "Nov 24 2026", 16001
 end
@@ -249,6 +252,9 @@ local ns = {}
 for _, f in ipairs({
 	"Core.lua",
 	"Util.lua",
+	"Locale.lua",
+	"Perf.lua",
+	"Anim.lua",
 	"UI.lua",
 	"Instances.lua",
 	"Alts.lua",
@@ -4032,6 +4038,8 @@ RunArea("rank")
 RunArea("blocklist")
 
 RunArea("setup")
+
+RunArea("extras")
 
 RunArea("review")
 

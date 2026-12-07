@@ -41,6 +41,8 @@ local function paint()
 	ui.opacity:Set(Settings.Opacity())
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	UI.SetButtonActive(ui.toggles.shiftMove, s.shiftToMove)
+	UI.SetButtonActive(ui.toggles.reduceMotion, s.reduceMotion)
+	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
 
 	local launcher = GL.db.launcher
 	UI.SetButtonActive(ui.toggles.shown, not launcher.hidden)
@@ -251,6 +253,27 @@ local function buildAppearance()
 			toggle = true,
 			onClick = function()
 				Settings.SetShiftToMove(not Settings.Get().shiftToMove)
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "reduceMotion",
+			text = "Reduce motion",
+			width = 120,
+			toggle = true,
+			onClick = function()
+				Settings.SetReduceMotion(not Settings.Get().reduceMotion)
+			end,
+		},
+		{
+			key = "look",
+			width = 190,
+			onClick = function()
+				Settings.CycleLook()
+				SettingsView.message =
+					"The new look reaches every window after /reload."
+				paint()
 			end,
 		},
 	})
