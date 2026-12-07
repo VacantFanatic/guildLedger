@@ -156,6 +156,56 @@ function Market.Chips()
 	return chips
 end
 
+local BANK_SORTS = {
+	total = function(a, b)
+		return a.total > b.total
+	end,
+	unit = function(a, b)
+		return a.unit > b.unit
+	end,
+	count = function(a, b)
+		return a.count > b.count
+	end,
+}
+
+-- Items in the guild bank with an auction price, worth most first. Filter
+-- (optional): minTotal (copper), tab, search, sort ("total", "unit", "count").
+function Market.BankItems(filter)
+	filter = filter or {}
+	local out = {}
+	if not Market.Available() then
+		return out
+	end
+	local needle = (filter.search or ""):lower()
+	for id, t in pairs(GL.Bank.ItemTotals()) do
+		local count = filter.tab and (t.tabs[filter.tab] or 0) or t.n
+		local unit = count > 0 and Prices.Auction(id)
+		local name = t.name or Craft.RecipeName(id)
+		if unit and (needle == "" or name:lower():find(needle, 1, true)) then
+			local total = unit * count
+			if total >= (filter.minTotal or 0) then
+				out[#out + 1] = {
+					key = id,
+					name = name,
+					count = count,
+					unit = unit,
+					total = total,
+					tabs = t.tabs,
+				}
+			end
+		end
+	end
+	local order = BANK_SORTS[filter.sort] or BANK_SORTS.total
+	table.sort(out, function(a, b)
+		local x, y = order(a, b), order(b, a)
+		if x ~= y then
+			return x
+		end
+		return a.name < b.name
+	end)
+	return out
+end
+
 -- How many ideas earn money.
 function Market.Count()
 	local n = 0

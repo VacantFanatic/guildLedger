@@ -167,3 +167,21 @@ set from `Craft.OnlineMap()`) and `sort` ("profit"/"margin"/"sell"/"cost");
 each idea has a `margin`. `MarketView` shows profession chips, a search box
 and one cycle button per filter (amber when set), a Reset button, and a
 five-column table (Item, Sells for, Costs, Profit, Margin).
+
+## Market: bank items and watchlist (0.25.0)
+
+The Market tab has three views: Craft and sell, Bank items, Watchlist.
+- **Bank items** (local only): `Bank.CaptureItems` reads every tab's slots on
+  GUILDBANKFRAME_OPENED and GUILDBANKBAGSLOTS_CHANGED (`GetGuildBankItemLink`,
+  `GetGuildBankItemInfo`); a tab that returns nothing keeps what was seen
+  before, so a tab that was emptied stays stale until it loads again.
+  `Bank.ItemTotals()`, `Market.BankItems(filter)` (minTotal, tab, search,
+  sort total/unit/count), priced with `Prices.Auction`.
+- **Watchlist** (`Watch.lua`, shared): officers add items by ID or pasted
+  link (`BankForm.Open("watch")`); message `W` (id, by, at, removed), officers
+  only, newest wins, removals kept as records for 30 days, capped at 100,
+  resent at login. `Watch.Rows()` gives price, vendor price and the move
+  since the price last changed on this machine.
+Item-scan calls and event are not yet confirmed on Forever; if Bank items
+stays empty after opening the bank, run `/glprobe6` and send the output.
+The repo icon is `assets/icon.png` (400x400).

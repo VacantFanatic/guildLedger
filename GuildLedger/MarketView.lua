@@ -3,6 +3,8 @@ local _, GL = ...
 
 local Craft = GL.Craft
 local Market = GL.Market
+local Bank = GL.Bank
+local Watch = GL.Watch
 local Prices = GL.Prices
 local UI = GL.UI
 local T = UI.TOKENS
@@ -46,17 +48,67 @@ local OPTIONS = {
 	},
 	sort = {
 		label = "Sort",
+		sorts = true,
 		default = "profit",
 		{ text = "profit", value = "profit" },
 		{ text = "margin", value = "margin" },
 		{ text = "sells for", value = "sell" },
 		{ text = "cost", value = "cost" },
 	},
+	minTotal = {
+		label = "Worth",
+		{ text = "any" },
+		{ text = "10g+", value = 100000 },
+		{ text = "50g+", value = 500000 },
+		{ text = "200g+", value = 2000000 },
+	},
+	tab = {
+		label = "Tab",
+		{ text = "all" },
+		{ text = "1", value = 1 },
+		{ text = "2", value = 2 },
+		{ text = "3", value = 3 },
+		{ text = "4", value = 4 },
+		{ text = "5", value = 5 },
+		{ text = "6", value = 6 },
+		{ text = "7", value = 7 },
+		{ text = "8", value = 8 },
+	},
+	bsort = {
+		label = "Sort",
+		sorts = true,
+		default = "total",
+		{ text = "worth", value = "total" },
+		{ text = "unit price", value = "unit" },
+		{ text = "count", value = "count" },
+	},
 }
-local ORDER = { "minProfit", "minMargin", "maxCost", "crafter", "sort" }
+local VIEWS = {
+	{ key = "craft", label = "Craft and sell" },
+	{ key = "bank", label = "Bank items" },
+	{ key = "watch", label = "Watchlist" },
+}
+local ORDERS = {
+	craft = { "minProfit", "minMargin", "maxCost", "crafter", "sort" },
+	bank = { "minTotal", "tab", "bsort" },
+	watch = {},
+}
+local HEADERS = {
+	craft = { "Item", "Sells for", "Costs", "Profit", "Margin" },
+	bank = { "Item", "Count", "Each", "Worth", "" },
+	watch = { "Item", "Sells for", "Vendor", "Change", "" },
+}
+local TOP = 34
 
-local state = { list = {}, search = "", chips = {}, crafter = "any" }
-state.sort = "profit"
+local state = {
+	view = "craft",
+	list = {},
+	search = "",
+	chips = {},
+	crafter = "any",
+	sort = "profit",
+	bsort = "total",
+}
 local ui = {}
 local tbl
 
@@ -83,18 +135,18 @@ local function default(name)
 	return OPTIONS[name].default
 end
 
--- How many filters are set (the sort is not a filter).
+-- How many filters are set in this view (the sort is not a filter).
 function MarketView.Active()
 	local n = 0
-	for _, name in ipairs({ "minProfit", "minMargin", "maxCost", "crafter" }) do
-		if state[name] ~= default(name) then
+	for _, name in ipairs(ORDERS[state.view]) do
+		if not OPTIONS[name].sorts and state[name] ~= default(name) then
 			n = n + 1
 		end
 	end
-	if state.prof then
+	if state.view == "craft" and state.prof then
 		n = n + 1
 	end
-	if state.search ~= "" then
+	if state.view ~= "watch" and state.search ~= "" then
 		n = n + 1
 	end
 	return n
@@ -116,9 +168,59 @@ local function filter()
 	return f
 end
 
+local function bankFilter()
+	return {
+		search = state.search,
+		minTotal = state.minTotal,
+		tab = state.tab,
+		sort = state.bsort,
+	}
+end
+
+local function officer()
+	return GL.Polls.IsOfficer(UnitGUID("player"))
+end
+
+local function bankSummary()
+	if Bank.ItemsAt() == 0 then
+		return "Open the guild bank to scan its items."
+	end
+	if #state.list == 0 then
+		return "No priced items match. Reset the filters to see everything."
+	end
+	local total = 0
+	for _, r in ipairs(state.list) do
+		total = total + r.total
+	end
+	return string.format(
+		"%d items worth %s at your last auction scan, seen in the bank %s.",
+		#state.list,
+		Prices.Money(total),
+		GL.Util.Ago(time() - Bank.ItemsAt())
+	)
+end
+
+local function watchSummary()
+	if #state.list == 0 then
+		return officer() and "Add an item by its ID or by pasting its link."
+			or "Officers have not added any items yet."
+	end
+	return string.format(
+		"%d item%s watched. Change is the move since the price last changed here.",
+		#state.list,
+		#state.list == 1 and "" or "s"
+	)
+end
+
 function MarketView.Summary()
+	if state.view == "watch" then
+		return watchSummary()
+	end
 	if not Market.Available() then
 		return Market.Summary()
+	end
+	if state.view == "bank" then
+		return bankSummary()
 	end
 	local shown = #state.list
 	if shown == 0 and MarketView.Active() > 0 then
@@ -134,9 +236,21 @@ function MarketView.Summary()
 	return Market.Summary()
 end
 
+-- Who to whisper (craft view), or what an officer may do (watchlist).
 function MarketView.RowMenu(r)
 	local items = {}
-	for i, c in ipairs(r.crafters) do
+	if state.view == "watch" then
+		if officer() then
+			items[1] = {
+				text = "Remove from the watchlist",
+				onClick = function()
+					Watch.Remove(r.key)
+				end,
+			}
+		end
+		return items
+	end
+	for i, c in ipairs(r.crafters or {}) do
 		if i > 8 then
 			break
 		end
@@ -154,8 +268,13 @@ local function signed(copper)
 	return (copper >= 0 and "+" or "") .. Prices.Money(copper)
 end
 
-local function fill(row, r)
-	local c = row.cells
+local function money(copper)
+	return copper and Prices.Money(copper) or "-"
+end
+
+local FILL = {}
+
+function FILL.craft(c, r)
 	c.c1:SetText(r.name)
 	c.c2:SetText(Prices.Money(r.sell))
 	c.c3:SetText(Prices.Money(r.cost))
@@ -164,7 +283,30 @@ local function fill(row, r)
 	c.c5:SetText(r.margin >= 9999 and "-" or r.margin .. "%")
 end
 
+function FILL.bank(c, r)
+	c.c1:SetText(r.name)
+	c.c2:SetText(tostring(r.count))
+	c.c3:SetText(Prices.Money(r.unit))
+	c.c4:SetText(Prices.Money(r.total))
+	UI.SetColor(c.c4, T.text)
+	c.c5:SetText("")
+end
+
+function FILL.watch(c, r)
+	c.c1:SetText(r.name)
+	c.c2:SetText(money(r.price))
+	c.c3:SetText(money(r.vendor))
+	c.c4:SetText(r.trend and signed(r.trend) or "-")
+	UI.SetColor(c.c4, (r.trend or 0) >= 0 and T.textMuted or T.danger)
+	c.c5:SetText("")
+end
+
+local function fill(row, r)
+	FILL[state.view](row.cells, r)
+end
+
 local function paintChips()
+	local show = state.view == "craft"
 	for i, chip in ipairs(state.chips) do
 		local b = ui.chips[i]
 		if b then
@@ -172,7 +314,7 @@ local function paintChips()
 				chip.prof and (chip.label .. " " .. chip.crafters) or "All"
 			)
 			UI.SetButtonActive(b, chip.prof == state.prof)
-			b:Show()
+			b:SetShown(show)
 		end
 	end
 	for i = #state.chips + 1, #ui.chips do
@@ -180,8 +322,11 @@ local function paintChips()
 	end
 end
 
+-- Cycle buttons for this view sit in a row; the others are hidden.
 local function paintCycles()
-	for _, name in ipairs(ORDER) do
+	local shown = {}
+	for i, name in ipairs(ORDERS[state.view]) do
+		shown[name] = true
 		local opt = OPTIONS[name]
 		local text
 		for _, o in ipairs(opt) do
@@ -190,28 +335,57 @@ local function paintCycles()
 			end
 		end
 		local b = ui.cycles[name]
-		b:SetText(opt.label .. ": " .. (text or "any"))
+		b:SetText(opt.label .. ": " .. (text or opt[1].text))
+		b:ClearAllPoints()
+		b:SetPoint(
+			"TOPLEFT",
+			ui.panel,
+			"TOPLEFT",
+			(i - 1) * (CYCLE_W + CYCLE_GAP),
+			-(state.view == "craft" and 94 + TOP or 60 + TOP)
+		)
 		local fs = b.GetFontString and b:GetFontString()
 		if fs then
-			local set = name ~= "sort" and state[name] ~= default(name)
+			local set = not opt.sorts and state[name] ~= default(name)
 			UI.SetColor(fs, set and T.warning or T.text)
 		end
 	end
+	for name, b in pairs(ui.cycles) do
+		b:SetShown(shown[name] == true)
+	end
+end
+
+local function paintViews()
+	for i, v in ipairs(VIEWS) do
+		UI.SetButtonActive(ui.views[i], v.key == state.view)
+	end
+	for i, key in ipairs({ "c1", "c2", "c3", "c4", "c5" }) do
+		tbl.headers[key]:SetText(HEADERS[state.view][i])
+	end
+	ui.search:SetShown(state.view ~= "watch")
+	ui.add:SetShown(state.view == "watch" and officer())
+	ui.reset:SetShown(MarketView.Active() > 0)
 end
 
 local function paint()
 	state.chips = Market.Chips()
+	paintViews()
 	paintChips()
 	paintCycles()
 	tbl:Paint(state.list, fill)
-	ui.reset:SetShown(MarketView.Active() > 0)
 	ui.empty:SetText(MarketView.Summary())
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(MarketView.Summary())
 end
 
 local function refresh()
-	state.list = Market.Ideas(filter())
+	if state.view == "bank" then
+		state.list = Market.BankItems(bankFilter())
+	elseif state.view == "watch" then
+		state.list = Watch.Rows()
+	else
+		state.list = Market.Ideas(filter())
+	end
 	paint()
 end
 
@@ -219,6 +393,10 @@ local function set(name, value)
 	state[name] = value
 	tbl.offset = 0
 	refresh()
+end
+
+function MarketView.SetView(view)
+	set("view", view)
 end
 
 function MarketView.SetProfession(prof)
@@ -243,8 +421,8 @@ end
 
 function MarketView.Reset()
 	state.prof, state.search = nil, ""
-	for _, name in ipairs(ORDER) do
-		state[name] = default(name)
+	for name, opt in pairs(OPTIONS) do
+		state[name] = opt.default
 	end
 	ui.search:SetText("")
 	set("sort", "profit")
@@ -266,7 +444,7 @@ local function buildChips(panel)
 			panel,
 			"TOPLEFT",
 			col * (CHIP_W + CHIP_GAP),
-			-row * (CHIP_H + CHIP_GAP)
+			-TOP - row * (CHIP_H + CHIP_GAP)
 		)
 		b:Hide()
 		ui.chips[i] = b
@@ -274,8 +452,17 @@ local function buildChips(panel)
 end
 
 local function buildControls(panel)
+	ui.views = {}
+	for i, v in ipairs(VIEWS) do
+		local b = UI.MakeButton(panel, 130, function()
+			MarketView.SetView(v.key)
+		end, 26)
+		b:SetText(v.label)
+		b:SetPoint("TOPLEFT", panel, "TOPLEFT", (i - 1) * 134, 0)
+		ui.views[i] = b
+	end
 	ui.search = UI.MakeEditBox(panel, 200)
-	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
+	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60 - TOP)
 	ui.search:SetScript("OnTextChanged", function(self)
 		MarketView.SetSearch(self:GetText())
 	end)
@@ -284,38 +471,37 @@ local function buildControls(panel)
 	end)
 	ui.reset = UI.MakeButton(panel, 110, MarketView.Reset, 28)
 	ui.reset:SetText("Reset filters")
-	ui.reset:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60)
+	ui.reset:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60 - TOP)
+	ui.add = UI.MakeButton(panel, 110, function()
+		GL.BankForm.Open("watch")
+	end, 28, "primary")
+	ui.add:SetText("Add item")
+	ui.add:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60 - TOP)
 	ui.cycles = {}
-	for i, name in ipairs(ORDER) do
+	for name in pairs(OPTIONS) do
 		local b = UI.MakeButton(panel, CYCLE_W, function()
 			MarketView.Cycle(name)
 		end, 26)
-		b:SetPoint(
-			"TOPLEFT",
-			panel,
-			"TOPLEFT",
-			(i - 1) * (CYCLE_W + CYCLE_GAP),
-			-94
-		)
 		ui.cycles[name] = b
 	end
 end
 
 function MarketView.Build(parent)
 	local panel = UI.ContentPanel(parent)
+	ui.panel = panel
 	buildChips(panel)
 	buildControls(panel)
 	ui.note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -128)
+	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -128 - TOP)
 	ui.note:SetWidth(UI.CONTENT_W - 8)
 	ui.note:SetJustifyH("LEFT")
 	UI.SetColor(ui.note, T.textMuted)
 	tbl = UI.MakeTable(panel, {
 		columns = COLUMNS,
 		rowHeight = 26,
-		top = -170,
-		headerY = -150,
-		ruleY = -166,
+		top = -170 - TOP,
+		headerY = -150 - TOP,
+		ruleY = -166 - TOP,
 		onClick = function(r)
 			local items = MarketView.RowMenu(r)
 			if #items > 0 then
@@ -329,11 +515,14 @@ function MarketView.Build(parent)
 	ui.empty:SetJustifyH("LEFT")
 	UI.SetColor(ui.empty, T.textMuted)
 	panel:SetScript("OnShow", refresh)
-	Craft.Subscribe(function()
+	local function again()
 		if panel:IsShown() then
 			refresh()
 		end
-	end)
+	end
+	Craft.Subscribe(again)
+	GL.Bank.Subscribe(again)
+	Watch.Subscribe(again)
 	panel:Hide()
 	return panel
 end

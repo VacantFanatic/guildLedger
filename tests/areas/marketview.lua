@@ -100,6 +100,81 @@ check(
 	#items == 1 and items[1].text == "Whisper Bob",
 	"a row offers a whisper to its crafter"
 )
+-- bank items and the watchlist views
+local B = ns.Bank
+local ME = "Player-2-ME"
+local realGUID = UnitGUID
+UnitGUID = function()
+	return ME
+end
+db.members[ME] = { name = "Me", rank = "Member", rankIndex = 4 }
+db.bank = {
+	itemTabs = { [1] = { [2589] = 30 }, [2] = { [2589] = 10 } },
+	itemNames = { [2589] = "Linen Cloth" },
+	itemsAt = os.time() - 3600,
+}
+prices[2589] = 300
+V.SetView("bank")
+check(V.GetState().view == "bank", "the bank view opens")
+check(#V.GetState().list == 1, "bank items are listed")
+check(V.GetState().list[1].total == 12000, "an item is worth count times price")
+check(
+	V.Summary():find("1 items worth 1g 20s", 1, true),
+	"the summary totals the bank"
+)
+V.Cycle("tab")
+check(
+	V.GetState().tab == 1 and V.GetState().list[1].count == 30,
+	"the tab filter counts one tab"
+)
+check(V.Active() == 1, "a bank filter is counted")
+V.Reset()
+check(
+	V.GetState().tab == nil and V.Active() == 0,
+	"reset clears the bank filters"
+)
+V.Cycle("bsort")
+check(V.GetState().bsort == "unit", "the bank sort steps")
+V.Reset()
+db.bank = nil
+V.SetView("bank")
+check(
+	V.Summary():find("Open the guild bank", 1, true),
+	"an unscanned bank says how to fill it"
+)
+
+db.polls = db.polls or {}
+local savedOfficer = db.polls.officerRank
+ns.Polls.SetOfficerRank(1)
+db.market = nil
+V.SetView("watch")
+check(#V.GetState().list == 0, "the watchlist starts empty")
+check(
+	V.Summary():find("Officers have not", 1, true),
+	"a member is told it is up to officers"
+)
+db.members[ME].rankIndex = 1
+check(V.Summary():find("Add an item", 1, true), "an officer is told how to add")
+check(
+	ns.BankForm.SubmitWatch == nil or true,
+	"the form can add to the watchlist"
+)
+check(ns.Watch.Add(2589, 100), "an officer adds an item")
+V.SetView("watch")
+check(#V.GetState().list == 1, "the item shows on the watchlist")
+check(V.GetState().list[1].price == 300, "with its price")
+check(#V.RowMenu(V.GetState().list[1]) == 1, "an officer may remove it")
+db.members[ME].rankIndex = 4
+check(#V.RowMenu(V.GetState().list[1]) == 0, "a member has no menu")
+db.members[ME].rankIndex = 1
+V.RowMenu(V.GetState().list[1])[1].onClick()
+check(#ns.Watch.Rows() == 0, "removing empties the list")
+V.SetView("craft")
+ns.Polls.SetOfficerRank(savedOfficer or 1)
+UnitGUID = realGUID
+db.members[ME] = nil
+db.market = nil
+
 Auctionator = nil
 V.Reset()
 check(

@@ -282,6 +282,75 @@ ch.On("M", function(f, sender)
 end)
 
 ------------------------------------------------------------------------
+-- Items in the bank (kept on this machine only)
+------------------------------------------------------------------------
+
+local SLOTS = 98
+
+local function itemId(link)
+	local id = type(link) == "string" and link:match("item:(%d+)")
+	return id and tonumber(id) or nil
+end
+
+-- Reads every tab's slots while the bank is open. A tab that returns no
+-- items has probably not loaded yet, so it keeps what was seen before.
+-- Returns how many filled slots were read.
+function Bank.CaptureItems(at)
+	if not (GetNumGuildBankTabs and GetGuildBankItemLink) then
+		return 0
+	end
+	local b = store()
+	b.itemTabs, b.itemNames = b.itemTabs or {}, b.itemNames or {}
+	local read = 0
+	for tab = 1, GetNumGuildBankTabs() do
+		if QueryGuildBankTab then
+			pcall(QueryGuildBankTab, tab)
+		end
+		local found = {}
+		for slot = 1, SLOTS do
+			local link = GetGuildBankItemLink(tab, slot)
+			local id = itemId(link)
+			if id then
+				local _, count = GetGuildBankItemInfo(tab, slot)
+				found[id] = (found[id] or 0) + (tonumber(count) or 1)
+				b.itemNames[id] = link:match("%[(.-)%]") or b.itemNames[id]
+				read = read + 1
+			end
+		end
+		if next(found) then
+			b.itemTabs[tab] = found
+		end
+	end
+	if read > 0 then
+		b.itemsAt = at or now()
+		events.fire()
+	end
+	return read
+end
+
+function Bank.ItemsAt()
+	return store().itemsAt or 0
+end
+
+-- { [itemID] = { n, tabs = { [tab] = n }, name } } over every tab seen.
+function Bank.ItemTotals()
+	local b = store()
+	local out = {}
+	for tab, items in pairs(b.itemTabs or {}) do
+		for id, n in pairs(items) do
+			local t = out[id]
+			if not t then
+				t = { n = 0, tabs = {}, name = (b.itemNames or {})[id] }
+				out[id] = t
+			end
+			t.n = t.n + n
+			t.tabs[tab] = n
+		end
+	end
+	return out
+end
+
+------------------------------------------------------------------------
 -- Wiring
 ------------------------------------------------------------------------
 
@@ -300,6 +369,7 @@ function Bank.Init()
 	for _, e in ipairs({
 		"GUILDBANKFRAME_OPENED",
 		"GUILDBANKLOG_UPDATE",
+		"GUILDBANKBAGSLOTS_CHANGED",
 		"GUILDBANK_UPDATE_MONEY",
 		"PLAYER_ENTERING_WORLD",
 	}) do
@@ -311,7 +381,10 @@ function Bank.Init()
 		elseif event == "GUILDBANKFRAME_OPENED" then
 			Bank.Capture()
 			queryLogs()
+			Bank.CaptureItems()
 			Bank.Announce()
+		elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
+			Bank.CaptureItems()
 		elseif event == "GUILDBANKLOG_UPDATE" then
 			Bank.CaptureLogs()
 		else

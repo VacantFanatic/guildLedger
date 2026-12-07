@@ -99,6 +99,7 @@ read_globals = {
 	"GetNumGuildBankTransactions",
 	"GetGuildBankTransaction",
 	"GetGuildBankItemLink",
+	"GetGuildBankItemInfo",
 	"C_TradeSkillUI",
 	"C_Item",
 	"C_Spell",

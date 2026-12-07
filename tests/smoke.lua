@@ -276,6 +276,7 @@ for _, f in ipairs({
 	"Bank.lua",
 	"Goals.lua",
 	"Market.lua",
+	"Watch.lua",
 	"Report.lua",
 	"Setup.lua",
 	"Recruits.lua",
@@ -4072,6 +4073,8 @@ RunArea("goals")
 RunArea("goalsview")
 RunArea("market")
 RunArea("marketview")
+RunArea("bankitems")
+RunArea("watch")
 
 RunArea("review")
 

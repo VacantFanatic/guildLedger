@@ -19,6 +19,11 @@ local TEXT = {
 		second = "Target (gold)",
 		button = "Create goal",
 	},
+	watch = {
+		title = "Watch an item",
+		first = "Item ID or item link",
+		button = "Add to watchlist",
+	},
 	request = {
 		title = "Ask the bank",
 		first = "What do you need?",
@@ -39,6 +44,9 @@ end
 -- Makes the goal or request. Returns it, or nil and what to fix.
 function BankForm.Submit()
 	local first = ui.first:GetText()
+	if state.kind == "watch" then
+		return BankForm.SubmitWatch(first)
+	end
 	local copper = math.floor((tonumber(ui.second:GetText()) or 0) * 10000)
 	local made
 	if state.kind == "goal" then
@@ -60,12 +68,24 @@ function BankForm.Submit()
 	return made
 end
 
+-- Adds an item to the watchlist from an ID or a pasted link.
+function BankForm.SubmitWatch(text)
+	if not GL.Watch.Add(text) then
+		local why =
+			"Enter an item ID or paste an item link. The list holds 100."
+		show(why)
+		return nil, why
+	end
+	frame:Hide()
+	return true
+end
+
 local function build()
 	frame = UI.MakePanel("GuildLedgerBankForm", 340, 240, { resizable = false })
 	ui.head = UI.PanelTitle(frame, "")
 	ui.firstLabel = UI.Label(frame, "", 16, -52)
 	ui.first = UI.MakeEditBox(frame, 300)
-	ui.first:SetMaxLetters(60)
+	ui.first:SetMaxLetters(200)
 	ui.first:SetPoint("TOPLEFT", 16, -70)
 	ui.secondLabel = UI.Label(frame, "", 16, -104)
 	ui.second = UI.MakeEditBox(frame, 120)
@@ -84,7 +104,8 @@ function BankForm.Open(kind)
 	local t = TEXT[kind]
 	ui.head:SetText(t.title)
 	ui.firstLabel:SetText(t.first)
-	ui.secondLabel:SetText(t.second)
+	ui.secondLabel:SetText(t.second or "")
+	ui.second:SetShown(t.second ~= nil)
 	ui.submit:SetText(t.button)
 	BankForm.SetFields("", "")
 	show("")
