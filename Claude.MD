@@ -134,3 +134,15 @@ only, newest wins); the log stays on the machines that opened the bank.
 `Bank.NetChange(days)` needs a snapshot between `days` and `2*days` old.
 Views: Overview (contributors) and Log (searchable). Goals, requests and
 market follow.
+
+## Bank goals and requests (0.22.0)
+
+`Goals.lua` holds officer goals (message `G`: title, target, status; progress
+is bank gold gained since the goal began) and member requests for gold or
+items (message `B`: note, gold, status open/approved/denied/fulfilled).
+Only officers create goals and decide requests; a requester may cancel their
+own. Newest `at` wins, future-dated records are dropped, owners resend active
+records at login. `BankView` gained Goals and Requests views with a New
+button (`BankView.NewKind()`), a row menu (`BankView.RowMenu`) and
+`BankForm.lua` (frame `GuildLedgerBankForm`; gold is typed in gold, stored in
+copper). Market (Auctionator) follows.

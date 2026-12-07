@@ -3,6 +3,7 @@
 local _, GL = ...
 
 local Bank = GL.Bank
+local Goals = GL.Goals
 local Prices = GL.Prices
 local UI = GL.UI
 local T = UI.TOKENS
@@ -12,7 +13,7 @@ local BankView = {}
 GL.BankView = BankView
 
 local TAB_W, TAB_H, TAB_GAP = 110, 44, 4
-local MODES = { "overview", "log" }
+local MODES = { "overview", "log", "goals", "requests" }
 
 local state = { mode = "overview", list = {}, search = "" }
 local ui = {}
@@ -28,7 +29,66 @@ local COLUMNS = {
 local HEADERS = {
 	overview = { L["Member"], L["Put in"], L["Taken out"], L["Net"] },
 	log = { L["When"], L["Member"], L["What"], "" },
+	goals = { L["Goal"], L["Target"], L["Progress"], L["Status"] },
+	requests = { L["Member"], L["Gold"], L["Wanted"], L["Status"] },
 }
+
+local function officer()
+	return GL.Polls.IsOfficer(UnitGUID("player"))
+end
+
+-- Which form the New button opens in this view, if any.
+function BankView.NewKind()
+	if state.mode == "goals" then
+		return officer() and "goal" or nil
+	elseif state.mode == "requests" then
+		return "request"
+	end
+end
+
+local function goalStatus(r)
+	if r.status == "active" then
+		return r.reached and "Reached" or "Active"
+	end
+	return r.status == "done" and "Done" or "Cancelled"
+end
+
+-- What a click on a row may do, for this player.
+function BankView.RowMenu(r)
+	local items = {}
+	local function add(text, fn)
+		items[#items + 1] = { text = text, onClick = fn }
+	end
+	if state.mode == "goals" and officer() and r.status == "active" then
+		add("Mark as reached", function()
+			Goals.EndGoal(r.id, "done")
+		end)
+		add("Cancel the goal", function()
+			Goals.EndGoal(r.id, "cancelled")
+		end)
+	elseif state.mode == "requests" then
+		local live = r.status == "open" or r.status == "approved"
+		if officer() and r.status == "open" then
+			add("Approve", function()
+				Goals.Decide(r.id, "approved")
+			end)
+			add("Deny", function()
+				Goals.Decide(r.id, "denied")
+			end)
+		end
+		if officer() and live then
+			add("Mark as handed over", function()
+				Goals.Decide(r.id, "fulfilled")
+			end)
+		end
+		if live and (r.mine or officer()) then
+			add("Cancel the request", function()
+				Goals.CancelRequest(r.id)
+			end)
+		end
+	end
+	return items
+end
 
 function BankView.GetState()
 	return state
@@ -40,6 +100,11 @@ end
 
 -- The balance, when it was seen and how it has moved, in words.
 function BankView.Summary()
+	if state.mode == "goals" then
+		return L["Progress is gold added to the bank since each goal began."]
+	elseif state.mode == "requests" then
+		return string.format("%d waiting for the bank.", Goals.OpenRequests())
+	end
 	if Bank.BalanceAt() == 0 then
 		return L["Open the guild bank once to capture its balance and log."]
 	end
@@ -64,6 +129,20 @@ local function fill(row, r)
 		local net = r.deposited - r.withdrawn
 		c.c4:SetText(signed(net))
 		UI.SetColor(c.c4, net >= 0 and T.success or T.danger)
+	elseif state.mode == "goals" then
+		c.c1:SetText(r.title)
+		c.c2:SetText(Prices.Money(r.target))
+		c.c3:SetText(
+			string.format("%s (%d%%)", Prices.Money(r.progress), r.pct)
+		)
+		c.c4:SetText(goalStatus(r))
+		UI.SetColor(c.c4, r.reached and T.success or T.textMuted)
+	elseif state.mode == "requests" then
+		c.c1:SetText(r.requesterName)
+		c.c2:SetText(r.gold > 0 and Prices.Money(r.gold) or "-")
+		c.c3:SetText(r.note)
+		c.c4:SetText(r.status:sub(1, 1):upper() .. r.status:sub(2))
+		UI.SetColor(c.c4, r.status == "open" and T.accent or T.textMuted)
 	else
 		c.c1:SetText(GL.Util.Ago(time() - r.at))
 		c.c2:SetText(r.name)
@@ -75,6 +154,8 @@ end
 local function paint()
 	ui.tabs[1].number:SetText(Prices.Money(Bank.Balance()):match("^%S+"))
 	ui.tabs[2].number:SetText(tostring(#Bank.LogRows("")))
+	ui.tabs[3].number:SetText(tostring(Goals.ActiveGoals()))
+	ui.tabs[4].number:SetText(tostring(Goals.OpenRequests()))
 	for i, mode in ipairs(MODES) do
 		UI.SetButtonActive(ui.tabs[i], mode == state.mode)
 	end
@@ -83,6 +164,11 @@ local function paint()
 	end
 	tbl:Paint(state.list, fill)
 	ui.search:SetShown(state.mode == "log")
+	local kind = BankView.NewKind()
+	ui.new:SetShown(kind ~= nil)
+	if kind then
+		ui.new:SetText(kind == "goal" and "New goal" or "New request")
+	end
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(BankView.Summary())
 end
@@ -90,6 +176,10 @@ end
 local function refresh()
 	if state.mode == "log" then
 		state.list = Bank.LogRows(state.search)
+	elseif state.mode == "goals" then
+		state.list = Goals.Goals()
+	elseif state.mode == "requests" then
+		state.list = Goals.Requests()
 	else
 		state.list = Bank.Contributors()
 	end
@@ -115,6 +205,8 @@ function BankView.Build(parent)
 		{
 			{ label = L["Balance"], colour = T.accent },
 			{ label = L["Log"], colour = T.text },
+			{ label = L["Goals"], colour = T.text },
+			{ label = L["Requests"], colour = T.accent },
 		},
 		TAB_W,
 		TAB_H,
@@ -131,6 +223,13 @@ function BankView.Build(parent)
 	ui.search:SetScript("OnEscapePressed", function(self)
 		self:ClearFocus()
 	end)
+	ui.new = UI.MakeButton(panel, 110, function()
+		local kind = BankView.NewKind()
+		if kind then
+			GL.BankForm.Open(kind)
+		end
+	end, 28, "primary")
+	ui.new:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -8)
 	ui.note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -54)
 	ui.note:SetWidth(UI.CONTENT_W - 8)
@@ -143,6 +242,12 @@ function BankView.Build(parent)
 		top = -96,
 		headerY = -76,
 		ruleY = -92,
+		onClick = function(r)
+			local items = BankView.RowMenu(r)
+			if #items > 0 then
+				UI.OpenMenu(items)
+			end
+		end,
 	})
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
@@ -154,11 +259,13 @@ function BankView.Build(parent)
 	UI.SetColor(ui.empty, T.textMuted)
 
 	panel:SetScript("OnShow", refresh)
-	Bank.Subscribe(function()
+	local function again()
 		if panel:IsShown() then
 			refresh()
 		end
-	end)
+	end
+	Bank.Subscribe(again)
+	Goals.Subscribe(again)
 	panel:Hide()
 	return panel
 end
