@@ -114,7 +114,7 @@ end
 
 local function build()
 	frame = UI.MakePanel("GuildLedgerAnnounce", WIDTH, HEIGHT)
-	local head = UI.PanelTitle(frame, "Announce")
+	UI.PanelTitle(frame, "Announce")
 
 	local function label(text, y)
 		UI.Label(frame, text, 16, y)

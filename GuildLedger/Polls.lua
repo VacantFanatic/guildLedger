@@ -34,7 +34,7 @@ Polls.DURATIONS = {
 	{ label = "7 days", secs = 7 * 86400 },
 }
 
-local unpack = unpack or table.unpack
+local unpack = unpack or table.unpack -- luacheck: ignore 143
 local MAX_MESSAGE = 250
 local SEP = "~"
 local SYNC_DAYS = 7

@@ -493,8 +493,8 @@ function SignupView.Delete()
 				return
 			end
 			state.removeMethod = method % 2 + 1
-			state.message =
-				"The game did not remove the event. Delete again to try another way, or delete it in the game calendar."
+			state.message = "The game did not remove the event. Delete again to try another way, "
+				.. "or delete it in the game calendar."
 			paint()
 		end)
 	else

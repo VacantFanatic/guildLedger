@@ -194,7 +194,7 @@ local function build()
 		minH = 420,
 		maxH = 900,
 	})
-	local title = UI.PanelTitle(frame, "Settings")
+	UI.PanelTitle(frame, "Settings")
 	local scroll
 	scroll, host = UI.MakeScrollBody(frame, 44, 44)
 	rowDefs = {}

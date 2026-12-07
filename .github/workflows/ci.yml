@@ -19,8 +19,6 @@ jobs:
   lint:
     name: Lint (luacheck)
     runs-on: ubuntu-latest
-    # Advisory until the first clean run on this branch is confirmed.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: lunarmodules/luacheck@v1

@@ -71,4 +71,10 @@ read_globals = {
 	"date",
 	"time",
 	"tinsert",
+	"GuildControlGetRankName",
+	"GuildControlGetNumRanks",
+	"GuildPromote",
+	"GuildDemote",
+	"CanGuildPromote",
+	"CanGuildDemote",
 }

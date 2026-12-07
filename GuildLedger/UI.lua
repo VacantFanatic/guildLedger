@@ -5,7 +5,7 @@ local _, GL = ...
 local UI = {}
 GL.UI = UI
 
-local unpack = table.unpack or unpack
+local unpack = table.unpack or unpack -- luacheck: ignore 143
 
 -- Spacing system: a 16px gutter around everything, and gaps taken from
 -- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window is
@@ -348,7 +348,7 @@ function UI.MakeTable(panel, spec)
 	tbl.visible = math.min(maxRows, defaultRows)
 
 	-- The rows that fit under the header in the panel's current height.
-	function tbl:Visible()
+	function tbl.Visible()
 		return UI.FitRows(
 			panel,
 			-spec.top,
@@ -364,7 +364,7 @@ function UI.MakeTable(panel, spec)
 	end
 
 	-- Places headers, rule and cells for the panel's current width.
-	function tbl:Relayout()
+	function tbl.Relayout()
 		local w = panel:GetWidth()
 		if type(w) ~= "number" or w <= 0 then
 			w = base

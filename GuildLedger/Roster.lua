@@ -27,8 +27,10 @@ end
 -- className, zone, note, officerNote, isOnline, status, classFile,
 -- achievementPoints, achievementRank, isMobile, canSoR, repStanding, guid.
 function Roster.ReadMember(index)
+	-- luacheck: push ignore 631
 	local name, rankName, rankIndex, level, className, zone, note, officerNote, online, _, classFile, achPoints, _, isMobile, _, _, guid =
 		GetGuildRosterInfo(index)
+	-- luacheck: pop
 	if not name then
 		return nil
 	end

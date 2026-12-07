@@ -647,12 +647,12 @@ function Schedule.ToggleReminder(key)
 	fire()
 end
 
--- events: list from Native.Upcoming. Returns reminders to show now. When
+-- list: list from Native.Upcoming. Returns reminders to show now. When
 -- several are due for one event only the most urgent is returned, but all
 -- are listed in `due` so the caller can mark them as handled.
-function Schedule.DueReminders(events, now, enabled, fired)
+function Schedule.DueReminders(list, now, enabled, fired)
 	local out = {}
-	for _, ev in ipairs(events) do
+	for _, ev in ipairs(list) do
 		if ev.ts > now then
 			local due = {}
 			for _, r in ipairs(Schedule.REMINDERS) do
@@ -694,10 +694,10 @@ function Schedule.CheckReminders(now)
 	now = now or time()
 	local s = store()
 	local offset = Schedule.CalendarOffset(now)
-	local events = Native.Upcoming(2, now, offset)
+	local upcoming = Native.Upcoming(2, now, offset)
 	local shown = 0
 	for _, item in
-		ipairs(Schedule.DueReminders(events, now, s.reminders, s.fired))
+		ipairs(Schedule.DueReminders(upcoming, now, s.reminders, s.fired))
 	do
 		local ev = item.event
 		for _, r in ipairs(item.due) do
@@ -1226,12 +1226,12 @@ end
 -- Reads the sign-ups of the given events (default: the upcoming ones) one
 -- at a time so the list shows live counts. Does nothing while a sign-up
 -- panel holds the game's open event. Returns true when a run started.
-function Schedule.RefreshSignups(events, panelOpen)
+function Schedule.RefreshSignups(list, panelOpen)
 	if refreshActive or panelOpen or loadState then
 		return false
 	end
 	refreshQueue = {}
-	for _, ev in ipairs(events or Native.Upcoming(30, time())) do
+	for _, ev in ipairs(list or Native.Upcoming(30, time())) do
 		refreshQueue[#refreshQueue + 1] = ev
 	end
 	if #refreshQueue == 0 then

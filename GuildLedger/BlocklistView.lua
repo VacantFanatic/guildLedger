@@ -99,7 +99,7 @@ local function build()
 		state.message = ""
 		state.confirm:Reset()
 	end)
-	local head = UI.PanelTitle(frame, "Do not invite")
+	UI.PanelTitle(frame, "Do not invite")
 
 	local function label(text, y)
 		UI.Label(frame, text, 16, y)

@@ -162,7 +162,7 @@ function Settings.SetCustomFont(name)
 	end
 	local previous = store().customFont
 	store().customFont = name
-	local ok, err = Settings.SetFont("custom")
+	local ok = Settings.SetFont("custom")
 	if not ok then
 		store().customFont = previous
 		return false, name .. " was not found in GuildLedger\\Fonts."
