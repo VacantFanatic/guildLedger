@@ -149,7 +149,7 @@ copper). Market (Auctionator) follows.
 
 ## Market (0.23.0)
 
-`Market.lua` plus a Market view in the Bank & gold tab. Reagents are read
+`Market.lua` plus `MarketView.lua`, its own Economy tab (`/gl market`, moved out of Bank & gold in 0.24.0). Reagents are read
 when my own professions are scanned (`Craft.ScanOwn` calls
 `Market.ReadMats`, via `C_TradeSkillUI.GetRecipeSchematic`) and kept in
 `db.crafting.mats[itemKey]`; they are not shared, so ideas cover recipes whose
@@ -158,3 +158,12 @@ reagents I have seen myself. `Market.Ideas()` prices each with Auctionator
 profit after the 5% auction cut, and who can craft it. A row click offers a
 whisper to each crafter. Without Auctionator the view says so. Not built:
 bank items worth selling, an officer watchlist.
+
+### Market filters (0.24.0)
+
+`Market.Ideas(filter)` takes `prof`, `search`, `minProfit`, `minMargin`
+(percent), `maxCost`, `crafter` ("any"/"online"/"me", with `online` a guid
+set from `Craft.OnlineMap()`) and `sort` ("profit"/"margin"/"sell"/"cost");
+each idea has a `margin`. `MarketView` shows profession chips, a search box
+and one cycle button per filter (amber when set), a Reset button, and a
+five-column table (Item, Sells for, Costs, Profit, Margin).

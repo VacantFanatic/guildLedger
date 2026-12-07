@@ -37,6 +37,7 @@ local TABS = {
 	{ key = "polls", label = "Polls", group = "events" },
 	{ key = "crafting", label = "Crafting", group = "economy" },
 	{ key = "bank", label = "Bank & gold", group = "economy" },
+	{ key = "market", label = "Market", group = "economy" },
 }
 
 local GROUPS = {
@@ -222,6 +223,7 @@ local function build()
 	panels.log = GL.LogView.Build(frame)
 	panels.crafting = GL.CraftView.Build(frame)
 	panels.bank = GL.BankView.Build(frame)
+	panels.market = GL.MarketView.Build(frame)
 
 	frame:SetScript("OnHide", function()
 		UI.CloseSidecar()

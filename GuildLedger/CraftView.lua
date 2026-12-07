@@ -40,15 +40,7 @@ function CraftView.GetState()
 	return state
 end
 
-local function onlineMap()
-	local online = {}
-	for _, e in ipairs(GL.Roster.Scan()) do
-		if e.online then
-			online[e.guid] = true
-		end
-	end
-	return online
-end
+local onlineMap = Craft.OnlineMap
 
 local function crafterText(r)
 	if r.online > 0 then

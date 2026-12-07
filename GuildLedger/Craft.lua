@@ -637,6 +637,17 @@ end
 -- Queries
 ------------------------------------------------------------------------
 
+-- Guild members who are online right now, as a guid set.
+function Craft.OnlineMap()
+	local online = {}
+	for _, e in ipairs(GL.Roster.Scan()) do
+		if e.online then
+			online[e.guid] = true
+		end
+	end
+	return online
+end
+
 local function mainOf(guid)
 	return GL.Alts and GL.Alts.MainOf(guid) or guid
 end

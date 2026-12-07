@@ -66,7 +66,7 @@ Auctionator = {
 	},
 }
 check(M.Available(), "prices are available")
-local ideas = M.Ideas({ [BOB] = true })
+local ideas = M.Ideas()
 check(#ideas == 1, "only a recipe with known reagents and a price is listed")
 local i = ideas[1]
 check(i.name == "Iron Sword", "the idea names the item")
@@ -77,34 +77,100 @@ check(i.crafters[1].name == "Bob", "the idea names who can craft it")
 check(M.Count() == 1, "the count is of profitable ideas")
 check(M.Summary():find("1 item", 1, true), "the summary counts the ideas")
 
--- the Bank & gold tab shows them
-ns.Window.OpenTab("bank")
-local V = ns.BankView
-V.SetMode("market")
-check(#V.GetState().list == 1, "the market view lists the idea")
-check(
-	V.Summary():find("1 item", 1, true),
-	"the market view explains the numbers"
-)
-local menu
-local realMenu = ns.UI.OpenMenu
-ns.UI.OpenMenu = function(items)
-	menu = items
+-- filters: a bigger guild
+local ME = "Player-2-ME"
+local realGUID = UnitGUID
+UnitGUID = function()
+	return ME
 end
-local row = V.GetState().list[1]
+db.members[ME] = { name = "Me", rank = "Member", rankIndex = 4 }
+local c = db.crafting
+c.members[BOB].profs.Alchemy =
+	{ skill = 200, max = 300, recipes = { 1002 }, at = 1 }
+c.members[ME] = {
+	profs = {
+		Blacksmithing = { skill = 100, max = 300, recipes = { 1001 }, at = 1 },
+	},
+}
+c.names["1002"] = "Frost Potion"
+c.mats["1001"] = { { id = 2002, n = 1 } }
+c.mats["1002"] = { { id = 2003, n = 1 } }
+prices[1001], prices[2002] = 40000, 10000
+prices[1002], prices[2003] = 300000, 200000
+local function names(list)
+	local out = {}
+	for _, r in ipairs(list) do
+		out[#out + 1] = r.name
+	end
+	return table.concat(out, ",")
+end
+check(#M.Ideas() == 3, "all three items are priced")
 check(
-	#V.RowMenu(row) == 1 and V.RowMenu(row)[1].text == "Whisper Bob",
-	"a row offers a whisper to its crafter"
+	names(M.Ideas()) == "Frost Potion,Iron Sword,Iron Helm",
+	"the default sort is by profit"
 )
-ns.UI.OpenMenu = realMenu
-V.SetMode("overview")
-db.ui.tab = "roster"
+check(M.Ideas()[3].margin == 280, "margin is profit over cost, in percent")
+check(
+	names(M.Ideas({ sort = "margin" })) == "Iron Helm,Iron Sword,Frost Potion",
+	"sort by margin"
+)
+check(
+	names(M.Ideas({ sort = "sell" })) == "Frost Potion,Iron Sword,Iron Helm",
+	"sort by sale price"
+)
+check(
+	names(M.Ideas({ sort = "cost" })) == "Iron Helm,Iron Sword,Frost Potion",
+	"sort by cost, cheapest first"
+)
+check(
+	names(M.Ideas({ prof = "Alchemy" })) == "Frost Potion",
+	"filter by profession"
+)
+check(names(M.Ideas({ search = "helm" })) == "Iron Helm", "filter by name")
+check(
+	names(M.Ideas({ minProfit = 40000 })) == "Frost Potion,Iron Sword",
+	"filter by minimum profit"
+)
+check(
+	names(M.Ideas({ minMargin = 100 })) == "Iron Helm",
+	"filter by minimum margin"
+)
+check(
+	names(M.Ideas({ maxCost = 50000 })) == "Iron Sword,Iron Helm",
+	"filter by maximum cost"
+)
+check(
+	names(M.Ideas({ crafter = "me" })) == "Iron Helm",
+	"filter to what I can craft"
+)
+check(
+	#M.Ideas({ crafter = "online" }) == 0,
+	"nobody online means nothing for online crafters"
+)
+check(
+	names(M.Ideas({ crafter = "online", online = { [BOB] = true } }))
+		== "Frost Potion,Iron Sword,Iron Helm",
+	"filter to items an online member can craft"
+)
+check(
+	names(M.Ideas({ prof = "Blacksmithing", minProfit = 40000 }))
+		== "Iron Sword",
+	"filters combine"
+)
+check(
+	M.Chips()[1].prof == nil
+		and M.Chips()[2].prof == "Alchemy"
+		and M.Chips()[3].prof == "Blacksmithing",
+	"chips are All and each profession"
+)
+UnitGUID = realGUID
+db.members[ME] = nil
 
 prices[2000] = 30000
-check(#M.Ideas() == 1 and M.Count() == 0, "a loss is listed but not counted")
-check(M.Ideas()[1].profit < 0, "a loss is negative")
+check(M.Count() == 2, "a loss is listed but not counted")
+check(M.Ideas({ sort = "cost" })[2].profit < 0, "a loss is negative")
 prices[2000] = nil
-check(#M.Ideas() == 0, "a missing reagent price hides the idea")
+check(#M.Ideas() == 2, "a missing reagent price hides the idea")
 
 Auctionator = realAuc
 db.crafting = oldCrafting

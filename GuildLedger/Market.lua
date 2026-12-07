@@ -58,36 +58,102 @@ local function costOf(list)
 	return total
 end
 
+local SORTS = {
+	profit = function(a, b)
+		return a.profit > b.profit
+	end,
+	margin = function(a, b)
+		return a.margin > b.margin
+	end,
+	sell = function(a, b)
+		return a.sell > b.sell
+	end,
+	cost = function(a, b)
+		return a.cost < b.cost
+	end,
+}
+
+local function craftable(idea, filter)
+	if filter.crafter == "online" then
+		for _, c in ipairs(idea.crafters) do
+			if filter.online and filter.online[c.guid] then
+				return true
+			end
+		end
+		return false
+	elseif filter.crafter == "me" then
+		for _, c in ipairs(idea.crafters) do
+			if c.guid == UnitGUID("player") then
+				return true
+			end
+		end
+		return false
+	end
+	return true
+end
+
+-- Does the idea pass every filter that is set?
+local function passes(idea, f)
+	return (not f.minProfit or idea.profit >= f.minProfit)
+		and (not f.minMargin or idea.margin >= f.minMargin)
+		and (not f.maxCost or idea.cost <= f.maxCost)
+		and craftable(idea, f)
+end
+
 -- Craftable items worth pricing: { key, name, prof, sell, cost, profit,
--- crafters }, best profit first.
-function Market.Ideas(online)
+-- margin, crafters }. Filter (all optional): prof, search, minProfit,
+-- minMargin (percent), maxCost, crafter ("any", "online", "me"), online
+-- (guid set), sort ("profit", "margin", "sell", "cost").
+function Market.Ideas(filter)
+	filter = filter or {}
 	local out = {}
 	if not Market.Available() then
 		return out
 	end
-	for _, row in ipairs(Craft.RecipeRows(online or {}, "", nil)) do
+	for _, row in
+		ipairs(
+			Craft.RecipeRows(filter.online or {}, filter.search, filter.prof)
+		)
+	do
 		local list = row.key > 0 and mats()[tostring(row.key)]
 		local sell = list and Prices.Auction(row.key)
 		local cost = sell and costOf(list)
 		if cost then
-			out[#out + 1] = {
+			local profit = math.floor(sell * (1 - AH_CUT)) - cost
+			local idea = {
 				key = row.key,
 				name = row.name,
 				prof = row.prof,
 				sell = sell,
 				cost = cost,
-				profit = math.floor(sell * (1 - AH_CUT)) - cost,
+				profit = profit,
+				margin = cost > 0 and math.floor(profit * 100 / cost) or 9999,
 				crafters = row.crafters,
 			}
+			if passes(idea, filter) then
+				out[#out + 1] = idea
+			end
 		end
 	end
+	local order = SORTS[filter.sort] or SORTS.profit
 	table.sort(out, function(a, b)
-		if a.profit ~= b.profit then
-			return a.profit > b.profit
+		local x, y = order(a, b), order(b, a)
+		if x ~= y then
+			return x
 		end
 		return a.name < b.name
 	end)
 	return out
+end
+
+-- Chips for the view: All, then each profession with its crafter count.
+function Market.Chips()
+	local chips = { { prof = nil, label = "All" } }
+	for _, c in ipairs(Craft.Coverage()) do
+		chips[#chips + 1] =
+			{ prof = c.prof, label = c.prof, crafters = c.crafters }
+	end
+	return chips
 end
 
 -- How many ideas earn money.
