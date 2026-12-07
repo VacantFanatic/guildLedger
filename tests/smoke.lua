@@ -4041,6 +4041,8 @@ RunArea("setup")
 
 RunArea("extras")
 
+RunArea("settingsux")
+
 RunArea("review")
 
 RunArea("absence")

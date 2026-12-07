@@ -149,7 +149,11 @@ function RunSettingsTests()
 	check(GuildLedgerSettings.shown == true, "panel opens")
 	local function button(label)
 		for _, f in ipairs(frames) do
-			if f.text == label and f.scripts.OnClick then
+			local text = tostring(f.text)
+			if
+				(text == label or text:sub(1, #label + 2) == label .. ": ")
+				and f.scripts.OnClick
+			then
 				return f
 			end
 		end

@@ -50,3 +50,11 @@ nothing uses it, so do not add exemptions.
   in place via `UI.ApplyLook`; windows already built keep their colours until
   /reload.
 - `CONTRIBUTING.md` and the bug-report template ask for `/gl report`.
+
+## Settings window layout (0.16.1)
+
+Eight sections (Text and fonts, Windows, Floating button, Who sees what,
+Schedule reminders, Raid attendance, Role fit, Review rules), each a rule, a
+title and a one-line description (`heading(title, desc)`, listed by
+`SettingsView.Sections()`). Toggles read "Name: On/Off" (`setToggle`); every
+button has a tooltip (`tip`, or a default). Reset appearance asks twice.
