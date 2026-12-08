@@ -278,6 +278,7 @@ for _, f in ipairs({
 	"Goals.lua",
 	"Market.lua",
 	"Watch.lua",
+	"Loot.lua",
 	"Report.lua",
 	"Setup.lua",
 	"Recruits.lua",
@@ -4079,6 +4080,7 @@ RunArea("watch")
 RunArea("ideas")
 RunArea("horde")
 RunArea("probe7")
+RunArea("loot")
 
 RunArea("review")
 
