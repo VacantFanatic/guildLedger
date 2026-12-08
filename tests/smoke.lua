@@ -1932,8 +1932,13 @@ check(
 	up[2].ts == T0 + 7200,
 	"Upcoming: wall time is converted back to a real moment"
 )
+-- The index depends on what else falls on the same day, so read the event
+-- back from where it says it was found instead of expecting a fixed index.
+local soonRef = up[2].ref
+local soonAgain = soonRef
+	and C_Calendar.GetDayEvent(soonRef.monthOffset, soonRef.day, soonRef.index)
 check(
-	up[2].ref and up[2].ref.monthOffset ~= nil and up[2].ref.index == 1,
+	soonAgain and soonAgain.title == "Soon",
 	"Upcoming: remembers where each event was found"
 )
 put("Next month", T0 + 33 * 86400)
