@@ -1934,7 +1934,10 @@ check(
 	"Upcoming: wall time is converted back to a real moment"
 )
 check(
-	up[2].ref and up[2].ref.monthOffset ~= nil and up[2].ref.index == 1,
+	up[2].ref
+		and up[2].ref.monthOffset ~= nil
+		and up[2].ref.index >= 1
+		and S.Native.FindById(up[2].id).title == "Soon",
 	"Upcoming: remembers where each event was found"
 )
 put("Next month", T0 + 33 * 86400)
@@ -3020,6 +3023,42 @@ function RunSignupTests()
 			and GuildLedgerDB.schedule.lastRespond.status == "failed",
 		"an answer the game never takes is reported and saved for diagnosis"
 	)
+
+	-- Issue 11: picking the answer you already have is not a failure
+	local sent = 0
+	C_Calendar.EventSignUp = function()
+		sent = sent + 1
+	end
+	su.model.mine.group = "yes"
+	SU.Respond("signup")
+	check(
+		sent == 0 and su.message:find("already", 1, true),
+		"choosing your current answer says so and sends nothing"
+	)
+	C_Calendar.EventTentative = function()
+		sent = sent + 1
+	end
+	SU.Respond("tentative")
+	check(
+		sent == 1 and su.message:find("Waiting", 1, true),
+		"choosing a different answer still sends it"
+	)
+	S.CloseOpenEvent()
+
+	-- Issue 11: a failed load does not leave the panel dead
+	S.LoadEvent(evId4, function() end)
+	SU.Open(evId4)
+	check(
+		su.model == nil and su.message:find("Still loading", 1, true),
+		"a load that cannot start leaves no event on the panel"
+	)
+	S.CloseOpenEvent()
+	SU.Refresh()
+	S.OnOpenEvent()
+	check(
+		su.model ~= nil and su.message == "",
+		"Refresh loads the event again after a failed load"
+	)
 	for name, fn in pairs(savedAnswers) do
 		C_Calendar[name] = fn
 	end
@@ -4048,6 +4087,26 @@ function RunAttendanceTests()
 		"Start raid explains when you are not in a group"
 	)
 	GuildLedgerSignups:Hide()
+
+	-- Issue 11: the sign-ups panel must not linger beside another tab
+	ns.Window.OpenTab("loot")
+	SUv.Open(evStart)
+	check(GuildLedgerSignups.shown, "the sign-ups panel is open")
+	ns.Window.OpenTab("raids")
+	check(
+		not GuildLedgerSignups.shown,
+		"changing tab closes the sign-ups panel"
+	)
+	ns.Window.OpenTab("loot")
+	SUv.Open(evStart)
+	ns.Window.Refresh()
+	check(
+		GuildLedgerSignups.shown,
+		"refreshing the same tab keeps the sign-ups panel"
+	)
+	GuildLedgerSignups:Hide()
+	GuildLedgerWindow:Hide()
+	S.CloseOpenEvent()
 end
 RunAttendanceTests()
 
