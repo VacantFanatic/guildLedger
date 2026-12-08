@@ -271,3 +271,5 @@ except `GetGuildBankItemInfo`, which is unconfirmed (the scan works without it).
   the price last moved; kept in `db.loot.prices`).
 - `docs/CURSEFORGE.md` holds the project page text.
 - Skipped on purpose: anything raid related (loot to attendance, raid night flow).
+
+Pull requests: open an issue first (bug template headings), then a PR that says "Fixes #N", and turn on auto-merge for it (squash) with `gh api repos/{owner}/{repo}/pulls/{n}/ccr/auto_merge -X PUT -f merge_method=squash`. CI (StyLua, luacheck, fengari tests) must pass before it merges. Written by the owner as the standing default.
