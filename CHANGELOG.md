@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A one-time welcome in chat after login that says how to open GuildLedger (`/gl`, the floating button, the game's addon menu). Players who already had the addon see it once too, and `/gl welcome` shows it again.
+- A one-time welcome in chat after login that says how to open GuildLedger, and the window opens once with it (after the setup wizard, if that is due). Players who already had the addon see it once too, and `/gl welcome` shows the message again.
+- A minimap button that opens the window (left-click), shows the menu (right-click) and can be dragged around the minimap. `/gl minimap` or the Settings toggle hides it.
+
+### Fixed
+
+- The entry in the game's addon menu is added by hand when the client did not list it from the `.toc`.
 
 ## [0.30.0] - 2026-12-08
 

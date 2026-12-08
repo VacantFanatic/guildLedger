@@ -26,11 +26,16 @@ function Welcome.Show()
 	else
 		print("  - click the floating book button (drag it to move it)")
 	end
-	print("  - or use the game's addon menu")
+	if GL.Launcher.HasCompartment() then
+		print("  - or use the game's addon menu")
+	end
+	if not GL.db.launcher.minimapHidden then
+		print("  - or click the book button on the minimap")
+	end
 	print("  /gl help lists every command.")
 end
 
--- Shows the welcome once, a few seconds after login.
+-- Shows the welcome once, a few seconds after login, and opens the window.
 function Welcome.Init()
 	local frame = CreateFrame("Frame")
 	Welcome.frame = frame
@@ -40,6 +45,10 @@ function Welcome.Init()
 			if Welcome.NeedsShow() then
 				store().seen = true
 				Welcome.Show()
+				-- The setup wizard opens by itself for new guild members.
+				if not GL.Setup.NeedsRun() and not GL.Window.IsShown() then
+					GL.Window.Toggle()
+				end
 			end
 		end)
 	end)

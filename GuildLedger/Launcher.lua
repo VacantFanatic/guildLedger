@@ -10,8 +10,10 @@ local SIZE = 40
 local ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 local button
+local mini
 local menu
 local catcher
+local compartment = false
 
 local function cfg()
 	return GL.db.launcher
@@ -109,7 +111,7 @@ local function buildMenu()
 	menu:Hide()
 end
 
-local function toggleMenu()
+local function toggleMenu(anchor)
 	if not menu then
 		buildMenu()
 	end
@@ -119,7 +121,7 @@ local function toggleMenu()
 	end
 	refreshMenuLabels()
 	menu:ClearAllPoints()
-	menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -4)
+	menu:SetPoint("TOPLEFT", anchor or button, "BOTTOMLEFT", 0, -4)
 	menu:Show()
 end
 
@@ -151,6 +153,153 @@ end
 -- Shows or hides the small red dot meaning "something needs attention".
 function Launcher.SetAttention(on)
 	button.dot:SetShown(on and true or false)
+	if mini then
+		mini.dot:SetShown(on and true or false)
+	end
+end
+
+------------------------------------------------------------------------
+-- Minimap button: rides the edge of the minimap, drag to move it around.
+------------------------------------------------------------------------
+
+local DEFAULT_ANGLE = 225
+local MINI_SIZE = 31
+
+local function miniAngle()
+	return cfg().minimapAngle or DEFAULT_ANGLE
+end
+
+local function placeMini()
+	local radius = (Minimap:GetWidth() or 140) / 2 + 5
+	local a = math.rad(miniAngle())
+	mini:ClearAllPoints()
+	mini:SetPoint(
+		"CENTER",
+		Minimap,
+		"CENTER",
+		math.cos(a) * radius,
+		math.sin(a) * radius
+	)
+end
+
+local function dragMini()
+	local cx, cy = Minimap:GetCenter()
+	local scale = Minimap:GetEffectiveScale() or 1
+	local mx, my = GetCursorPosition()
+	cfg().minimapAngle =
+		math.deg((math.atan2 or math.atan)(my / scale - cy, mx / scale - cx))
+	placeMini()
+end
+
+function Launcher.SetMinimapHidden(hidden)
+	cfg().minimapHidden = hidden and true or false
+	if mini then
+		mini:SetShown(not cfg().minimapHidden)
+	end
+end
+
+function Launcher.ToggleMinimap()
+	Launcher.SetMinimapHidden(not cfg().minimapHidden)
+end
+
+local function initMinimap()
+	if not Minimap then
+		return
+	end
+	mini = CreateFrame("Button", "GuildLedgerMinimapButton", Minimap)
+	mini:SetSize(MINI_SIZE, MINI_SIZE)
+	mini:SetFrameStrata("MEDIUM")
+	mini:SetFrameLevel(8)
+	mini:SetClampedToScreen(true)
+	mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	mini:RegisterForDrag("LeftButton")
+
+	mini.back = mini:CreateTexture(nil, "BACKGROUND")
+	mini.back:SetSize(20, 20)
+	mini.back:SetPoint("TOPLEFT", 7, -5)
+	mini.back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	mini.icon = mini:CreateTexture(nil, "ARTWORK")
+	mini.icon:SetSize(17, 17)
+	mini.icon:SetPoint("TOPLEFT", 7, -6)
+	mini.icon:SetTexture(ICON)
+	mini.icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+	mini.border = mini:CreateTexture(nil, "OVERLAY")
+	mini.border:SetSize(53, 53)
+	mini.border:SetPoint("TOPLEFT")
+	mini.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	mini:SetHighlightTexture(
+		"Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
+	)
+	mini.dot = mini:CreateTexture(nil, "OVERLAY", nil, 7)
+	mini.dot:SetSize(10, 10)
+	mini.dot:SetPoint("TOPRIGHT", 1, 1)
+	mini.dot:SetTexture("Interface\\COMMON\\Indicator-Red")
+	mini.dot:Hide()
+
+	mini:SetScript("OnDragStart", function(self)
+		closeMenu()
+		UI.HideTooltip()
+		self:SetScript("OnUpdate", dragMini)
+	end)
+	mini:SetScript("OnDragStop", function(self)
+		self:SetScript("OnUpdate", nil)
+	end)
+	mini:SetScript("OnClick", function(self, mouseButton)
+		if mouseButton == "RightButton" then
+			toggleMenu(self)
+		else
+			closeMenu()
+			GL.Window.Toggle()
+		end
+	end)
+	mini:SetScript("OnEnter", function(self)
+		UI.ShowTooltip(self, "ANCHOR_LEFT", {
+			{ "GuildLedger", { 0.2, 1, 0.6 } },
+			{
+				"Left-click: open   Right-click: menu   Drag: move",
+				UI.TIP.muted,
+			},
+		})
+	end)
+	mini:SetScript("OnLeave", function()
+		UI.HideTooltip()
+	end)
+
+	placeMini()
+	mini:SetShown(not cfg().minimapHidden)
+	Launcher.minimapButton = mini
+end
+
+------------------------------------------------------------------------
+-- The game's addon menu. The .toc names the entry; if this client did not
+-- list it, add it by hand.
+------------------------------------------------------------------------
+
+function Launcher.HasCompartment()
+	return compartment
+end
+
+function Launcher.EnsureCompartment()
+	local bar = AddonCompartmentFrame
+	if not (bar and bar.RegisterAddon) then
+		compartment = false
+		return
+	end
+	compartment = true
+	for _, info in ipairs(bar.registeredAddons or {}) do
+		if info.text == "GuildLedger" then
+			return
+		end
+	end
+	pcall(bar.RegisterAddon, bar, {
+		text = "GuildLedger",
+		icon = ICON,
+		registerForAnyClick = true,
+		notCheckable = true,
+		func = GuildLedger_OnAddonCompartmentClick,
+		funcOnEnter = GuildLedger_OnAddonCompartmentEnter,
+		funcOnLeave = GuildLedger_OnAddonCompartmentLeave,
+	})
 end
 
 function Launcher.Init()
@@ -188,7 +337,7 @@ function Launcher.Init()
 	end)
 	button:SetScript("OnClick", function(_, mouseButton)
 		if mouseButton == "RightButton" then
-			toggleMenu()
+			toggleMenu(button)
 		else
 			closeMenu()
 			GL.Window.Toggle()
@@ -204,6 +353,13 @@ function Launcher.Init()
 		button:Hide()
 	end
 	Launcher.button = button
+
+	initMinimap()
+	local late = CreateFrame("Frame")
+	late:RegisterEvent("PLAYER_ENTERING_WORLD")
+	late:SetScript("OnEvent", function()
+		C_Timer.After(2, Launcher.EnsureCompartment)
+	end)
 end
 
 -- The game's addon menu entry (named in the .toc): a click opens or closes

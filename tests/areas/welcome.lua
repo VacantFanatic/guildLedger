@@ -44,12 +44,78 @@ function RunWelcomeTests()
 	)
 	GuildLedgerDB.launcher.hidden = false
 
-	-- The command replays it on request.
+	-- The first welcome opens the window once (the setup wizard goes first).
+	GuildLedgerDB.welcome = nil
+	GuildLedgerDB.setup.seen = true
+	if GuildLedgerWindow.shown then
+		ns.Window.Toggle()
+	end
+	login()
+	check(GuildLedgerWindow.shown == true, "the first welcome opens the window")
+	ns.Window.Toggle()
+	login()
+	check(GuildLedgerWindow.shown == false, "a later login leaves it closed")
+	GuildLedgerDB.welcome = nil
+	GuildLedgerDB.setup.seen = false
+	login()
+	check(
+		GuildLedgerWindow.shown == false,
+		"the window waits while the setup wizard is due"
+	)
+	GuildLedgerDB.setup.seen = true
+
+	-- The command replays it on request (without opening the window).
 	GuildLedgerDB.welcome = { seen = true }
 	local replay = capture(function()
 		SlashCmdList["GUILDLEDGER"]("welcome")
 	end)
+	check(GuildLedgerWindow.shown == false, "/gl welcome only prints")
 	check(replay ~= "", "/gl welcome shows it again on request")
+	-- The minimap button.
+	local L = ns.Launcher
+	local m = L.minimapButton
+	check(m ~= nil and m.shown == true, "the minimap button exists and shows")
+	m.scripts.OnClick(m, "LeftButton")
+	check(GuildLedgerWindow.shown == true, "clicking the minimap button opens")
+	m.scripts.OnClick(m, "LeftButton")
+	check(GuildLedgerWindow.shown == false, "clicking it again closes")
+	L.SetMinimapHidden(true)
+	check(
+		m.shown == false and GuildLedgerDB.launcher.minimapHidden == true,
+		"the minimap button can be hidden and the choice is saved"
+	)
+	SlashCmdList["GUILDLEDGER"]("minimap")
+	check(m.shown == true, "/gl minimap brings it back")
+	m.scripts.OnDragStart(m)
+	GetCursorPosition = function()
+		return 500, 600
+	end
+	m.scripts.OnUpdate(m, 0.1)
+	m.scripts.OnDragStop(m)
+	check(
+		math.abs(GuildLedgerDB.launcher.minimapAngle - 90) < 0.01,
+		"dragging around the minimap saves the angle"
+	)
+	GetCursorPosition = function()
+		return 100, 100
+	end
+
+	-- The addon menu entry is added by hand when the client skipped it.
+	local bar = AddonCompartmentFrame
+	bar.registeredAddons = {}
+	L.EnsureCompartment()
+	check(
+		#bar.registeredAddons == 1 and L.HasCompartment(),
+		"a missing addon menu entry is registered"
+	)
+	L.EnsureCompartment()
+	check(#bar.registeredAddons == 1, "an existing entry is not doubled")
+	bar.registeredAddons = { { text = "GuildLedger" } }
+	L.EnsureCompartment()
+	check(
+		#bar.registeredAddons == 1,
+		"an entry the game made from the .toc is left alone"
+	)
 end
 
 RunWelcomeTests()
