@@ -24,7 +24,7 @@
 local _, GL = ...
 
 local Comm = GL.Comm
-local unpack = unpack or table.unpack
+local unpack = unpack or table.unpack -- luacheck: ignore 143
 
 local HistorySync = {}
 GL.HistorySync = HistorySync
