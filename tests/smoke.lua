@@ -4078,6 +4078,7 @@ RunArea("bankitems")
 RunArea("watch")
 RunArea("ideas")
 RunArea("horde")
+RunArea("probe7")
 
 RunArea("review")
 

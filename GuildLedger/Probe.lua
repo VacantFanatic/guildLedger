@@ -888,6 +888,38 @@ local ITEM_CALLS = {
 	"RequestLoadItemDataByID",
 }
 
+-- A short description of a value's shape, for bug reports: types instead of
+-- contents, lists as [n]type, tables cut off at `depth` and at 12 keys.
+function Probe.Shape(v, depth)
+	depth = depth or 4
+	if type(v) ~= "table" then
+		return type(v)
+	end
+	if next(v) == nil then
+		return "{}"
+	end
+	if #v > 0 then
+		return "[" .. #v .. "]" .. Probe.Shape(v[1], depth)
+	end
+	if depth <= 0 then
+		return "..."
+	end
+	local keys = {}
+	for k in pairs(v) do
+		keys[#keys + 1] = tostring(k)
+	end
+	table.sort(keys)
+	local out = {}
+	for i, k in ipairs(keys) do
+		if i > 12 then
+			out[#out + 1] = "..."
+			break
+		end
+		out[#out + 1] = k .. "=" .. Probe.Shape(v[k], depth - 1)
+	end
+	return "{" .. table.concat(out, ",") .. "}"
+end
+
 function Probe.RunV7()
 	local found, lines7 = {}, {}
 	local function note(key, has)
@@ -913,6 +945,29 @@ function Probe.RunV7()
 		lines7[#lines7 + 1] = n
 			.. " recipe ids listed"
 			.. (n == 0 and " (open a profession window, then run again)" or "")
+		local first = ok and type(ids) == "table" and ids[1]
+		local T = C_TradeSkillUI
+		if first and T.GetRecipeSchematic then
+			local good, schematic = pcall(T.GetRecipeSchematic, first, false)
+			lines7[#lines7 + 1] = "schematic "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and schematic or "error")
+		end
+		if first and T.GetRecipeInfo then
+			local good, info = pcall(T.GetRecipeInfo, first)
+			lines7[#lines7 + 1] = "recipe info "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and info or "error")
+		end
+		if first and T.GetRecipeItemLink then
+			local good, link = pcall(T.GetRecipeItemLink, first)
+			lines7[#lines7 + 1] = "item link "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and link or "error")
+		end
 	end
 	GuildLedgerDB.probe7 = { takenAt = time(), found = found, lines = lines7 }
 	return found, lines7
