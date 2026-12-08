@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="GUILDLEDGER_TOGGLE" header="GUILDLEDGER" category="ADDONS">
+		GuildLedger_ToggleWindow()
+	</Binding>
+</Bindings>

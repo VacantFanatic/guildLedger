@@ -32,6 +32,7 @@ function Welcome.Show()
 	if not GL.db.launcher.minimapHidden then
 		print("  - or click the book button on the minimap")
 	end
+	print("  - or bind a key under Key Bindings > AddOns > GuildLedger")
 	print("  /gl help lists every command.")
 end
 
@@ -49,6 +50,8 @@ function Welcome.Init()
 				if not GL.Setup.NeedsRun() and not GL.Window.IsShown() then
 					GL.Window.Toggle()
 				end
+				-- Glow the buttons until the player opens the window.
+				GL.Launcher.StartPulse()
 			end
 		end)
 	end)

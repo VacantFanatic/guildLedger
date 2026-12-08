@@ -18,6 +18,9 @@ globals = {
 	"GuildLedger_OnAddonCompartmentEnter",
 	"GuildLedger_OnAddonCompartmentLeave",
 	"UISpecialFrames",
+	"BINDING_HEADER_GUILDLEDGER",
+	"BINDING_NAME_GUILDLEDGER_TOGGLE",
+	"GuildLedger_ToggleWindow",
 }
 read_globals = {
 	"AddonCompartmentFrame",

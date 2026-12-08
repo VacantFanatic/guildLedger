@@ -1,0 +1,92 @@
+name: Release PR
+
+# Keeps one open pull request, "Release vX.Y.Z", whenever main has unreleased
+# changelog entries. The PR holds the new version number, the .toc bump and
+# the changelog moved under a dated heading. Merging it starts release.yml.
+#
+# Pull requests opened with the default GITHUB_TOKEN do not start other
+# workflows, so CI would not run on the release PR. Add a RELEASE_TOKEN secret
+# (a fine-grained token with contents and pull requests write access) to
+# fix that; the default token is used when it is missing.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+  BRANCH: release/next
+
+jobs:
+  release-pr:
+    name: Open or update the release PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Work out the next version
+        id: plan
+        run: |
+          node scripts/release.js plan > plan.json
+          cat plan.json
+          echo "release=$(node -p "require('./plan.json').release")" >> "$GITHUB_OUTPUT"
+      - name: Close a stale release PR
+        if: steps.plan.outputs.release == 'false'
+        run: |
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr close "$number" --delete-branch --comment "Nothing is left under Unreleased in CHANGELOG.md, so there is nothing to release."
+          fi
+      - name: Prepare the release branch
+        if: steps.plan.outputs.release == 'true'
+        id: prepare
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          node scripts/release.js write > /dev/null
+          version=$(node -p "require('./plan.json').next")
+          level=$(node -p "require('./plan.json').level")
+          node scripts/release.js notes "$version" > notes.md
+          git add GuildLedger/GuildLedger.toc CHANGELOG.md
+          git commit -m "Release v$version"
+          git push --force origin "$BRANCH"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "level=$level" >> "$GITHUB_OUTPUT"
+      - name: Open or update the pull request
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+          LEVEL: ${{ steps.prepare.outputs.level }}
+        run: |
+          {
+            echo "Merging this pull request publishes **v$VERSION** (a $LEVEL release)."
+            echo
+            echo "It sets \`## Version:\` in the .toc and moves the Unreleased notes under"
+            echo "a dated heading in CHANGELOG.md. Edit the notes on \`main\` first if they"
+            echo "need work: this branch is rebuilt from \`main\` on every push."
+            echo
+            echo "## Release notes"
+            echo
+            cat notes.md
+          } > body.md
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "Release v$VERSION" --body-file body.md
+          else
+            gh pr create --head "$BRANCH" --base main --title "Release v$VERSION" --body-file body.md
+          fi

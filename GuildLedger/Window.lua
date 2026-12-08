@@ -274,6 +274,7 @@ function Window.OpenTab(key)
 	if not frame:IsShown() then
 		frame:Show()
 	end
+	GL.Launcher.StopPulse()
 	Window.Refresh()
 end
 
@@ -289,6 +290,7 @@ function Window.Toggle()
 		frame:Hide()
 	else
 		frame:Show()
+		GL.Launcher.StopPulse()
 		Window.Refresh()
 	end
 end

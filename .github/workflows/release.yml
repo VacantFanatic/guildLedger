@@ -1,0 +1,72 @@
+name: Release
+
+# Runs when the release PR (branch release/next, made by release-pr.yml) is
+# merged into main. It checks the version, then creates the tag and a GitHub
+# release with the zip attached. The new tag reaches CurseForge through the
+# repository webhook, which fires for any tag push.
+#
+# Tags made with the default GITHUB_TOKEN do not start release-check.yml, so
+# the same checks run here before the tag is created.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is this the release PR?
+        id: gate
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.head.ref == "release/next")] | length')
+          version=$(sed -n 's/^## Version: *//p' GuildLedger/GuildLedger.toc | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$count" = "0" ]; then
+            echo "Not a release PR merge; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Changelog has this version
+        if: steps.gate.outputs.release == 'true'
+        run: |
+          grep -q "^## \[${{ steps.gate.outputs.version }}\]" CHANGELOG.md \
+            || { echo "::error::CHANGELOG.md has no section for ${{ steps.gate.outputs.version }}"; exit 1; }
+      - name: Art files exist
+        if: steps.gate.outputs.release == 'true'
+        run: node scripts/media.js
+      - name: Build the zip and the notes
+        if: steps.gate.outputs.release == 'true'
+        run: |
+          ./package.sh
+          node scripts/release.js notes "${{ steps.gate.outputs.version }}" > notes.md
+      - name: Create the release
+        if: steps.gate.outputs.release == 'true'
+        run: |
+          version="${{ steps.gate.outputs.version }}"
+          gh release create "v$version" "GuildLedger-$version.zip" \
+            --target "$GITHUB_SHA" \
+            --title "v$version" \
+            --notes-file notes.md

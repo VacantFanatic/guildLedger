@@ -14,6 +14,8 @@ local mini
 local menu
 local catcher
 local compartment = false
+local pulseFrame
+local pulseTime = 0
 
 local function cfg()
 	return GL.db.launcher
@@ -159,6 +161,67 @@ function Launcher.SetAttention(on)
 end
 
 ------------------------------------------------------------------------
+-- First-run highlight: both buttons glow until the window has been opened.
+------------------------------------------------------------------------
+
+local function addGlow(owner, size)
+	local glow = owner:CreateTexture(nil, "OVERLAY")
+	glow:SetSize(size, size)
+	glow:SetPoint("CENTER")
+	glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+	glow:SetBlendMode("ADD")
+	glow:Hide()
+	owner.glow = glow
+end
+
+local function setGlow(on)
+	for _, owner in ipairs({ button, mini }) do
+		if owner and owner.glow then
+			owner.glow:SetShown(on)
+			owner.glow:SetAlpha(on and 0.8 or 0)
+		end
+	end
+end
+
+local function pulseStep(_, elapsed)
+	pulseTime = pulseTime + elapsed
+	local alpha = 0.55 + 0.35 * math.sin(pulseTime * 3)
+	for _, owner in ipairs({ button, mini }) do
+		if owner and owner.glow then
+			owner.glow:SetAlpha(alpha)
+		end
+	end
+end
+
+function Launcher.IsPulsing()
+	return GL.db.welcome ~= nil and GL.db.welcome.pulse == true
+end
+
+function Launcher.StartPulse()
+	GL.db.welcome = GL.db.welcome or {}
+	GL.db.welcome.pulse = true
+	pulseFrame = pulseFrame or CreateFrame("Frame")
+	Launcher.frame = pulseFrame
+	setGlow(true)
+	if GL.db.settings and GL.db.settings.reduceMotion then
+		pulseFrame:SetScript("OnUpdate", nil)
+	else
+		pulseFrame:SetScript("OnUpdate", pulseStep)
+	end
+end
+
+function Launcher.StopPulse()
+	if not Launcher.IsPulsing() then
+		return
+	end
+	GL.db.welcome.pulse = false
+	if pulseFrame then
+		pulseFrame:SetScript("OnUpdate", nil)
+	end
+	setGlow(false)
+end
+
+------------------------------------------------------------------------
 -- Minimap button: rides the edge of the minimap, drag to move it around.
 ------------------------------------------------------------------------
 
@@ -235,6 +298,7 @@ local function initMinimap()
 	mini.dot:SetPoint("TOPRIGHT", 1, 1)
 	mini.dot:SetTexture("Interface\\COMMON\\Indicator-Red")
 	mini.dot:Hide()
+	addGlow(mini, MINI_SIZE + 14)
 
 	mini:SetScript("OnDragStart", function(self)
 		closeMenu()
@@ -322,6 +386,7 @@ function Launcher.Init()
 	button.dot:SetPoint("TOPRIGHT", 3, 3)
 	button.dot:SetTexture("Interface\\COMMON\\Indicator-Red")
 	button.dot:Hide()
+	addGlow(button, SIZE + 22)
 
 	button:SetScript("OnDragStart", function(self)
 		if cfg().locked or InCombatLockdown() then
@@ -355,11 +420,21 @@ function Launcher.Init()
 	Launcher.button = button
 
 	initMinimap()
+	if Launcher.IsPulsing() then
+		Launcher.StartPulse()
+	end
 	local late = CreateFrame("Frame")
 	late:RegisterEvent("PLAYER_ENTERING_WORLD")
 	late:SetScript("OnEvent", function()
 		C_Timer.After(2, Launcher.EnsureCompartment)
 	end)
+end
+
+-- Key binding (Bindings.xml calls this).
+BINDING_HEADER_GUILDLEDGER = "GuildLedger"
+BINDING_NAME_GUILDLEDGER_TOGGLE = "Toggle GuildLedger"
+function GuildLedger_ToggleWindow()
+	GL.Window.Toggle()
 end
 
 -- The game's addon menu entry (named in the .toc): a click opens or closes

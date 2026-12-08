@@ -3,7 +3,7 @@
   "private": true,
   "description": "Test runner for the GuildLedger addon (Lua tests run on fengari)",
   "scripts": {
-    "test": "node tests/run.js tests/smoke.lua",
+    "test": "node tests/run.js tests/smoke.lua && node --test tests/release.test.js",
     "format": "stylua --check .",
     "check": "npm run format && npm test"
   },
