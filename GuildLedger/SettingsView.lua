@@ -59,6 +59,7 @@ local function paint()
 
 	local launcher = GL.db.launcher
 	setToggle(ui.toggles.shown, not launcher.hidden)
+	setToggle(ui.toggles.minimap, not launcher.minimapHidden)
 	setToggle(ui.toggles.locked, launcher.locked)
 	setToggle(ui.toggles.perms, GL.Permissions.Enabled())
 	ui.buttons.rank:SetText(
@@ -353,7 +354,10 @@ local function buildWindows()
 end
 
 local function buildFloating()
-	heading("Floating button", "The small button that opens GuildLedger.")
+	heading(
+		"Floating button",
+		"The buttons that open GuildLedger: floating and minimap."
+	)
 	buttons({
 		{
 			key = "shown",
@@ -362,6 +366,16 @@ local function buildFloating()
 			toggle = true,
 			onClick = function()
 				GL.Launcher.ToggleHidden()
+				paint()
+			end,
+		},
+		{
+			key = "minimap",
+			text = "Minimap",
+			width = 100,
+			toggle = true,
+			onClick = function()
+				GL.Launcher.ToggleMinimap()
 				paint()
 			end,
 		},

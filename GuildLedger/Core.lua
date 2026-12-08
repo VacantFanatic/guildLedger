@@ -160,6 +160,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Goals.Init()
 	GL.Watch.Init()
 	GL.Loot.Init()
+	GL.Welcome.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

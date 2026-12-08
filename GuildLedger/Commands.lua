@@ -41,6 +41,14 @@ Commands.Register("button", "show or hide the floating button", function()
 	GL.Launcher.ToggleHidden()
 end)
 
+Commands.Register("minimap", "show or hide the minimap button", function()
+	GL.Launcher.ToggleMinimap()
+end)
+
+Commands.Register("welcome", "show how to open the window", function()
+	GL.Welcome.Show()
+end)
+
 Commands.Register("lock", "lock or unlock dragging the button", function()
 	GL.Launcher.SetLocked(not GL.db.launcher.locked)
 end)

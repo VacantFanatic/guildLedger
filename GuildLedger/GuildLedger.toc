@@ -49,6 +49,7 @@ Absences.lua
 Announce.lua
 Review.lua
 Launcher.lua
+Welcome.lua
 RosterView.lua
 AltsView.lua
 LogView.lua

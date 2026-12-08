@@ -135,6 +135,19 @@ function CreateFrame(_, name, parent)
 end
 
 UIParent = CreateFrame("Frame", "UIParent")
+Minimap = CreateFrame("Frame", "Minimap")
+Minimap.GetCenter = function()
+	return 500, 500
+end
+Minimap.GetWidth = function()
+	return 140
+end
+AddonCompartmentFrame = {
+	registeredAddons = {},
+	RegisterAddon = function(self, info)
+		self.registeredAddons[#self.registeredAddons + 1] = info
+	end,
+}
 UISpecialFrames = {}
 tinsert = table.insert
 GameTooltip = setmetatable({}, {
@@ -287,6 +300,7 @@ for _, f in ipairs({
 	"Announce.lua",
 	"Review.lua",
 	"Launcher.lua",
+	"Welcome.lua",
 	"RosterView.lua",
 	"AltsView.lua",
 	"LogView.lua",
@@ -4102,6 +4116,8 @@ RunArea("inside")
 RunArea("helper")
 
 RunArea("command")
+
+RunArea("welcome")
 
 RunArea("permission")
 

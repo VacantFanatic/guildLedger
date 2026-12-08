@@ -46,7 +46,8 @@ Horde (default), Pixel, Dark, High contrast and Slate.
 
 ### Commands
 
-Type `/gl` to open the window, or click the floating button.
+Type `/gl` to open the window, or click the floating button or the book
+button on the minimap. `/gl welcome` repeats how to open it.
 `/gl bank`, `/gl market`, `/gl loot` and `/gl crafting` open those tabs.
 
 ### Notes
