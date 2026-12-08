@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-08
+
+### Added
+
+- CurseForge packaging: the changelog is now this file, and the project ID is set in the .toc.
+
 ## [0.28.0] - 2026-12-07
 
 ### Added
@@ -207,5 +213,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.1...HEAD
+[0.28.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/VacantFanatic/guildLedger/releases/tag/v0.28.0
