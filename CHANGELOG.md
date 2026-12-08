@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A one-time welcome in chat after login that says how to open GuildLedger (`/gl`, the floating button, the game's addon menu). Players who already had the addon see it once too, and `/gl welcome` shows it again.
+
 ## [0.30.0] - 2026-12-08
 
 ### Added

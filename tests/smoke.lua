@@ -287,6 +287,7 @@ for _, f in ipairs({
 	"Announce.lua",
 	"Review.lua",
 	"Launcher.lua",
+	"Welcome.lua",
 	"RosterView.lua",
 	"AltsView.lua",
 	"LogView.lua",
@@ -4102,6 +4103,8 @@ RunArea("inside")
 RunArea("helper")
 
 RunArea("command")
+
+RunArea("welcome")
 
 RunArea("permission")
 
