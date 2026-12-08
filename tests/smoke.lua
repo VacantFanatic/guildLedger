@@ -1914,8 +1914,8 @@ check(
 
 -- reading events back
 newCalendar()
-put("Later", T0 + 86400)
 put("Soon", T0 + 7200)
+put("Later", T0 + 86400)
 put("Just started", T0 - 1800)
 put("Long over", T0 - 7200)
 put("Far away", T0 + 31 * 86400)
