@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?" (issue 12).
+- The sign-ups panel no longer stays open beside the Raids tab (or any other tab) after you switch tabs. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
+- Choosing the answer you already have now says so instead of reporting that the game did not accept it.
+- Refresh in the sign-ups panel loads the event again if the first load failed, so the answer buttons work again. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
 
 ## [0.31.0] - 2026-12-08
 

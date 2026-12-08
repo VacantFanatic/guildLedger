@@ -120,11 +120,18 @@ local function visibleKey(key)
 	return DEFAULT_TAB
 end
 
+local shownTab
+
 local function selectTab(key)
 	key = visibleKey(key)
 	if not panels[key] then
 		key = DEFAULT_TAB
 	end
+	-- a sidecar belongs to the tab that opened it
+	if shownTab and shownTab ~= key then
+		UI.CloseSidecar()
+	end
+	shownTab = key
 	local group = tabByKey(key).group
 	for _, tab in ipairs(TABS) do
 		local panel = panels[tab.key]
