@@ -285,6 +285,7 @@ for _, f in ipairs({
 	"Roles.lua",
 	"History.lua",
 	"Activity.lua",
+	"HistorySync.lua",
 	"Attendance.lua",
 	"Polls.lua",
 	"Permissions.lua",
@@ -4173,6 +4174,8 @@ RunArea("extras")
 RunArea("settingsux")
 
 RunArea("comm")
+
+RunArea("historysync")
 
 RunArea("craft")
 

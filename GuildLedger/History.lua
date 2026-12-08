@@ -43,6 +43,74 @@ function History.Record(list, now)
 	return day
 end
 
+local MAX_COUNT = 99999
+
+local function validCount(v)
+	return type(v) == "number"
+		and v == math.floor(v)
+		and v >= 0
+		and v <= MAX_COUNT
+end
+
+-- Every day we hold, oldest first.
+function History.Keys()
+	local out = {}
+	for i, k in ipairs(store().order) do
+		out[i] = k
+	end
+	return out
+end
+
+-- Merges days shared by another client ({ ["YYYY-MM-DD"] = {total, online,
+-- inactive} }). A day we lack is added; for a day we hold, our own total and
+-- inactive count stay and the larger online count wins, so merging is safe to
+-- repeat and order-free. Days outside the kept window and bad values are
+-- ignored. Returns how many days changed.
+function History.Merge(days, now)
+	if type(days) ~= "table" then
+		return 0
+	end
+	now = now or time()
+	local oldest, newest =
+		dayKey(now - History.DAYS_KEPT * DAY), dayKey(now + DAY)
+	local db = store()
+	local changed, added = 0, false
+	for key, v in pairs(days) do
+		if
+			type(key) == "string"
+			and key:match("^%d%d%d%d%-%d%d%-%d%d$")
+			and key >= oldest
+			and key <= newest
+			and type(v) == "table"
+			and validCount(v.total)
+			and validCount(v.online)
+			and validCount(v.inactive)
+		then
+			local have = db.days[key]
+			if not have then
+				db.days[key] = {
+					total = v.total,
+					online = v.online,
+					inactive = v.inactive,
+				}
+				db.order[#db.order + 1] = key
+				added = true
+				changed = changed + 1
+			elseif v.online > have.online then
+				have.online = v.online
+				changed = changed + 1
+			end
+		end
+	end
+	if added then
+		table.sort(db.order)
+		while #db.order > History.DAYS_KEPT do
+			db.days[table.remove(db.order, 1)] = nil
+		end
+	end
+	return changed
+end
+
 -- The last n days ending today, oldest first. A day with no snapshot is nil.
 function History.Series(field, n, now)
 	now = now or time()

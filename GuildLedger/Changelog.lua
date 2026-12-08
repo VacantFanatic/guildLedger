@@ -84,6 +84,117 @@ function Changelog.Add(kind, guid, name, from, to, now)
 	end
 end
 
+-- Only these kinds are shared with other clients. Notes, officer notes,
+-- level-ups and renames stay on this client.
+Changelog.SHARED_KINDS = {
+	joined = true,
+	left = true,
+	rejoined = true,
+	promoted = true,
+	demoted = true,
+}
+local MAX_AGE = 400 * 86400
+local DAY = 86400
+
+-- The entries that may be shared, oldest first.
+function Changelog.Shareable()
+	local out = {}
+	for _, e in ipairs(log().entries) do
+		if Changelog.SHARED_KINDS[e.kind] then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+local function cleanText(v, min)
+	if v == nil or v == "" then
+		return min == 0 and "" or nil
+	end
+	if
+		type(v) ~= "string"
+		or #v < (min or 0)
+		or #v > MAX_TEXT
+		or v:find("%c")
+	then
+		return nil
+	end
+	return v
+end
+
+local function cleanEntry(e, now)
+	if type(e) ~= "table" or not Changelog.SHARED_KINDS[e.kind] then
+		return nil
+	end
+	local guid, name = cleanText(e.guid, 1), cleanText(e.name, 1)
+	local from, to = cleanText(e.from, 0), cleanText(e.to, 0)
+	if
+		type(e.t) ~= "number"
+		or e.t ~= math.floor(e.t)
+		or e.t < now - MAX_AGE
+		or e.t > now + DAY
+		or not (guid and name and from and to)
+		or not guid:match("^[%w%-]+$")
+	then
+		return nil
+	end
+	return {
+		t = e.t,
+		kind = e.kind,
+		guid = guid,
+		name = name,
+		from = from ~= "" and from or nil,
+		to = to ~= "" and to or nil,
+	}
+end
+
+-- Adds entries shared by another client. An entry we already hold (same
+-- time, kind and member) is skipped, so merging twice adds nothing. Merged
+-- entries are filed by time and do not count as unseen. Returns how many
+-- were added.
+function Changelog.Merge(entries, now)
+	if type(entries) ~= "table" then
+		return 0
+	end
+	now = now or time()
+	local l = log()
+	local have = {}
+	for _, e in ipairs(l.entries) do
+		have[e.t .. e.kind .. tostring(e.guid)] = true
+	end
+	local added = 0
+	for _, raw in ipairs(entries) do
+		local e = cleanEntry(raw, now)
+		local id = e and e.t .. e.kind .. e.guid
+		local first = l.entries[1]
+		local full = #l.entries >= Changelog.CAP
+			and first
+			and e
+			and e.t < first.t
+		if e and not have[id] and not full then
+			have[id] = true
+			l.seq = l.seq + 1
+			l.seen = l.seen + 1
+			e.id = l.seq
+			l.entries[#l.entries + 1] = e
+			added = added + 1
+		end
+	end
+	if added > 0 then
+		table.sort(l.entries, function(a, b)
+			if a.t ~= b.t then
+				return a.t < b.t
+			end
+			return a.id < b.id
+		end)
+		while #l.entries > Changelog.CAP do
+			table.remove(l.entries, 1)
+		end
+		fire()
+	end
+	return added
+end
+
 function Changelog.Unseen()
 	local l = log()
 	return math.max(0, l.seq - l.seen)
