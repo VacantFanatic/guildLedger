@@ -24,6 +24,11 @@ local TEXT = {
 		first = "Item ID or item link",
 		button = "Add to watchlist",
 	},
+	wish = {
+		title = "Wish for an item",
+		first = "Item ID or item link",
+		button = "Add to my wishlist",
+	},
 	request = {
 		title = "Ask the bank",
 		first = "What do you need?",
@@ -46,6 +51,8 @@ function BankForm.Submit()
 	local first = ui.first:GetText()
 	if state.kind == "watch" then
 		return BankForm.SubmitWatch(first)
+	elseif state.kind == "wish" then
+		return BankForm.SubmitWish(first)
 	end
 	local copper = math.floor((tonumber(ui.second:GetText()) or 0) * 10000)
 	local made
@@ -73,6 +80,17 @@ function BankForm.SubmitWatch(text)
 	if not GL.Watch.Add(text) then
 		local why =
 			"Enter an item ID or paste an item link. The list holds 100."
+		show(why)
+		return nil, why
+	end
+	frame:Hide()
+	return true
+end
+
+-- Adds an item to my own wishlist from an ID or a pasted link.
+function BankForm.SubmitWish(text)
+	if not GL.Loot.WishAdd(text) then
+		local why = "Enter an item ID or paste an item link. A list holds 20."
 		show(why)
 		return nil, why
 	end

@@ -839,6 +839,7 @@ local ECONOMY_CALLS = {
 	"GetNumGuildBankTransactions",
 	"GetGuildBankTransaction",
 	"GetGuildBankItemLink",
+	"GetGuildBankItemInfo",
 }
 
 function Probe.RunV6()

@@ -101,6 +101,14 @@ check(
 prices[7910] = nil
 check(#M.BankItems() == 1, "an unpriced item is left out")
 
+-- a client without GetGuildBankItemInfo still reads the links (one each)
+GetGuildBankItemInfo = nil
+db.bank.itemTabs = nil
+check(
+	B.CaptureItems(500) > 0 and next(B.ItemTotals()) ~= nil,
+	"the scan works without a stack count call"
+)
+
 GetNumGuildBankTabs = saved.GetNumGuildBankTabs
 GetGuildBankItemLink = saved.GetGuildBankItemLink
 GetGuildBankItemInfo = saved.GetGuildBankItemInfo

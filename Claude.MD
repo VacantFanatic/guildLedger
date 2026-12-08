@@ -242,3 +242,17 @@ the banner medallion).
 ## Releasing (CurseForge packaging)
 
 See docs/RELEASING.md. CHANGELOG.md follows Keep a Changelog (Unreleased at the top; add every user-visible change there, and move it under a dated version heading when releasing); `.pkgmeta` ships it as the CurseForge changelog and release-check.yml requires a section for the tag. Project ID 1859967 is in the .toc. `.pkgmeta` (repo root) lifts GuildLedger/GuildLedger to the zip root and ignores tooling, so CurseForge's tag-triggered packager works with our subfolder layout (tested locally with BigWigsMods release.sh -d -z). Tag = .toc version (v0.28.0); `release-check.yml` enforces it. The webhook and X-Curse-Project-ID need the owner's CurseForge token and project ID.
+
+## Loot history and wishlists (0.29.0)
+
+`Loot.lua`: `CHAT_MSG_LOOT` lines are read with `Loot.Parse` (patterns built from
+the game's `LOOT_ITEM*` globals; stack forms are tried first), quality comes
+from the link colour (`Loot.Quality`), and `Loot.Record` keeps guild members'
+items at `Loot.MinQuality()` (default 3, rare) or better; the same drop seen
+twice in a minute is one entry. History is local (500 entries, 90 days), not
+shared: every raider would send the same line. Wishlists are `L` messages
+(`at`, "id,id,..."), up to 20 items, accepted only from the sender's own guid,
+newest `at` wins. `LootView.lua` is the Loot tab (Events menu): History and
+Wishlists views; the wish form is `BankForm` kind `wish`. Forever has no global
+`GetItemInfo`/`GetItemCount` (only `C_Item.*`); the guild bank calls all exist
+except `GetGuildBankItemInfo`, which is unconfirmed (the scan works without it).

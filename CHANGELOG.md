@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-08
+
+### Added
+
+- Loot tab (Events menu, `/gl loot`): drops from guild members in your group, newest first, with a search box. Items of rare quality or better are kept for 90 days on this machine.
+- Wishlists: each member keeps a list of up to 20 wanted items, shared with the guild. A drop shows who wanted it, and a second view lists every wished-for item by how many members want it.
+
+### Fixed
+
+- The guild bank item scan no longer errors on clients without `GetGuildBankItemInfo`; it counts each stack as one item instead.
+- `/glprobe6` now also checks `GetGuildBankItemInfo`.
+
 ## [0.28.2] - 2026-12-08
 
 ### Changed
@@ -219,7 +231,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.2...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.2...v0.29.0
 [0.28.2]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.1...v0.28.2
 [0.28.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/VacantFanatic/guildLedger/releases/tag/v0.28.0

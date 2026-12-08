@@ -93,6 +93,10 @@ Commands.Register("market", "open the market tab", function()
 	GL.Window.OpenTab("market")
 end)
 
+Commands.Register("loot", "open the loot tab", function()
+	GL.Window.OpenTab("loot")
+end)
+
 Commands.Register("bank", "open the bank and gold tab", function()
 	GL.Window.OpenTab("bank")
 end)

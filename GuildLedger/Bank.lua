@@ -311,8 +311,12 @@ function Bank.CaptureItems(at)
 			local link = GetGuildBankItemLink(tab, slot)
 			local id = itemId(link)
 			if id then
-				local _, count = GetGuildBankItemInfo(tab, slot)
-				found[id] = (found[id] or 0) + (tonumber(count) or 1)
+				local count = 1
+				if GetGuildBankItemInfo then
+					local ok, _, n = pcall(GetGuildBankItemInfo, tab, slot)
+					count = ok and tonumber(n) or 1
+				end
+				found[id] = (found[id] or 0) + count
 				b.itemNames[id] = link:match("%[(.-)%]") or b.itemNames[id]
 				read = read + 1
 			end
