@@ -129,7 +129,7 @@ function Settings.Apply()
 	Settings.ApplyOpacity()
 end
 
-Settings.MIN_OPACITY = 0.4
+Settings.MIN_OPACITY = 0.15
 
 -- The window ground's opacity; text and borders stay solid.
 function Settings.Opacity()
@@ -143,7 +143,7 @@ function Settings.ApplyOpacity()
 	end
 end
 
--- 40% to 100% in 5% steps.
+-- 15% to 100% in 5% steps.
 function Settings.SetOpacity(value)
 	value = tonumber(value) or 1
 	value = math.max(Settings.MIN_OPACITY, math.min(1, value))

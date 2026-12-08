@@ -222,7 +222,7 @@ local function sliderRow(label, key, scaleKey)
 	y = y - ROW
 end
 
--- Window opacity: 40% to 100%.
+-- Window opacity: 15% to 100%.
 local function opacityRow()
 	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	fs:SetPoint("TOPLEFT", 16, y - 4)
