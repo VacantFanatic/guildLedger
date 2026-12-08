@@ -23,5 +23,13 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match ## Version: $toc"
             exit 1
           fi
+      - name: Changelog has this version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          base="${tag%%-*}"
+          if ! grep -q "^## \[$base\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $base"
+            exit 1
+          fi
       - name: Art files exist
         run: node scripts/media.js

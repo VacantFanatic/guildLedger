@@ -241,4 +241,4 @@ the banner medallion).
 
 ## Releasing (CurseForge packaging)
 
-See docs/RELEASING.md. `.pkgmeta` (repo root) lifts GuildLedger/GuildLedger to the zip root and ignores tooling, so CurseForge's tag-triggered packager works with our subfolder layout (tested locally with BigWigsMods release.sh -d -z). Tag = .toc version (v0.28.0); `release-check.yml` enforces it. The webhook and X-Curse-Project-ID need the owner's CurseForge token and project ID.
+See docs/RELEASING.md. CHANGELOG.md follows Keep a Changelog (Unreleased at the top; add every user-visible change there, and move it under a dated version heading when releasing); `.pkgmeta` ships it as the CurseForge changelog and release-check.yml requires a section for the tag. Project ID 1859967 is in the .toc. `.pkgmeta` (repo root) lifts GuildLedger/GuildLedger to the zip root and ignores tooling, so CurseForge's tag-triggered packager works with our subfolder layout (tested locally with BigWigsMods release.sh -d -z). Tag = .toc version (v0.28.0); `release-check.yml` enforces it. The webhook and X-Curse-Project-ID need the owner's CurseForge token and project ID.

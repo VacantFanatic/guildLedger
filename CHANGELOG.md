@@ -1,0 +1,211 @@
+# Changelog
+
+All notable changes to GuildLedger are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.28.0] - 2026-12-07
+
+### Added
+
+- Pixel look: the Horde palette with pixel-art window dressing (spike crown, corner brackets, crest and war banner).
+
+## [0.27.1] - 2026-12-07
+
+### Changed
+
+- The Horde look now uses the Gemini-made art for the banner, corner brackets and spike crown.
+
+## [0.27.0] - 2026-12-07
+
+### Added
+
+- Horde look, the default for new installs: forge iron and blood red palette, iron spike crown, spiked sigil beside the title, corner brackets and a war banner at the foot of the left menu.
+
+## [0.26.0] - 2026-12-07
+
+### Added
+
+- Trade-skill links to view a guildmate's recipes, recipe filters, shared reagent lists and a pill showing how many guildmates run the addon.
+
+### Fixed
+
+- Whispering a crafter no longer gets blocked on Forever; the name is a clickable link instead.
+
+## [0.25.0] - 2026-12-07
+
+### Added
+
+- Bank items worth selling, ranked by auction value.
+- A shared watchlist that officers manage for the whole guild.
+- A 400x400 addon icon.
+
+## [0.24.0] - 2026-12-07
+
+### Changed
+
+- Market has its own tab in the Economy menu, with filters for profession, profit, crafter availability, price band and sort.
+
+## [0.23.0] - 2026-12-07
+
+### Added
+
+- Market view of craftable items priced from Auctionator.
+
+## [0.22.0] - 2026-12-07
+
+### Added
+
+- Bank goals set by officers and member requests for gold or items, with a request form.
+
+## [0.21.0] - 2026-12-07
+
+### Added
+
+- Bank & gold tab: balance, money and item logs, and top contributors.
+
+## [0.20.0] - 2026-12-07
+
+### Changed
+
+- Crafting is browsed by profession chips instead of a coverage view.
+
+## [0.19.0] - 2026-12-07
+
+### Added
+
+- Craft requests: ask, claim, finish and cancel, synced between guild members.
+
+## [0.18.0] - 2026-12-07
+
+### Added
+
+- Crafting tab with recipe scanning and guild-wide recipe sharing.
+
+## [0.17.1] - 2026-12-07
+
+### Fixed
+
+- Vendor prices now use the C_Item API.
+
+## [0.17.0] - 2026-12-07
+
+### Added
+
+- Guild communication channel shared by the economy tabs and Auctionator price support.
+
+## [0.16.1] - 2026-12-07
+
+### Changed
+
+- Settings window polish: sections, descriptions, On/Off toggles and tooltips.
+
+## [0.16.0] - 2026-12-07
+
+### Added
+
+- Window fades, a performance probe and colour looks.
+
+## [0.15.0] - 2026-12-07
+
+### Added
+
+- Window opacity, Shift-to-move, a `/gl report` command and a first-run setup.
+
+## [0.14.15] - 2026-12-07
+
+### Changed
+
+- Split the four oversized UI builders into smaller functions.
+
+## [0.14.12] - 2026-12-07
+
+### Added
+
+- Addon compartment entry in the game's addon menu.
+
+### Fixed
+
+- Excavation Site now uses the in-game dungeon name.
+
+## [0.14.11] - 2026-12-07
+
+### Changed
+
+- Reworded the event announcement text.
+
+## [0.14.10] - 2026-12-07
+
+### Changed
+
+- New event dialog has wider number boxes and seeded group values.
+
+## [0.14.9] - 2026-12-07
+
+### Changed
+
+- The instance list shows level ranges and is sorted by level.
+
+## [0.14.8] - 2026-12-07
+
+### Added
+
+- The World of Warcraft: Forever dungeons in the event list.
+
+## [0.14.7] - 2026-12-07
+
+### Added
+
+- Promote and demote members from their profile.
+
+## [0.14.6] - 2026-12-07
+
+### Fixed
+
+- The New event button was hidden by a leftover open event.
+
+## [0.14.5] - 2026-12-06
+
+### Fixed
+
+- Changing an answer after answering an event.
+
+## [0.14.4] - 2026-12-05
+
+### Added
+
+- Live sign-up counts, window borders and a highlighted row for the open event.
+
+### Fixed
+
+- Event panel fixes.
+
+## [0.14.3] - 2026-12-05
+
+### Added
+
+- An Edit button for events.
+
+## [0.14.2] - 2026-12-05
+
+### Changed
+
+- Activity syncs automatically at login and every hour; the Sync now button is gone.
+
+## [0.14.1] - 2026-12-05
+
+### Added
+
+- Add to prospects from the roster menu, the game's player menus and `/gl prospect`.
+
+## [0.14.0] - 2026-12-05
+
+### Added
+
+- Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
+
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/VacantFanatic/guildLedger/releases/tag/v0.28.0
