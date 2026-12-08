@@ -58,6 +58,17 @@ function RunLayoutTests()
 
 	-- saved sizes
 	db.ui.sizes = nil
+	local win = UI.MakePanel("GuildLedgerBorderTest", 400, 300)
+	local edgesOnly = #win.border > 0
+	for _, t in ipairs(win.border) do
+		if t:GetWidth() == 0 and t:GetHeight() == 0 then
+			edgesOnly = false
+		end
+	end
+	check(
+		edgesOnly,
+		"the window border is edge strips, so the opacity setting shows through"
+	)
 	local f = UI.MakePanel("GuildLedgerLayoutTest", 400, 300)
 	check(f.grip ~= nil, "panels get a resize handle by default")
 	check(

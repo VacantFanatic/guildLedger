@@ -42,8 +42,8 @@ local panel = UI.MakePanel("GuildLedgerPolishTest", 200, 100)
 UI.OpenSidecar(panel)
 check(heard >= 1, "opening a docked panel tells the lists to repaint")
 check(
-	panel.border and #panel.border == 3,
-	"every window has its boundary rings"
+	panel.border and #panel.border == 12,
+	"every window has its boundary rings (three layers of four edge strips)"
 )
 panel:Hide()
 
