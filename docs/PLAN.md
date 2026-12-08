@@ -5,6 +5,7 @@
 A personal-use guild management addon for **WoW: Forever**, Blizzard's throwback ruleset on the modern client. Forever shares Mainline's UI architecture and most 12.1.x APIs. Midnight-era restrictions also apply: Secret Values, and limits on protected guild actions. The audience is one guild (the user's), so there's no multi-guild support and no public release polish. The goal is a tool that answers "who's in my guild, who's active, who's raiding, who needs attention" without spreadsheets.
 
 Research findings (sources below):
+
 - Existing addons: GRM (alts/mains, join + promo history, change log, export, guild-wide sync only between same versions), RosterForge (recruit tracker, rank permission viewer, ban list, audit log), Z-Guild Manager (events, signups, attendance, DKP, loot, polls, bank snapshots), GuildHQ (health analytics), GuildAssist, Forte Guild Tools (inactivity export), Athenaeum EPGP.
 - Gap: the all-in-one ones are new and unproven. GRM is the incumbent, but its author reports Midnight broke parts of roster data (missing fields, nil server names, faction inference by race workaround). A tool built for the new API from day one has room.
 - Risk: **Forever API specifics are not verified.** The `## Interface:` number is likely 16001 but unconfirmed, and exact roster/note API behavior must be checked in-game.
@@ -12,18 +13,17 @@ Research findings (sources below):
 ## Recommended feature set
 
 **MVP (v0.1)**
+
 1. **Roster view**: sortable and filterable table (name, class, level, rank, zone, last online, note, officer note). Online/offline toggle, class color, search.
 2. **Alt/main linking**: link characters under a main (stored locally, optionally mirrored to officer note via a `[main:Name]` tag when permitted). Roster can collapse alts under mains.
 3. **Activity and inactivity**: last-online tracking with snapshots, flag members inactive for 14/30/60 days, one-click export of the list.
 4. **Change log**: diff each roster scan: joins, leaves, kicks, promotions/demotions, level-ups, note changes, name changes.
 5. **Member profile panel**: join date, rank history, alts, free-text local notes, tags.
 
-**v0.2**
-6. **Recruitment tracker**: prospects with status (contacted, trial, accepted, declined), class/spec needs, notes.
-7. **Raid attendance**: record raid group rosters at start, compute attendance %, per-member history.
-8. **Roster composition**: role/class/spec breakdown of active raiders vs. targets (e.g. 2 tanks, 5 healers).
+**v0.2** 6. **Recruitment tracker**: prospects with status (contacted, trial, accepted, declined), class/spec needs, notes. 7. **Raid attendance**: record raid group rosters at start, compute attendance %, per-member history. 8. **Roster composition**: role/class/spec breakdown of active raiders vs. targets (e.g. 2 tanks, 5 healers).
 
 **Scheduler (dungeons and raids), added at your request.** Placed in v0.2 alongside attendance, since they feed each other (a scheduled event becomes the attendance record).
+
 - Create events with type (raid/dungeon), instance, date/time (local and server time shown), size, role needs, and description. One-click templates for recurring raid nights (e.g. "Tue/Thu 20:00 MC").
 - Sign-ups with Accept / Tentative / Decline and a role (tank/healer/DPS). Roster-fit meter vs. role needs; "who hasn't responded" list.
 - Reminders: chat/raid-warning/toast 24h, 1h and 10min before; optional guild-chat announcement from an officer.
@@ -31,17 +31,14 @@ Research findings (sources below):
 - **Calendar backend (needs a Phase 0 probe).** Intended path is the native calendar API: `C_Calendar.OpenCalendar` then wait for `CALENDAR_UPDATE_EVENT_LIST`; create with `C_Calendar.CreateGuildSignUpEvent` (or `CreateGuildAnnouncementEvent`), `EventSetTitle/Date/Time/Type`, then `AddEvent`; read with `GetNumGuildEvents`, `GetDayEvent`, `EventSignUp`. Two caveats found in research: `AddEvent` is marked restricted and may need a user click (hardware event), and docs disagree on `GetDayEvent` argument order, so confirm in-game.
 - **Bigger risk:** one addon author states the built-in Blizzard calendar was never ported to Classic Era and is switched off in WoW: Forever (unconfirmed by Blizzard). If so, `C_Calendar` is unusable. So the scheduler is built behind a small `ScheduleBackend` interface with two implementations: `NativeCalendar` (used if the probe finds a working `C_Calendar`) and `LocalScheduler` (own storage, own UI month/week view, shared with officers via addon messages; a "copy event text" button for pasting to Discord/guild chat). UI and sign-up logic are identical either way. Ultimate Calendar already fills this gap on Forever for general use, so if the native API is absent, consider integrating with it rather than rebuilding (check its API in the probe).
 
-**v0.3+ (only if wanted)**
-9. Guild bank log snapshots and gold/item contribution summary.
-10. Events/signups, officer polls.
-11. Loot history and wishlist (decide DKP vs. loot council vs. plain history later).
-12. Guild-wide data sync (AceComm) so officers share notes. Skipped for a personal tool unless officers want it.
+**v0.3+ (only if wanted)** 9. Guild bank log snapshots and gold/item contribution summary. 10. Events/signups, officer polls. 11. Loot history and wishlist (decide DKP vs. loot council vs. plain history later). 12. Guild-wide data sync (AceComm) so officers share notes. Skipped for a personal tool unless officers want it.
 
 **Explicit non-goals:** combat automation, auto-kicking/auto-inviting (protected actions, and against API-restriction intent), multi-guild management.
 
 ## Mockups (ASCII)
 
 ### 1. Roster (main window)
+
 ```
 ┌─ GuildLedger ───────────────────────────────────────────── [_][X] ┐
 │ [Roster] [Activity] [Log] [Recruits] [Raids]      🔍 search...    │
@@ -62,6 +59,7 @@ Research findings (sources below):
 ```
 
 ### 2. Member profile (side panel)
+
 ```
 ┌─ Vyssa ─ Level 60 Priest ───────────┐
 │ Rank: Raider  (since 2026-09-14)    │
@@ -80,6 +78,7 @@ Research findings (sources below):
 ```
 
 ### 3. Change log
+
 ```
 ┌─ Log ──────────────────────────── Filter: [All ▾] ┐
 │ 12-01 21:04  ▲ Elariel promoted Raider → Officer │
@@ -91,6 +90,7 @@ Research findings (sources below):
 ```
 
 ### 4. Recruitment board
+
 ```
 ┌ Prospects ────────────────────────────────────────────────┐
 │ Needs: Healer ×2, Tank ×1                                 │
@@ -103,6 +103,7 @@ Research findings (sources below):
 ```
 
 ### 5a. Scheduler
+
 ```
 ┌ Schedule ───────────────────── [Month] [Week] [List] ─ [+ New event] ┐
 │        ◀  December 2026  ▶        backend: Native calendar ✔          │
@@ -130,6 +131,7 @@ New event dialog
 ```
 
 ### 5. Raid attendance
+
 ```
 ┌ Attendance ─────────────── Last 8 raids ┐
 │ Name        ▌▌▌▌▌▌▌▌   %                │
@@ -155,6 +157,7 @@ New event dialog
 [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) is a TypeScript client for the **Battle.net web API**, with a `client.wowForever` namespace. It's not the in-game Lua API, and WoW addons can't make HTTP calls, so it can't live inside the addon. It fits as an **optional external companion**: a small Deno/TypeScript CLI (`tools/sync`, run by the user before logging in) that fetches data and writes a Lua file the addon loads.
 
 What the Forever endpoints give us (checked in the repo's docs, last verified 2026-12-01):
+
 - `guildRoster(slug)`: all members with name, surname, level, class, race, faction, rank number. Works even for characters under level 10. No last-online, no notes.
 - `characterProfile`, `characterEquipments`, statistics: item level (missing on some level 60s), gear, stats. Only for level 10+ after a logout, and 404 if the player disabled "Community Sites and Apps". `active_spec` is absent.
 - `guild`, `guildAchievements`, `guildActivity`: work, but achievements totals are absent and activity is empty so far.
@@ -162,6 +165,7 @@ What the Forever endpoints give us (checked in the repo's docs, last verified 20
 - Needs a Battle.net API client ID and secret (free, from develop.battle.net). Keep them in a `.env`, never committed.
 
 How it plugs in:
+
 - Tool writes `GuildLedger/Data/Import.lua` (a Lua table: roster snapshot with timestamps, item levels, gear score). The addon reads it on load and merges with in-game data. Fits the addon's `DataSource` pattern, so the addon works standalone without it.
 - Use for: cross-checking the in-game roster, item level/gear column on the roster and in raid composition, "who has not logged out at 10+ and is invisible to the web API" hints, and a second opinion on rank/level changes for the change log.
 - Does **not** replace in-game data: last-online, officer notes and live online status only exist in the game client.
@@ -181,6 +185,7 @@ Added to phasing: companion tool in v0.2 (after the MVP roster), because the MVP
 ## Open questions
 
 Resolved:
+
 1. **Memory files / vault:** live in the addon repo root (`Claude.MD` plus any extra memory MD files, each linked from `Claude.MD`).
 2. **Alt/main storage:** local now, behind an `AltStore` interface so officer-note write-back can be added later once the probe confirms note edits work.
 3. **Interface number:** user can't check now. TOC starts with `16001` (likely, unverified); the Phase 0 probe corrects it on first load.
