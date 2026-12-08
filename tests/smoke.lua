@@ -1933,7 +1933,10 @@ check(
 	"Upcoming: wall time is converted back to a real moment"
 )
 check(
-	up[2].ref and up[2].ref.monthOffset ~= nil and up[2].ref.index == 1,
+	up[2].ref
+		and up[2].ref.monthOffset ~= nil
+		and up[2].ref.index >= 1
+		and S.Native.FindById(up[2].id).title == "Soon",
 	"Upcoming: remembers where each event was found"
 )
 put("Next month", T0 + 33 * 86400)

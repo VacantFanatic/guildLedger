@@ -377,9 +377,9 @@ local function respond(kind)
 				return
 			end
 			if status == "saved" then
-				local mine = state.model and state.model.mine
+				local now = state.model and state.model.mine
 				state.message = "Answer saved: "
-					.. (mine and mine.statusText or "done")
+					.. (now and now.statusText or "done")
 			else
 				state.message =
 					"The game did not accept your new answer. Change it in the game calendar, then press Refresh."
