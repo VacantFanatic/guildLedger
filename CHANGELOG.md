@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Economy > Market: the empty message no longer shows twice, and the search box now has a "Search items" hint (other search boxes get a hint too).
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

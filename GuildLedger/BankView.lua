@@ -224,7 +224,7 @@ function BankView.Build(parent)
 			BankView.SetMode(MODES[i])
 		end
 	)
-	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search = UI.MakeEditBox(panel, 200, "Search")
 	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
 	ui.search:SetScript("OnTextChanged", function(self)
 		BankView.SetSearch(self:GetText())
