@@ -26,6 +26,9 @@ node scripts/fnsize.js 150
   list in `tests/smoke.lua`.
 - Interface strings go through `GL.L["English text"]`; a translation is a
   table registered with `GL.Locale.Register("deDE", { ... })`.
+- Add a line for every user-visible change under `## [Unreleased]` in
+  `CHANGELOG.md`. The next release version is worked out from it (see
+  `docs/RELEASING.md`); do not edit the version yourself.
 - Build a zip with `./package.sh` (named `GuildLedger-<version>.zip`).
 
 `Claude.MD` holds notes on how each feature works.

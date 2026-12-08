@@ -15,6 +15,19 @@ Guild toolkit for WoW: Forever: roster, events, polls, crafting, bank, market an
 Everything syncs between guild members who run it, and officer-only actions
 are checked against rank before anyone's changes are accepted.
 
+### Getting started
+
+Type `/gl` to open the window. You can also click the book button on the
+minimap or the floating book button, or use the game's addon menu if your
+client has one. A short message in chat explains this the first time you log
+in, and `/gl welcome` shows it again.
+
+Nothing there? The folder must be `AddOns/GuildLedger/GuildLedger.toc`, not
+one level deeper, and GuildLedger must be ticked on the character select
+AddOns screen (tick **Load out of date AddOns** if it is marked out of date).
+`/gl reset` and `/gl button` bring back a lost button. More help:
+https://github.com/VacantFanatic/guildLedger/blob/main/docs/TROUBLESHOOTING.md
+
 ### Guild
 
 - Roster with ranks, alts and a change log of joins, leaves and promotions.
