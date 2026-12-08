@@ -79,6 +79,22 @@ check(
 check(not Loot.SetMinQuality(9), "an odd minimum is refused")
 Loot.SetMinQuality(3)
 
+-- the setting
+check(Loot.QualityLabel(3) == "Rare or better", "a quality has a label")
+check(Loot.QualityLabel(4) == "Epic or better", "epic")
+check(Loot.QualityLabel(2) == "Uncommon or better", "uncommon")
+check(Loot.CycleMinQuality() and Loot.MinQuality() == 4, "cycling goes up")
+check(
+	Loot.CycleMinQuality() and Loot.MinQuality() == 2,
+	"and wraps to uncommon"
+)
+check(Loot.CycleMinQuality() and Loot.MinQuality() == 3, "then back to rare")
+ns.SettingsView.Open()
+check(
+	type(ns.SettingsView.GetUI().buttons.lootQuality) == "table",
+	"settings has a loot quality button"
+)
+
 -- listing
 local rows = Loot.Rows("", 1300)
 check(#rows == 4, "four entries are kept")

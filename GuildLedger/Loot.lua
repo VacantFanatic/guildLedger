@@ -118,6 +118,25 @@ function Loot.SetMinQuality(q)
 	return true
 end
 
+local LABELS = {
+	[0] = "Poor or better",
+	[1] = "Common or better",
+	[2] = "Uncommon or better",
+	[3] = "Rare or better",
+	[4] = "Epic or better",
+	[5] = "Legendary only",
+}
+
+function Loot.QualityLabel(q)
+	return LABELS[q] or LABELS[3]
+end
+
+-- Uncommon, rare, epic, then round again.
+function Loot.CycleMinQuality()
+	local q = Loot.MinQuality()
+	return Loot.SetMinQuality(q >= 4 and 2 or q + 1 < 2 and 2 or q + 1)
+end
+
 local function itemName(link)
 	return link:match("%[(.-)%]") or "an item"
 end

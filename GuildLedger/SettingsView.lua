@@ -52,6 +52,9 @@ local function paint()
 	setToggle(ui.toggles.share, s.shareRecipes ~= false)
 	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
 	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
+	ui.buttons.lootQuality:SetText(
+		"Record drops: " .. GL.Loot.QualityLabel(GL.Loot.MinQuality())
+	)
 
 	local launcher = GL.db.launcher
 	setToggle(ui.toggles.shown, not launcher.hidden)
@@ -421,6 +424,21 @@ local function buildCrafting()
 	})
 end
 
+local function buildLoot()
+	heading("Loot", "Which drops the Loot tab records.")
+	buttons({
+		{
+			key = "lootQuality",
+			width = 240,
+			tip = "Guild members' drops at or above this quality are kept for 90 days.",
+			onClick = function()
+				GL.Loot.CycleMinQuality()
+				paint()
+			end,
+		},
+	})
+end
+
 local function buildReminders()
 	heading(
 		"Schedule reminders",
@@ -596,6 +614,7 @@ local function build()
 	buildFloating()
 	buildPermissions()
 	buildCrafting()
+	buildLoot()
 	buildReminders()
 	buildAttendance()
 	buildRoleFit()
