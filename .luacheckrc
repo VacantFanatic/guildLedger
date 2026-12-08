@@ -20,6 +20,8 @@ globals = {
 	"UISpecialFrames",
 }
 read_globals = {
+	"AddonCompartmentFrame",
+	"Minimap",
 	"BackdropTemplateMixin",
 	"C_Calendar",
 	"C_GuildInfo",
