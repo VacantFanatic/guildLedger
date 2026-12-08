@@ -8,7 +8,7 @@ Version history lives in `CHANGELOG.md`. Background: issue #14 asked for an opti
 - The only outbound paths are `C_ChatInfo.SendAddonMessage` and `SendChatMessage` (`Comm.lua`, `Activity.lua`, `Polls.lua`). They reach other players in the game, in one chat channel, about 255 bytes at a time and throttled. They never reach an outside server.
 - Saved data lives in `GuildLedgerDB` (SavedVariables). The game writes that file on logout or `/reload`, not live, and addons cannot read or write other files.
 
-So a real external DB needs a program outside the game. The planned companion (`docs/PLAN.md`) would read `WTF/.../SavedVariables/GuildLedger.lua` and push it to an endpoint the user supplies. Hosting, auth and consent would belong to that tool, never to the addon. It is not built yet and is tracked separately from the in-game sync below.
+So a real external DB needs a program outside the game. A companion program would read `WTF/.../SavedVariables/GuildLedger.lua` and push it to an endpoint the user supplies. Hosting, auth and consent would belong to that tool, never to the addon. It is not built; the idea is tracked in issue #14, separately from the in-game sync below.
 
 ## What exists instead: guild history sync
 

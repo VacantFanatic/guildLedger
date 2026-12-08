@@ -152,29 +152,11 @@ New event dialog
 - **Code quality:** user preference is that all code passes a prettifier check. Use StyLua (`stylua.toml`) for Lua, plus `luacheck` for linting, run in CI/pre-commit.
 - **Memory file:** the user asked that any additional memory MD files be created in their vault and listed in `Claude.MD`. Decision: they live in the addon repo root.
 
-## Companion sync tool (from the Pinta365/blizzard_api repo you linked)
+## Companion sync tool (dropped)
 
-[Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) is a TypeScript client for the **Battle.net web API**, with a `client.wowForever` namespace. It's not the in-game Lua API, and WoW addons can't make HTTP calls, so it can't live inside the addon. It fits as an **optional external companion**: a small Deno/TypeScript CLI (`tools/sync`, run by the user before logging in) that fetches data and writes a Lua file the addon loads.
-
-What the Forever endpoints give us (checked in the repo's docs, last verified 2026-12-01):
-
-- `guildRoster(slug)`: all members with name, surname, level, class, race, faction, rank number. Works even for characters under level 10. No last-online, no notes.
-- `characterProfile`, `characterEquipments`, statistics: item level (missing on some level 60s), gear, stats. Only for level 10+ after a logout, and 404 if the player disabled "Community Sites and Apps". `active_spec` is absent.
-- `guild`, `guildAchievements`, `guildActivity`: work, but achievements totals are absent and activity is empty so far.
-- `auctionHouses` and commodities (possible later: price checks for consumables).
-- Needs a Battle.net API client ID and secret (free, from develop.battle.net). Keep them in a `.env`, never committed.
-
-How it plugs in:
-
-- Tool writes `GuildLedger/Data/Import.lua` (a Lua table: roster snapshot with timestamps, item levels, gear score). The addon reads it on load and merges with in-game data. Fits the addon's `DataSource` pattern, so the addon works standalone without it.
-- Use for: cross-checking the in-game roster, item level/gear column on the roster and in raid composition, "who has not logged out at 10+ and is invisible to the web API" hints, and a second opinion on rank/level changes for the change log.
-- Does **not** replace in-game data: last-online, officer notes and live online status only exist in the game client.
+A companion CLI that would import Battle.net web API data (item level, gear, roster cross-check) into `GuildLedger/Data/Import.lua` was considered and closed as **won't implement** (issue #23). The addon has no `Import.lua` reader and works purely from in-game data. Pushing history to an external DB is a separate idea tracked in issue #14.
 
 Data-model consequence: Forever is realmless, so the member key is **`Name-Surname`** (lowercase slug as in the web API), not name-realm. Guilds are keyed by slug plus ruleset.
-
-Tooling: the tool is TypeScript, so the "passes a prettifier check" preference applies to it too. Use `deno fmt` and `deno lint` for the TS tool, StyLua and luacheck for Lua.
-
-Added to phasing: companion tool in v0.2 (after the MVP roster), because the MVP works purely from in-game data.
 
 ## Verification
 
@@ -196,7 +178,6 @@ Still unverified (resolved by the probe): exact roster API behavior, `C_Calendar
 ## Sources
 
 - [CurseForge addon search results (RosterForge, Z-Guild Manager, GuildHQ, Forte Guild Tools, others)](https://www.curseforge.com/wow/addons/rosterforge)
-- [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) and its [WoW: Forever notes](https://blizzard.pinta.land/forever/)
 - [GRM on CurseForge](https://www.curseforge.com/wow/addons/guild-roster-manager)
 - [C_Calendar.CreateGuildSignUpEvent](https://warcraft.wiki.gg/wiki/API:C_Calendar.CreateGuildSignUpEvent), [C_Calendar.AddEvent](https://warcraft.wiki.gg/wiki/API:C_Calendar.AddEvent), [C_Calendar.GetDayEvent](https://warcraft.wiki.gg/wiki/API:C_Calendar.GetDayEvent)
 - [Ultimate Calendar (claims native calendar is off in Forever)](https://www.curseforge.com/wow/addons/ultimatecalendar)
