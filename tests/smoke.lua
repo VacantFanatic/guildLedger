@@ -4047,6 +4047,26 @@ function RunAttendanceTests()
 		"Start raid explains when you are not in a group"
 	)
 	GuildLedgerSignups:Hide()
+
+	-- Issue 11: the sign-ups panel must not linger beside another tab
+	ns.Window.OpenTab("loot")
+	SUv.Open(evStart)
+	check(GuildLedgerSignups.shown, "the sign-ups panel is open")
+	ns.Window.OpenTab("raids")
+	check(
+		not GuildLedgerSignups.shown,
+		"changing tab closes the sign-ups panel"
+	)
+	ns.Window.OpenTab("loot")
+	SUv.Open(evStart)
+	ns.Window.Refresh()
+	check(
+		GuildLedgerSignups.shown,
+		"refreshing the same tab keeps the sign-ups panel"
+	)
+	GuildLedgerSignups:Hide()
+	GuildLedgerWindow:Hide()
+	S.CloseOpenEvent()
 end
 RunAttendanceTests()
 
