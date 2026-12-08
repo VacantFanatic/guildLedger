@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Guild history is now shared between members running GuildLedger: the daily guild counts behind the trends and the join, leave and rank-change log. A new member fills in the history from whoever is online, in a few rounds after login. Notes are never shared. Settings > Guild history > "Share guild history" turns sending off (you still receive). `docs/dev/EXTERNAL-DATA.md` explains why the addon cannot push to an outside database by itself.
+
 ### Fixed
 
 - The sign-ups panel no longer stays open beside the Raids tab (or any other tab) after you switch tabs. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
