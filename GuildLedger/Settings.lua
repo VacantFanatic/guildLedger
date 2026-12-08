@@ -125,24 +125,25 @@ function Settings.Apply()
 	for _, panel in ipairs(UI.Panels()) do
 		Settings.ApplyTo(panel)
 		panel:SetScale(s.windowScale)
-		Settings.ApplyOpacity(panel)
 	end
+	Settings.ApplyOpacity()
 end
 
-Settings.MIN_OPACITY = 0.4
+Settings.MIN_OPACITY = 0.15
 
 -- The window ground's opacity; text and borders stay solid.
 function Settings.Opacity()
 	return (GL.db and GL.db.settings and GL.db.settings.opacity) or 1
 end
 
-function Settings.ApplyOpacity(panel)
-	if panel.ground then
-		panel.ground:SetAlpha(Settings.Opacity())
+function Settings.ApplyOpacity()
+	local a = Settings.Opacity()
+	for texture in pairs(UI.grounds) do
+		texture:SetAlpha(a)
 	end
 end
 
--- 40% to 100% in 5% steps.
+-- 15% to 100% in 5% steps.
 function Settings.SetOpacity(value)
 	value = tonumber(value) or 1
 	value = math.max(Settings.MIN_OPACITY, math.min(1, value))

@@ -532,6 +532,10 @@ end
 -- content and anchored to `target` (a frame inside it), so it follows the
 -- target when that is resized. `pad` is how far the border sits outside the
 -- target. Child frames (rows, buttons) draw above it.
+-- Textures that fade with the window opacity setting (the window ground and
+-- the dark boxes inside it). Weak, so dropped frames are not kept alive.
+UI.grounds = setmetatable({}, { __mode = "k" })
+
 function UI.BoxAround(frame, target, pad)
 	pad = pad or 1
 	local box = { parts = {} }
@@ -542,6 +546,7 @@ function UI.BoxAround(frame, target, pad)
 		return t
 	end
 	local fill = part(-8, UI.Alpha(TW.gray900, 0.55))
+	UI.grounds[fill] = true
 	fill:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
 	fill:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
 	local top = part(-7, T.border)
@@ -1065,7 +1070,8 @@ function UI.MakePanel(name, width, height, opts)
 	bg:SetPoint("BOTTOMRIGHT", -3, 3)
 	bg:SetColorTexture(unpack(COLORS.panel))
 	frame.ground = bg
-	GL.Settings.ApplyOpacity(frame)
+	UI.grounds[bg] = true
+	GL.Settings.ApplyOpacity()
 	frame:HookScript("OnShow", function(self)
 		GL.Anim.Fade(self, 0, 1, GL.Anim.FAST)
 	end)
