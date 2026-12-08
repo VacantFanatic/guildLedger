@@ -64,6 +64,51 @@ function RunWelcomeTests()
 	)
 	GuildLedgerDB.setup.seen = true
 
+	-- The launcher buttons glow after the first welcome, until the window is used.
+	check(
+		GuildLedgerDB.welcome.pulse == true and ns.Launcher.IsPulsing(),
+		"the first welcome starts the button highlight"
+	)
+	check(
+		ns.Launcher.button.glow.shown == true
+			and ns.Launcher.minimapButton.glow.shown == true,
+		"both buttons show the glow"
+	)
+	local before = ns.Launcher.button.glow.alpha
+	ns.Launcher.frame.scripts.OnUpdate(ns.Launcher.frame, 0.4)
+	check(
+		ns.Launcher.button.glow.alpha ~= before,
+		"the glow pulses while it is on"
+	)
+	ns.Window.Toggle()
+	check(
+		not ns.Launcher.IsPulsing()
+			and GuildLedgerDB.welcome.pulse == false
+			and ns.Launcher.button.glow.shown == false,
+		"opening the window yourself ends the highlight"
+	)
+	ns.Window.Toggle()
+	GuildLedgerDB.settings.reduceMotion = true
+	ns.Launcher.StartPulse()
+	check(
+		ns.Launcher.frame.scripts.OnUpdate == nil
+			and ns.Launcher.button.glow.shown == true,
+		"reduce motion shows a steady glow instead of a pulse"
+	)
+	GuildLedgerDB.settings.reduceMotion = false
+	ns.Launcher.StopPulse()
+
+	-- The key binding.
+	check(
+		BINDING_NAME_GUILDLEDGER_TOGGLE == "Toggle GuildLedger"
+			and BINDING_HEADER_GUILDLEDGER == "GuildLedger",
+		"the key binding has its names"
+	)
+	GuildLedger_ToggleWindow()
+	check(GuildLedgerWindow.shown == true, "the key binding toggles the window")
+	GuildLedger_ToggleWindow()
+	check(GuildLedgerWindow.shown == false, "and toggles it back")
+
 	-- The command replays it on request (without opening the window).
 	GuildLedgerDB.welcome = { seen = true }
 	local replay = capture(function()

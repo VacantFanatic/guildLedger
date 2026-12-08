@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A README with how to install and open the addon, and `docs/TROUBLESHOOTING.md` for when it does not show up. The CurseForge description now starts with a Getting started section.
 - Releases are automated: a "Release vX.Y.Z" pull request is kept up to date with the next version and the changelog, and merging it tags and publishes the release (see `docs/RELEASING.md`).
 - A one-time welcome in chat after login that says how to open GuildLedger, and the window opens once with it (after the setup wizard, if that is due). Players who already had the addon see it once too, and `/gl welcome` shows the message again.
+- A "Toggle GuildLedger" key binding under Key Bindings > AddOns.
+- After the first welcome the floating and minimap buttons glow until you open the window yourself (a steady glow with Reduce motion on).
 - A minimap button that opens the window (left-click), shows the menu (right-click) and can be dragged around the minimap. `/gl minimap` or the Settings toggle hides it.
 
 ### Fixed

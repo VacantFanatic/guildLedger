@@ -71,6 +71,9 @@ end
 function Frame:CreateTexture()
 	return setmetatable({ scripts = {}, events = {}, parent = self }, Frame)
 end
+function Frame:SetAlpha(a)
+	self.alpha = a
+end
 function Frame:SetSize(w, h)
 	rawset(self, "w", w)
 	rawset(self, "h", h)

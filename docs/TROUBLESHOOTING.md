@@ -46,6 +46,9 @@ Try these in order:
 4. Open Settings from the gear in the window title (or `/gl settings`) and
    check the **Floating button** section: _Shown_, _Minimap_ and _Locked_.
 
+**Bind a key.** In the game's Key Bindings, under AddOns, set a key for
+**Toggle GuildLedger**. It works even if the buttons are hidden.
+
 ## 4. It isn't in the game's addon menu
 
 The addon menu is a small list some clients show near the minimap. GuildLedger

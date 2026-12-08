@@ -18,8 +18,8 @@ are checked against rank before anyone's changes are accepted.
 ### Getting started
 
 Type `/gl` to open the window. You can also click the book button on the
-minimap or the floating book button, or use the game's addon menu if your
-client has one. A short message in chat explains this the first time you log
+minimap or the floating book button, set a key under Key Bindings, or use the
+game's addon menu if your client has one. A short message in chat explains this the first time you log
 in, and `/gl welcome` shows it again.
 
 Nothing there? The folder must be `AddOns/GuildLedger/GuildLedger.toc`, not

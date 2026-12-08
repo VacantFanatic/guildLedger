@@ -27,7 +27,8 @@ Any of these opens the window:
 | The game's addon menu          | Only if your client has one.                              |
 
 The first time you log in after installing or updating, a short message in
-chat repeats this and the window opens once. `/gl welcome` shows the message
+chat repeats this, the window opens once, and the two buttons glow until you
+next open the window yourself. `/gl welcome` shows the message
 again.
 
 If you can't see the button or the window, see

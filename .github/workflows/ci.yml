@@ -47,6 +47,11 @@ jobs:
                    AddonCompartmentFuncOnLeave:GuildLedger_OnAddonCompartmentLeave; do
             grep -q "^## ${k%%:*}: ${k##*:}$" GuildLedger/GuildLedger.toc || { echo "missing ${k%%:*}"; exit 1; }
           done
+      - name: Key binding calls a function that exists
+        run: |
+          fn=$(sed -n 's/.*\(GuildLedger_[A-Za-z]*\)().*/\1/p' GuildLedger/Bindings.xml)
+          test -n "$fn" || { echo "no function in Bindings.xml"; exit 1; }
+          grep -q "^function $fn()" GuildLedger/*.lua || { echo "$fn is not defined"; exit 1; }
       - name: Addon loads (TOC lists every file)
         run: |
           missing=0
