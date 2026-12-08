@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The setup wizard's options now say "On" or "Off" in their label, so you no longer have to tell them apart by the colour of the edge.
+
 ## [0.31.0] - 2026-12-08
 
 ### Added
