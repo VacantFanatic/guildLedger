@@ -1,0 +1,17 @@
+package-as: GuildLedger
+move-folders:
+  GuildLedger/GuildLedger: GuildLedger
+ignore:
+  - tests
+  - scripts
+  - docs
+  - assets
+  - node_modules
+  - package.json
+  - package-lock.json
+  - package.sh
+  - stylua.toml
+  - .luacheckrc
+  - CONTRIBUTING.md
+  - Claude.MD
+  - "*.zip"

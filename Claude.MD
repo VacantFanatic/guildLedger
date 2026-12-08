@@ -238,3 +238,7 @@ the logical pixel grid): banner 123x165, sigil 48x48, corner 40x40, spikes
 37x45 (one 500 source-px period, tiled). The Pixel sigil is Gemini's Horde
 crest used as is (personal guild use; the Horde look still cuts its sigil from
 the banner medallion).
+
+## Releasing (CurseForge packaging)
+
+See docs/RELEASING.md. `.pkgmeta` (repo root) lifts GuildLedger/GuildLedger to the zip root and ignores tooling, so CurseForge's tag-triggered packager works with our subfolder layout (tested locally with BigWigsMods release.sh -d -z). Tag = .toc version (v0.28.0); `release-check.yml` enforces it. The webhook and X-Curse-Project-ID need the owner's CurseForge token and project ID.
