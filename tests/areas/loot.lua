@@ -189,12 +189,103 @@ for _, r in ipairs(wish) do
 end
 check(found and found.count == 2, "the wish table counts the wanters")
 
+-- prices on the wish table
+local realAuc = Auctionator
+local aucPrices = { [19019] = 100000 }
+Auctionator = {
+	API = {
+		v1 = {
+			GetAuctionPriceByItemID = function(_, id)
+				return aucPrices[id]
+			end,
+		},
+	},
+}
+local function wishRow(id)
+	for _, r in ipairs(Loot.WishRows()) do
+		if r.itemID == id then
+			return r
+		end
+	end
+end
+check(wishRow(19019).price == 100000, "a wished item shows its auction price")
+check(wishRow(19019).trend == nil, "no earlier price, no change")
+check(wishRow(7910).price == nil, "an unpriced item has no price")
+aucPrices[19019] = 70000
+check(wishRow(19019).trend == -30000, "a new price shows the change")
+check(wishRow(19019).cheap, "a drop of 20% or more is flagged")
+aucPrices[19019] = 72000
+check(wishRow(19019).trend == 2000, "a small rise is not cheap")
+check(not wishRow(19019).cheap, "so it is not flagged")
+Auctionator = realAuc
+
 -- pruning
 Loot.Prune(1300 + 91 * 86400)
 check(
 	#Loot.Rows("", 1300 + 91 * 86400) == 0,
 	"old drops are pruned after 90 days"
 )
+
+-- sharing the history with the guild
+local realAfter = C_Timer.After
+local timers = {}
+C_Timer.After = function(_, fn)
+	timers[#timers + 1] = fn
+end
+local function runTimers()
+	local list = timers
+	timers = {}
+	for _, fn in ipairs(list) do
+		fn()
+	end
+end
+local function drain()
+	for _ = 1, 400 do
+		ch.Pump()
+	end
+end
+drain()
+sent = {}
+local NOW = time()
+local SWORD = "|cffa335ee|Hitem:12345:0|h[Big Sword]|h|r"
+local AXE = "|cffa335ee|Hitem:12346:0|h[Big Axe]|h|r"
+check(
+	Loot.Record("Bob receives loot: " .. SWORD .. ".", NOW - 5),
+	"a new drop is recorded"
+)
+runTimers()
+drain()
+check(
+	#sent == 1 and sent[1]:sub(1, 2) == "D~",
+	"nobody else reported it, so I share it"
+)
+sent = {}
+local function dropMsg(at, guid, id, quality, count, sender)
+	ch.Handle(Comm.Pack("D", at, guid, id, quality, count, "Thing"), sender, at)
+end
+Loot.Record("Bob receives loot: " .. AXE .. ".", NOW - 3)
+dropMsg(NOW - 3, BOB, 12346, 4, 1, "Olga")
+runTimers()
+drain()
+check(#sent == 0, "a drop someone else already reported is not repeated")
+check(#Loot.Rows("axe") == 1, "and is still one entry")
+
+dropMsg(NOW - 2, OLGA, 777, 4, 1, "Bob")
+check(#Loot.Rows("thing") == 1, "a guildmate's report adds a drop")
+runTimers()
+drain()
+check(#sent == 0, "a drop learned from others is never re-shared")
+dropMsg(NOW - 2, OLGA, 778, 4, 1, "Stranger")
+check(#Loot.Rows("thing") == 1, "a stranger's report is ignored")
+dropMsg(NOW - 2, "Player-0-NOBODY", 779, 4, 1, "Bob")
+check(#Loot.Rows("thing") == 1, "a drop for a non-member is ignored")
+dropMsg(NOW - 5 * 86400, OLGA, 780, 4, 1, "Bob")
+check(#Loot.Rows("thing") == 1, "an old report is ignored")
+dropMsg(NOW + 99999, OLGA, 781, 4, 1, "Bob")
+check(#Loot.Rows("thing") == 1, "a future report is ignored")
+dropMsg(NOW - 2, OLGA, 782, 2, 1, "Bob")
+check(#Loot.Rows("thing") == 1, "below my minimum quality is ignored")
+C_Timer.After = realAfter
 
 UnitGUID = realGUID
 db.members[ME], db.members[BOB], db.members[OLGA] = nil, nil, nil

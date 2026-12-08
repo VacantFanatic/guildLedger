@@ -698,6 +698,18 @@ function Craft.ItemFacts(key)
 	return nil
 end
 
+-- The item's class (0 consumable, 2 weapon, 4 armour, ...), known from the
+-- item id alone; nil when the client cannot say.
+function Craft.ItemClass(key)
+	local fn = key > 0
+		and ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)
+	if not fn then
+		return nil
+	end
+	local ok, _, _, _, _, _, class = pcall(fn, key)
+	return ok and type(class) == "number" and class or nil
+end
+
 local function passes(row, opts)
 	local quality, bind = Craft.ItemFacts(row.key)
 	local want = opts.binding

@@ -152,6 +152,9 @@ end
 
 -- Does the idea pass every filter that is set?
 local function passes(idea, f)
+	if f.kind == "consumable" and Craft.ItemClass(idea.key) ~= 0 then
+		return false
+	end
 	return (not f.minProfit or idea.profit >= f.minProfit)
 		and (not f.minMargin or idea.margin >= f.minMargin)
 		and (not f.maxCost or idea.cost <= f.maxCost)
@@ -160,7 +163,7 @@ end
 
 -- Craftable items worth pricing: { key, name, prof, sell, cost, profit,
 -- margin, crafters }. Filter (all optional): prof, search, minProfit,
--- minMargin (percent), maxCost, crafter ("any", "online", "me"), online
+-- minMargin (percent), maxCost, kind ("any", "consumable"), crafter ("any", "online", "me"), online
 -- (guid set), sort ("profit", "margin", "sell", "cost").
 function Market.Ideas(filter)
 	filter = filter or {}

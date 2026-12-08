@@ -249,10 +249,25 @@ See docs/RELEASING.md. CHANGELOG.md follows Keep a Changelog (Unreleased at the 
 the game's `LOOT_ITEM*` globals; stack forms are tried first), quality comes
 from the link colour (`Loot.Quality`), and `Loot.Record` keeps guild members'
 items at `Loot.MinQuality()` (default 3, rare) or better; the same drop seen
-twice in a minute is one entry. History is local (500 entries, 90 days), not
-shared: every raider would send the same line. Wishlists are `L` messages
+twice in a minute is one entry. History is shared (0.30.0): message `D` (at, who
+guid, itemID, quality, count, name); each client waits 2-10 s after recording
+and stays quiet if someone already reported the drop (`entry.shared`), so about
+one message per drop; accepted from guild members about members, at most 3
+days old, at or above my minimum quality; 500 entries, 90 days. Wishlists are `L` messages
 (`at`, "id,id,..."), up to 20 items, accepted only from the sender's own guid,
 newest `at` wins. `LootView.lua` is the Loot tab (Events menu): History and
 Wishlists views; the wish form is `BankForm` kind `wish`. Forever has no global
 `GetItemInfo`/`GetItemCount` (only `C_Item.*`); the guild bank calls all exist
 except `GetGuildBankItemInfo`, which is unconfirmed (the scan works without it).
+
+## 0.30.0 additions
+
+- Market craft view: `kind` filter ("any", "consumable"; `Craft.ItemClass` uses
+  `C_Item.GetItemInfoInstant`, class 0 = consumable). Cycle buttons are 98 wide so six fit.
+- Bank requests: `Goals` plays `SOUNDKIT.READY_CHECK` (fallback `RAID_WARNING`)
+  when a request needs an officer and when mine is decided; setting
+  `requestSound` (default on) in Settings > Loot and bank alerts.
+- Wishlists show auction price, change and a "(cheap)" flag (down 20%+ since
+  the price last moved; kept in `db.loot.prices`).
+- `docs/CURSEFORGE.md` holds the project page text.
+- Skipped on purpose: anything raid related (loot to attendance, raid night flow).

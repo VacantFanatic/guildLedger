@@ -139,6 +139,29 @@ check(
 	names(M.Ideas({ maxCost = 50000 })) == "Iron Sword,Iron Helm",
 	"filter by maximum cost"
 )
+
+-- consumables only (item class 0)
+local realItemApi = C_Item
+C_Item = {
+	GetItemInfoInstant = function(id)
+		return id, "type", "sub", "", 0, id == 1002 and 0 or 4, 0
+	end,
+}
+check(
+	names(M.Ideas({ kind = "consumable" })) == "Frost Potion",
+	"filter to consumables"
+)
+check(#M.Ideas({ kind = "any" }) == 3, "any kind lists everything")
+check(
+	ns.Craft.ItemClass(1002) == 0,
+	"an item's class is read without the cache"
+)
+C_Item = nil
+check(
+	#M.Ideas({ kind = "consumable" }) == 0,
+	"with no way to know the class, nothing counts as a consumable"
+)
+C_Item = realItemApi
 check(
 	names(M.Ideas({ crafter = "me" })) == "Iron Helm",
 	"filter to what I can craft"

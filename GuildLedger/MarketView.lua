@@ -13,7 +13,7 @@ local MarketView = {}
 GL.MarketView = MarketView
 
 local CHIP_W, CHIP_H, CHIP_GAP, CHIPS_PER_ROW = 96, 24, 4, 6
-local CYCLE_W, CYCLE_GAP = 116, 6
+local CYCLE_W, CYCLE_GAP = 98, 4
 
 -- Each cycle button steps through these; a nil value means "any".
 local OPTIONS = {
@@ -35,9 +35,15 @@ local OPTIONS = {
 	maxCost = {
 		label = "Cost",
 		{ text = "any" },
-		{ text = "under 10g", value = 100000 },
-		{ text = "under 50g", value = 500000 },
-		{ text = "under 200g", value = 2000000 },
+		{ text = "<10g", value = 100000 },
+		{ text = "<50g", value = 500000 },
+		{ text = "<200g", value = 2000000 },
+	},
+	kind = {
+		label = "Type",
+		default = "any",
+		{ text = "all", value = "any" },
+		{ text = "consumables", value = "consumable" },
 	},
 	crafter = {
 		label = "Crafter",
@@ -89,7 +95,7 @@ local VIEWS = {
 	{ key = "watch", label = "Watchlist" },
 }
 local ORDERS = {
-	craft = { "minProfit", "minMargin", "maxCost", "crafter", "sort" },
+	craft = { "minProfit", "minMargin", "maxCost", "kind", "crafter", "sort" },
 	bank = { "minTotal", "tab", "bsort" },
 	watch = {},
 }
@@ -106,6 +112,7 @@ local state = {
 	search = "",
 	chips = {},
 	crafter = "any",
+	kind = "any",
 	sort = "profit",
 	bsort = "total",
 }
@@ -160,6 +167,7 @@ local function filter()
 		minMargin = state.minMargin,
 		maxCost = state.maxCost,
 		crafter = state.crafter,
+		kind = state.kind,
 		sort = state.sort,
 	}
 	if state.crafter == "online" then

@@ -1,15 +1,21 @@
--- Loot history and wishlists. The history is what this character saw drop in
--- its group: guild members' items of the minimum quality or better, newest
--- first, kept on this machine. Each member's wishlist (up to 20 items) is
--- shared with the guild so a drop shows who wanted it.
+-- Loot history and wishlists. The history is the drops of guild members in
+-- this character's group (items of the minimum quality or better), newest
+-- first, 90 days. Whoever sees a drop first tells the guild, so everyone ends
+-- up with the same log. Each member's wishlist (up to 20 items) is shared as
+-- well, so a drop shows who wanted it.
 -- Stored in GuildLedgerDB.loot: log[] = { at, who (guid), itemID, name,
--- quality, count }, wish[guid] = { at, items = { itemID } }, minQuality.
--- Message L (prefix GuildLedgerEco): at "id,id,...". Only the sender's own
--- list is accepted, newest `at` wins.
+-- quality, count, shared }, wish[guid] = { at, items = { itemID } },
+-- minQuality.
+-- Messages (prefix GuildLedgerEco):
+--   L at "id,id,..."  a wishlist; only the sender's own is accepted, newest
+--                     `at` wins.
+--   D at who itemID quality count name  a drop; any guild member may report
+--                     one about a member, up to three days old.
 local _, GL = ...
 
 local Comm = GL.Comm
 local Craft = GL.Craft
+local Prices = GL.Prices
 
 local Loot = {}
 GL.Loot = Loot
@@ -141,6 +147,7 @@ local function itemName(link)
 	return link:match("%[(.-)%]") or "an item"
 end
 
+-- The entry already kept for this member, item and minute, if any.
 local function seenAlready(s, who, itemID, at)
 	local bucket = math.floor(at / 60)
 	for i = #s.log, 1, -1 do
@@ -153,10 +160,50 @@ local function seenAlready(s, who, itemID, at)
 			and e.itemID == itemID
 			and math.floor(e.at / 60) == bucket
 		then
-			return true
+			return e
 		end
 	end
-	return false
+	return nil
+end
+
+-- Keeps an entry once. A repeat only notes that the guild has it. Returns
+-- the new entry, or nil.
+local function add(e, shared)
+	local s = store()
+	local old = seenAlready(s, e.who, e.itemID, e.at)
+	if old then
+		old.shared = old.shared or shared
+		return nil
+	end
+	e.shared = shared or nil
+	s.log[#s.log + 1] = e
+	while #s.log > MAX_LOG do
+		table.remove(s.log, 1)
+	end
+	events.fire()
+	return e
+end
+
+-- Tells the guild about a drop I saw, unless someone else gets there first:
+-- every client waits a few seconds and stays quiet if the drop has already
+-- been reported.
+local function share(e)
+	C_Timer.After(2 + math.random() * 8, function()
+		if not e.shared then
+			e.shared = true
+			ch.Send(
+				Comm.Pack(
+					"D",
+					e.at,
+					e.who,
+					e.itemID,
+					e.quality,
+					e.count,
+					e.name
+				)
+			)
+		end
+	end)
 end
 
 -- Records a drop from a chat line. Returns the entry, or nil when it was
@@ -175,26 +222,46 @@ function Loot.Record(msg, at)
 	if not who then
 		return nil
 	end
-	local s = store()
-	at = at or time()
-	if seenAlready(s, who, itemID, at) then
-		return nil
-	end
-	local e = {
-		at = at,
+	local e = add({
+		at = at or time(),
 		who = who,
 		itemID = itemID,
 		name = itemName(link),
 		quality = quality,
 		count = count,
-	}
-	s.log[#s.log + 1] = e
-	while #s.log > MAX_LOG do
-		table.remove(s.log, 1)
+	})
+	if e then
+		share(e)
 	end
-	events.fire()
 	return e
 end
+
+-- A drop a guildmate reported: from a member, about a member, in the last
+-- three days.
+ch.On("D", function(f, sender)
+	local at, who, itemID = tonumber(f[2]), f[3], tonumber(f[4])
+	local quality, count = tonumber(f[5]), tonumber(f[6])
+	if not (at and who and itemID and quality and count and f[7]) then
+		return
+	end
+	if not (Craft.GuidOf(sender) and GL.db.members[who]) then
+		return
+	end
+	if at > time() + 300 or time() - at > 3 * DAY then
+		return
+	end
+	if quality < Loot.MinQuality() or quality > 5 or count < 1 then
+		return
+	end
+	add({
+		at = at,
+		who = who,
+		itemID = itemID,
+		name = f[7]:sub(1, 60),
+		quality = quality,
+		count = count,
+	}, true)
+end)
 
 -- Names of members whose list holds the item, A to Z.
 function Loot.WishersOf(itemID)
@@ -277,13 +344,13 @@ local function mine()
 	return w
 end
 
-local function share(w)
+local function shareWish(w)
 	ch.Send(Comm.Pack("L", w.at, table.concat(w.items, ",")))
 end
 
 local function touch(w, at)
 	w.at = math.max(at or time(), w.at + 1)
-	share(w)
+	shareWish(w)
 	events.fire()
 end
 
@@ -353,7 +420,8 @@ ch.On("L", function(f, sender)
 	events.fire()
 end)
 
--- Every wished-for item, most wanted first: { itemID, name, count, who }.
+-- Every wished-for item, most wanted first: { itemID, name, count, who,
+-- price, trend (change since the price last moved), cheap (down 20%+) }.
 function Loot.WishRows()
 	local by = {}
 	for _, w in pairs(store().wish) do
@@ -364,11 +432,26 @@ function Loot.WishRows()
 	local out = {}
 	for id in pairs(by) do
 		local who = Loot.WishersOf(id)
+		local seen = store().prices
+		seen = seen or {}
+		store().prices = seen
+		local rec = seen[tostring(id)] or {}
+		seen[tostring(id)] = rec
+		local price = Prices.Auction(id)
+		if price and rec.price and price ~= rec.price then
+			rec.prev = rec.price
+		end
+		rec.price = price or rec.price
 		out[#out + 1] = {
 			itemID = id,
 			name = Craft.RecipeName(id),
 			count = #who,
 			who = table.concat(who, ", "),
+			price = price,
+			trend = price and rec.prev and price - rec.prev or nil,
+			cheap = price ~= nil
+				and rec.prev ~= nil
+				and price * 5 <= rec.prev * 4,
 		}
 	end
 	table.sort(out, function(a, b)
@@ -385,7 +468,7 @@ function Loot.Announce()
 	Loot.Prune()
 	local w = mine()
 	if w and #w.items > 0 then
-		share(w)
+		shareWish(w)
 	end
 end
 

@@ -24,6 +24,7 @@ Settings.DEFAULTS = {
 	shiftToMove = false,
 	reduceMotion = false,
 	shareRecipes = true,
+	requestSound = true,
 	look = "horde",
 }
 
@@ -215,6 +216,11 @@ function Settings.Reset()
 		s[k] = v
 	end
 	Settings.Apply()
+	fire()
+end
+
+function Settings.SetRequestSound(on)
+	store().requestSound = on and true or false
 	fire()
 end
 

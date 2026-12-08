@@ -100,6 +100,7 @@ read_globals = {
 	"GetGuildBankTransaction",
 	"GetGuildBankItemLink",
 	"GetGuildBankItemInfo",
+	"GetItemInfoInstant",
 	"SetItemRef",
 	"GetPlayerLink",
 	"ChatFrameUtil",

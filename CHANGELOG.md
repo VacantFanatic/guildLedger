@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-08
+
+### Added
+
+- Loot history is now shared: whoever sees a drop first reports it, so every member has the same log and officers who were not in the group see it too.
+- Market: a Type filter to show consumables only.
+- A sound when a bank request needs an officer and when your own request is decided, with a setting to turn it off.
+- Wishlists show each item's auction price, the change since it last moved, and flag items that have dropped 20% or more.
+- `docs/CURSEFORGE.md` with the project page description.
+
+### Changed
+
+- Market filter buttons are slightly narrower so all six fit in a row.
+
 ## [0.29.1] - 2026-12-08
 
 ### Added
@@ -237,7 +251,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.2...v0.29.0
 [0.28.2]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.1...v0.28.2

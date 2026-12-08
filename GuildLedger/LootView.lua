@@ -28,7 +28,7 @@ local COLUMNS = {
 
 local HEADERS = {
 	history = { L["When"], L["Member"], L["Item"], L["Wanted by"] },
-	wishlist = { L["Wanted"], "", L["Item"], L["Members"] },
+	wishlist = { L["Wanted"], L["Sells for"], L["Item"], L["Members"] },
 }
 
 function LootView.GetState()
@@ -77,7 +77,7 @@ function LootView.Summary()
 		return L["Drops from guild members in your group are recorded here."]
 	end
 	return string.format(
-		"%d drop%s of quality %d or better, kept for 90 days.",
+		"%d drop%s of quality %d or better, shared with the guild and kept for 90 days.",
 		n,
 		n == 1 and "" or "s",
 		Loot.MinQuality()
@@ -93,13 +93,15 @@ local function fill(row, r)
 	local c = row.cells
 	if state.mode == "wishlist" then
 		c.c1:SetText(tostring(r.count))
-		c.c2:SetText("")
-		c.c3:SetText(r.name)
+		c.c2:SetText(r.price and GL.Prices.Money(r.price) or "-")
+		UI.SetColor(c.c2, r.cheap and T.success or T.textMuted)
+		c.c3:SetText(r.cheap and (r.name .. " (cheap)") or r.name)
 		c.c4:SetText(r.who)
 		return
 	end
 	c.c1:SetText(GL.Util.Ago(time() - r.at))
 	c.c2:SetText(r.whoName)
+	UI.SetColor(c.c2, T.text)
 	local text = itemText(r.name, r.quality)
 	c.c3:SetText(r.count > 1 and (text .. " x" .. r.count) or text)
 	c.c4:SetText(r.wanted)

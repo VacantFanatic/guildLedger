@@ -50,6 +50,7 @@ local function paint()
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	setToggle(ui.toggles.shiftMove, s.shiftToMove)
 	setToggle(ui.toggles.share, s.shareRecipes ~= false)
+	setToggle(ui.toggles.requestSound, s.requestSound ~= false)
 	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
 	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
 	ui.buttons.lootQuality:SetText(
@@ -425,7 +426,22 @@ local function buildCrafting()
 end
 
 local function buildLoot()
-	heading("Loot", "Which drops the Loot tab records.")
+	heading(
+		"Loot and bank alerts",
+		"What the Loot tab records and when to beep."
+	)
+	buttons({
+		{
+			key = "requestSound",
+			text = "Sound for bank requests",
+			width = 190,
+			toggle = true,
+			tip = "A sound when a request needs an officer, and when yours is decided.",
+			onClick = function()
+				Settings.SetRequestSound(Settings.Get().requestSound == false)
+			end,
+		},
+	})
 	buttons({
 		{
 			key = "lootQuality",

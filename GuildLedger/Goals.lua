@@ -289,9 +289,18 @@ local function authorised(r, old, sender)
 	return officer(sender)
 end
 
+local function beep()
+	local kit = SOUNDKIT
+	local sound = kit and (kit.READY_CHECK or kit.RAID_WARNING)
+	if PlaySound and sound and GL.db.settings.requestSound ~= false then
+		pcall(PlaySound, sound)
+	end
+end
+
 local function announce(r)
 	local who = me()
 	if r.status == "open" and r.by ~= who and officer(who) then
+		beep()
 		GL.Print(
 			string.format(
 				"%s asked the bank for %s: %s.",
@@ -301,6 +310,7 @@ local function announce(r)
 			)
 		)
 	elseif r.by == who and r.status ~= "open" and r.status ~= "cancelled" then
+		beep()
 		GL.Print(
 			string.format("Your bank request was %s: %s.", r.status, r.note)
 		)

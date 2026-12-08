@@ -186,3 +186,9 @@ Auctionator = realAuc
 db.crafting = oldCrafting
 db.members[BOB] = nil
 db.ui.tab = "roster"
+
+-- the consumables filter has a button
+check(
+	type(V.GetState().kind) == "string",
+	"the craft view remembers the item kind filter"
+)

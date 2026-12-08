@@ -150,7 +150,13 @@ check(
 	"only the requester opens a request"
 )
 
--- chat lines
+-- chat lines and a sound
+local realSound, realKit = PlaySound, SOUNDKIT
+local played = 0
+PlaySound = function()
+	played = played + 1
+end
+SOUNDKIT = { RAID_WARNING = 1 }
 local said = {}
 local realPrint = ns.Print
 ns.Print = function(text)
@@ -162,6 +168,7 @@ check(
 	said[1] and said[1]:find("Bob", 1, true),
 	"an officer is told of a new request"
 )
+check(played == 1, "and hears a sound")
 said = {}
 who = BOB
 reqMsg("5@" .. BOB, BOB, "approved", 510, "Olga", OFF)
@@ -169,7 +176,13 @@ check(
 	said[1] and said[1]:find("approved", 1, true),
 	"the requester is told of the decision"
 )
+check(played == 2, "and hears a sound")
+db.settings.requestSound = false
+reqMsg("6@" .. BOB, BOB, "denied", 520, "Olga", OFF)
+check(played == 2, "the sound can be turned off")
+db.settings.requestSound = nil
 ns.Print = realPrint
+PlaySound, SOUNDKIT = realSound, realKit
 check(G.OpenRequests() == 1, "open requests are counted")
 who = ME
 check(G.ActiveGoals() == 1, "active goals are counted")
