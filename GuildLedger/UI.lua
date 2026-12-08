@@ -1052,19 +1052,41 @@ function UI.MakePanel(name, width, height, opts)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 	frame:SetToplevel(true)
 	-- The window's boundary: a strong grey edge, a dark line, then a faint
-	-- amber hairline, all on the panel itself so it shares its layer.
+	-- amber hairline, all on the panel itself so it shares its layer. Each
+	-- layer is four edge strips, never a filled sheet: a sheet would stay
+	-- solid under the ground and hide the window opacity setting.
+	frame.border = {}
 	local function ring(sublevel, inset, colour)
-		local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-		t:SetPoint("TOPLEFT", inset, -inset)
-		t:SetPoint("BOTTOMRIGHT", -inset, inset)
-		t:SetColorTexture(unpack(colour))
-		return t
+		local thick = 3 - inset
+		local function strip(a, ax, ay, b, bx, by, w, h)
+			local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+			t:SetPoint(a, ax, ay)
+			t:SetPoint(b, bx, by)
+			if w then
+				t:SetWidth(w)
+			else
+				t:SetHeight(h)
+			end
+			t:SetColorTexture(unpack(colour))
+			frame.border[#frame.border + 1] = t
+		end
+		strip("TOPLEFT", inset, -inset, "TOPRIGHT", -inset, -inset, nil, thick)
+		strip(
+			"BOTTOMLEFT",
+			inset,
+			inset,
+			"BOTTOMRIGHT",
+			-inset,
+			inset,
+			nil,
+			thick
+		)
+		strip("TOPLEFT", inset, -inset, "BOTTOMLEFT", inset, inset, thick)
+		strip("TOPRIGHT", -inset, -inset, "BOTTOMRIGHT", -inset, inset, thick)
 	end
-	frame.border = {
-		ring(-8, 0, COLORS.borderStrong),
-		ring(-7, 1, TW.gray950),
-		ring(-6, 2, UI.Alpha(TW.amber500, 0.35)),
-	}
+	ring(-8, 0, COLORS.borderStrong)
+	ring(-7, 1, TW.gray950)
+	ring(-6, 2, UI.Alpha(TW.amber500, 0.35))
 	local bg = frame:CreateTexture(nil, "BORDER")
 	bg:SetPoint("TOPLEFT", 3, -3)
 	bg:SetPoint("BOTTOMRIGHT", -3, 3)
