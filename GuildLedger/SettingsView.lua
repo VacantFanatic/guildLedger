@@ -50,6 +50,7 @@ local function paint()
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	setToggle(ui.toggles.shiftMove, s.shiftToMove)
 	setToggle(ui.toggles.share, s.shareRecipes ~= false)
+	setToggle(ui.toggles.shareHistory, s.shareHistory ~= false)
 	setToggle(ui.toggles.requestSound, s.requestSound ~= false)
 	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
 	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
@@ -439,6 +440,27 @@ local function buildCrafting()
 	})
 end
 
+local function buildHistory()
+	heading(
+		"Guild history",
+		"Trends and the join, leave and rank log, shared between members."
+	)
+	buttons({
+		{
+			key = "shareHistory",
+			text = "Share guild history",
+			width = 170,
+			toggle = true,
+			tip = "Daily guild counts and joins, leaves and rank changes go to guild members "
+				.. "who run GuildLedger, so newcomers get the history too. Notes are never "
+				.. "shared. You still receive history when this is off.",
+			onClick = function()
+				Settings.SetShareHistory(Settings.Get().shareHistory == false)
+			end,
+		},
+	})
+end
+
 local function buildLoot()
 	heading(
 		"Loot and bank alerts",
@@ -644,6 +666,7 @@ local function build()
 	buildFloating()
 	buildPermissions()
 	buildCrafting()
+	buildHistory()
 	buildLoot()
 	buildReminders()
 	buildAttendance()
