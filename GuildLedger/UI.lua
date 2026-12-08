@@ -888,9 +888,29 @@ local function styleInput(box)
 	end)
 end
 
-function UI.MakeEditBox(parent, width)
+-- Muted text inside an empty, unfocused box that says what it is for.
+local function addHint(box, text)
+	local hint = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	hint:SetPoint("LEFT", box, "LEFT", 8, 0)
+	hint:SetText(text)
+	UI.SetColor(hint, T.textFaint)
+	local function sync()
+		hint:SetShown(box:GetText() == "" and not box:HasFocus())
+	end
+	box:HookScript("OnTextChanged", sync)
+	box:HookScript("OnEditFocusGained", sync)
+	box:HookScript("OnEditFocusLost", sync)
+	box.hint = hint
+	sync()
+end
+
+-- A one-line text box; `hint` is optional placeholder text.
+function UI.MakeEditBox(parent, width, hint)
 	local box = CreateFrame("EditBox", nil, parent)
 	styleInput(box)
+	if hint then
+		addHint(box, hint)
+	end
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetSize(width, 24)
 	box:SetMaxLetters(40)

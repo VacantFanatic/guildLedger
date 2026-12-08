@@ -138,6 +138,11 @@ function MarketView.GetState()
 	return state
 end
 
+-- The widgets, for tests.
+function MarketView.GetUI()
+	return ui
+end
+
 local function default(name)
 	return OPTIONS[name].default
 end
@@ -384,6 +389,7 @@ local function paint()
 	ui.empty:SetText(MarketView.Summary())
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(MarketView.Summary())
+	ui.note:SetShown(#state.list > 0)
 end
 
 local function refresh()
@@ -469,7 +475,7 @@ local function buildControls(panel)
 		b:SetPoint("TOPLEFT", panel, "TOPLEFT", (i - 1) * 134, 0)
 		ui.views[i] = b
 	end
-	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search = UI.MakeEditBox(panel, 200, "Search items")
 	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60 - TOP)
 	ui.search:SetScript("OnTextChanged", function(self)
 		MarketView.SetSearch(self:GetText())

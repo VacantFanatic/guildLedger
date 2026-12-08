@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Economy > Market: the empty message no longer shows twice, and the search box now has a "Search items" hint (other search boxes get a hint too).
 - The setup wizard's options now say "On" or "Off" in their label, so you no longer have to tell them apart by the colour of the edge.
 - Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?" (issue 12).
 - The sign-ups panel no longer stays open beside the Raids tab (or any other tab) after you switch tabs. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
