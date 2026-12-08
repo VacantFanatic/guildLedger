@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-08
+
 ### Added
 
 - Guild history is now shared between members running GuildLedger: the daily guild counts behind the trends and the join, leave and rank-change log. A new member fills in the history from whoever is online, in a few rounds after login. Notes are never shared. Settings > Guild history > "Share guild history" turns sending off (you still receive). `docs/dev/EXTERNAL-DATA.md` explains why the addon cannot push to an outside database by itself.
@@ -279,7 +281,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.0...v0.29.1
