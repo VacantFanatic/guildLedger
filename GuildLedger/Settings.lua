@@ -20,6 +20,12 @@ Settings.DEFAULTS = {
 	headingScale = 1,
 	windowScale = 1,
 	customFont = "",
+	opacity = 1,
+	shiftToMove = false,
+	reduceMotion = false,
+	shareRecipes = true,
+	requestSound = true,
+	look = "horde",
 }
 
 -- path nil keeps the face each text already has.
@@ -119,7 +125,41 @@ function Settings.Apply()
 	for _, panel in ipairs(UI.Panels()) do
 		Settings.ApplyTo(panel)
 		panel:SetScale(s.windowScale)
+		Settings.ApplyOpacity(panel)
 	end
+end
+
+Settings.MIN_OPACITY = 0.4
+
+-- The window ground's opacity; text and borders stay solid.
+function Settings.Opacity()
+	return (GL.db and GL.db.settings and GL.db.settings.opacity) or 1
+end
+
+function Settings.ApplyOpacity(panel)
+	if panel.ground then
+		panel.ground:SetAlpha(Settings.Opacity())
+	end
+end
+
+-- 40% to 100% in 5% steps.
+function Settings.SetOpacity(value)
+	value = tonumber(value) or 1
+	value = math.max(Settings.MIN_OPACITY, math.min(1, value))
+	store().opacity = math.floor(value * 20 + 0.5) / 20
+	Settings.Apply()
+	fire()
+	return true
+end
+
+function Settings.SetShiftToMove(on)
+	store().shiftToMove = on and true or false
+	fire()
+end
+
+-- May a drag start? Always, unless windows move only with Shift held.
+function Settings.CanDrag(shiftDown)
+	return not store().shiftToMove or shiftDown == true
 end
 
 -- Sets one of textScale, headingScale or windowScale.
@@ -162,7 +202,7 @@ function Settings.SetCustomFont(name)
 	end
 	local previous = store().customFont
 	store().customFont = name
-	local ok, err = Settings.SetFont("custom")
+	local ok = Settings.SetFont("custom")
 	if not ok then
 		store().customFont = previous
 		return false, name .. " was not found in GuildLedger\\Fonts."
@@ -177,4 +217,60 @@ function Settings.Reset()
 	end
 	Settings.Apply()
 	fire()
+end
+
+function Settings.SetRequestSound(on)
+	store().requestSound = on and true or false
+	fire()
+end
+
+function Settings.SetShareRecipes(on)
+	store().shareRecipes = on and true or false
+	fire()
+end
+
+function Settings.SetReduceMotion(on)
+	store().reduceMotion = on and true or false
+	fire()
+end
+
+-- The colour looks (UI.LOOKS). A new look reaches windows built after it is
+-- chosen; open windows change at the next /reload.
+Settings.LOOKS = {
+	{ key = "horde", label = "Horde" },
+	{ key = "pixel", label = "Pixel" },
+	{ key = "dark", label = "Dark" },
+	{ key = "contrast", label = "High contrast" },
+	{ key = "slate", label = "Slate" },
+}
+
+function Settings.SetLook(key)
+	for _, look in ipairs(Settings.LOOKS) do
+		if look.key == key then
+			store().look = key
+			UI.ApplyLook(key)
+			fire()
+			return true
+		end
+	end
+	return false
+end
+
+function Settings.CycleLook()
+	local current = store().look
+	for i, look in ipairs(Settings.LOOKS) do
+		if look.key == current then
+			return Settings.SetLook(Settings.LOOKS[i % #Settings.LOOKS + 1].key)
+		end
+	end
+	return Settings.SetLook(Settings.LOOKS[1].key)
+end
+
+function Settings.LookLabel(key)
+	for _, look in ipairs(Settings.LOOKS) do
+		if look.key == key then
+			return look.label
+		end
+	end
+	return Settings.LOOKS[1].label
 end

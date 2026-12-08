@@ -1,0 +1,35 @@
+name: Release check
+
+# CurseForge packages from tags through its webhook. This catches a tag that
+# does not match the .toc version before anyone downloads the wrong build.
+on:
+  push:
+    tags:
+      - "**"
+
+jobs:
+  tag:
+    name: Tag matches the .toc version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          base="${tag%%-*}"
+          toc=$(sed -n 's/^## Version: *//p' GuildLedger/GuildLedger.toc | tr -d '\r')
+          echo "tag=$GITHUB_REF_NAME toc=$toc"
+          if [ "$base" != "$toc" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ## Version: $toc"
+            exit 1
+          fi
+      - name: Changelog has this version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          base="${tag%%-*}"
+          if ! grep -q "^## \[$base\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $base"
+            exit 1
+          fi
+      - name: Art files exist
+        run: node scripts/media.js

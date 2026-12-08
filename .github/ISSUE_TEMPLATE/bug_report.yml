@@ -1,0 +1,17 @@
+name: Bug report
+description: Something in GuildLedger does not work.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Output of /gl report
+      description: Type /gl report in the game and paste the block here.
+      render: text
+    validations:
+      required: true

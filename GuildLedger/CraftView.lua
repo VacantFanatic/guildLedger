@@ -1,0 +1,477 @@
+-- Crafting tab: which recipes the guild can make and who can make them, and
+-- which professions are well covered.
+local _, GL = ...
+
+local Craft = GL.Craft
+local Prices = GL.Prices
+local UI = GL.UI
+local T = UI.TOKENS
+local L = GL.L
+
+local CraftView = {}
+GL.CraftView = CraftView
+
+local CHIP_W, CHIP_H, CHIP_GAP, CHIPS_PER_ROW = 96, 24, 4, 6
+
+local state = {
+	mode = "recipes",
+	list = {},
+	search = "",
+	chips = {},
+	binding = "hidebop",
+}
+local ui = {}
+local tbl
+
+local BINDINGS = { "hidebop", "all", "boe", "bop", "unknown" }
+local BINDING_TEXT = {
+	hidebop = "hide BoP",
+	all = "all",
+	boe = "BoE only",
+	bop = "BoP only",
+	unknown = "unknown",
+}
+local RARITIES = { 0, 2, 3, 4 }
+local RARITY_TEXT = { [0] = "any", "common+", "uncommon+", "rare+", "epic+" }
+
+local COLUMNS = {
+	{
+		key = "c1",
+		label = "",
+		x = 12,
+		w = 240,
+		flex = 1,
+		font = "GameFontHighlight",
+	},
+	{ key = "c2", label = "", x = 258, w = 120, color = T.textMuted },
+	{ key = "c3", label = "", x = 384, w = 110, color = T.textMuted },
+	{ key = "c4", label = "", x = 500, w = 100, color = T.textMuted },
+}
+
+local HEADERS = {
+	recipes = { L["Recipe"], L["Profession"], L["Crafters"], L["Sells for"] },
+	requests = { L["Item"], L["Asked by"], L["Status"], L["Materials"] },
+}
+
+function CraftView.GetState()
+	return state
+end
+
+local onlineMap = Craft.OnlineMap
+
+local function crafterText(r)
+	if r.online > 0 then
+		return string.format("%d (%d online)", r.count, r.online)
+	end
+	return tostring(r.count)
+end
+
+local function sellsText(r)
+	if not Prices.Available() or r.key < 0 then
+		return "-"
+	end
+	local price = Prices.Auction(r.key)
+	return price and Prices.Money(price) or "-"
+end
+
+local function requestStatus(r)
+	if r.status == "claimed" then
+		return "Claimed by " .. (r.claimerName or "?")
+	end
+	return r.status:sub(1, 1):upper() .. r.status:sub(2)
+end
+
+local function fill(row, r)
+	local c = row.cells
+	if state.mode == "requests" then
+		c.c1:SetText(r.itemName)
+		c.c2:SetText(r.requesterName)
+		c.c3:SetText(requestStatus(r))
+		c.c4:SetText(r.mats and "Brings materials" or "Needs materials")
+		UI.SetColor(c.c3, r.status == "open" and T.accent or T.textMuted)
+		UI.SetColor(c.c4, T.textMuted)
+	elseif state.mode == "recipes" then
+		c.c1:SetText(r.name)
+		c.c2:SetText(r.prof)
+		c.c3:SetText(crafterText(r))
+		c.c4:SetText(sellsText(r))
+		UI.SetColor(c.c4, T.textMuted)
+	end
+end
+
+-- One chip per profession (and All), with how many people can craft it.
+local function buildChips()
+	local chips = { { prof = nil, label = "All", status = "ok" } }
+	for _, c in ipairs(Craft.Coverage()) do
+		chips[#chips + 1] = {
+			prof = c.prof,
+			label = c.prof,
+			crafters = c.crafters,
+			highest = c.highest,
+			status = c.status,
+		}
+	end
+	return chips
+end
+
+-- The line under the chips: what is selected, in words.
+function CraftView.Summary()
+	if state.mode == "requests" then
+		return string.format("%d open request(s).", Craft.OpenCount())
+	end
+	if state.prof then
+		for _, chip in ipairs(state.chips) do
+			if chip.prof == state.prof then
+				return string.format(
+					"%s: %d crafter%s, top skill %d.%s",
+					chip.prof,
+					chip.crafters,
+					chip.crafters == 1 and "" or "s",
+					chip.highest,
+					chip.status == "only" and " Only one person can make these."
+						or ""
+				)
+			end
+		end
+		return state.prof .. ": nobody has shared this profession yet."
+	end
+	local counts = Craft.Counts()
+	return string.format(
+		"%d recipes from %d crafters.",
+		counts.recipes,
+		counts.crafters
+	)
+end
+
+local function paintChips()
+	for i, chip in ipairs(state.chips) do
+		local b = ui.chips[i]
+		if b then
+			local text = chip.prof and (chip.label .. " " .. chip.crafters)
+				or chip.label
+			b:SetText(text)
+			UI.SetButtonActive(
+				b,
+				state.mode == "recipes" and chip.prof == state.prof
+			)
+			local fs = b.GetFontString and b:GetFontString()
+			if fs then
+				UI.SetColor(fs, chip.status == "only" and T.warning or T.text)
+			end
+			b:Show()
+		end
+	end
+	for i = #state.chips + 1, #ui.chips do
+		ui.chips[i]:Hide()
+	end
+end
+
+local function paint()
+	state.chips = buildChips()
+	paintChips()
+	UI.SetButtonActive(ui.requestsBtn, state.mode == "requests")
+	ui.requestsBtn:SetText("Requests " .. Craft.OpenCount())
+	for i, key in ipairs({ "c1", "c2", "c3", "c4" }) do
+		tbl.headers[key]:SetText(HEADERS[state.mode][i])
+	end
+	if state.mode == "recipes" and not Prices.Available() then
+		tbl.headers.c4:SetText("")
+	end
+	tbl:Paint(state.list, fill)
+	ui.search:SetShown(state.mode == "recipes")
+	ui.binding:SetShown(state.mode == "recipes")
+	ui.rarity:SetShown(state.mode == "recipes")
+	ui.binding:SetText("Binding: " .. BINDING_TEXT[state.binding])
+	ui.rarity:SetText("Quality: " .. RARITY_TEXT[state.rarity or 0])
+	ui.empty:SetShown(#state.list == 0)
+	local sharing = GL.db.settings.shareRecipes ~= false
+	ui.note:SetText(
+		CraftView.Summary()
+			.. (
+				sharing and ""
+				or "  You are not sharing your recipes (Settings)."
+			)
+	)
+end
+
+local function refresh()
+	if state.mode == "recipes" then
+		state.list = Craft.RecipeRows(
+			onlineMap(),
+			state.search,
+			state.prof,
+			{ binding = state.binding, rarity = state.rarity }
+		)
+	else
+		state.list = Craft.Requests()
+	end
+	paint()
+end
+
+function CraftView.SetMode(mode)
+	state.mode = mode
+	tbl.offset = 0
+	refresh()
+end
+
+-- Picks a profession chip; nil is All. Also leaves the Requests view.
+function CraftView.SetProfession(prof)
+	state.prof = prof
+	state.mode = "recipes"
+	tbl.offset = 0
+	refresh()
+end
+
+function CraftView.SetSearch(text)
+	state.search = text or ""
+	tbl.offset = 0
+	refresh()
+end
+
+local function whisper(name)
+	GL.Util.OpenWhisper(name)
+end
+
+local function prefs()
+	GL.db.ui.craft = GL.db.ui.craft or {}
+	return GL.db.ui.craft
+end
+
+-- Steps the binding or quality filter and remembers the choice.
+function CraftView.Cycle(name)
+	if name == "binding" then
+		state.binding = GL.Util.nextIn(BINDINGS, state.binding)
+		prefs().binding = state.binding
+	else
+		local at = GL.Util.nextIn(RARITIES, state.rarity or 0)
+		state.rarity = at ~= 0 and at or nil
+		prefs().rarity = state.rarity
+	end
+	tbl.offset = 0
+	refresh()
+end
+
+function CraftView.ResetFilters()
+	state.binding, state.rarity = "hidebop", nil
+	GL.db.ui.craft = nil
+	tbl.offset = 0
+	refresh()
+end
+
+-- One line per reagent: how many it needs and how many you carry. Nil when
+-- the reagents are not known yet.
+function CraftView.MaterialLines(r)
+	local list = GL.Market.Mats(r.key)
+	if not list then
+		return nil
+	end
+	local lines = {}
+	for _, m in ipairs(list) do
+		local have = 0
+		local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+		if count then
+			have = count(m.id) or 0
+		end
+		lines[#lines + 1] = string.format(
+			"%d x %s   |cff%s(you have %d)|r",
+			m.n,
+			Craft.RecipeName(m.id),
+			have >= m.n and "4ade80" or "fbbf24",
+			have
+		)
+	end
+	return lines
+end
+
+local function openMaterials(r)
+	local lines = CraftView.MaterialLines(r)
+	if not lines then
+		return
+	end
+	if not ui.materials then
+		ui.materials = UI.MakePanel(
+			"GuildLedgerMaterials",
+			340,
+			240,
+			{ resizable = false }
+		)
+		ui.matHead = UI.PanelTitle(ui.materials, "")
+		ui.matBody =
+			ui.materials:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		ui.matBody:SetPoint("TOPLEFT", 16, -52)
+		ui.matBody:SetWidth(300)
+		ui.matBody:SetJustifyH("LEFT")
+	end
+	ui.matHead:SetText(r.name or Craft.RecipeName(r.key))
+	ui.matBody:SetText(table.concat(lines, "\n"))
+	UI.OpenSidecar(ui.materials)
+end
+
+-- Clicking a request: what I may do with it, and a whisper to the asker.
+function CraftView.RequestMenu(r)
+	local items = {}
+	local function add(text, fn)
+		items[#items + 1] = { text = text, onClick = fn }
+	end
+	if r.status == "open" and not r.mine then
+		add("Claim: I will make it", function()
+			Craft.Claim(r.id)
+		end)
+	end
+	local active = r.status == "open" or r.status == "claimed"
+	if active and (r.mine or r.claimedByMe) then
+		add("Done: it was handed over", function()
+			Craft.Complete(r.id)
+		end)
+	end
+	if active and (r.mine or GL.Polls.IsOfficer(UnitGUID("player"))) then
+		add("Cancel the request", function()
+			Craft.Cancel(r.id)
+		end)
+	end
+	if not r.mine then
+		add("Whisper " .. r.requesterName, function()
+			whisper(r.requesterName)
+		end)
+	end
+	return items
+end
+
+-- Clicking a recipe: ask for it, or a menu of the people who can make it.
+function CraftView.OpenCrafters(r)
+	if state.mode == "requests" and r then
+		local items = CraftView.RequestMenu(r)
+		if #items > 0 then
+			UI.OpenMenu(items)
+		end
+		return
+	end
+	if state.mode ~= "recipes" or not r then
+		return
+	end
+	local items = {
+		{
+			text = "Request this: I bring materials",
+			onClick = function()
+				Craft.CreateRequest(r.key, true)
+			end,
+		},
+		{
+			text = "Request this: I need materials",
+			onClick = function()
+				Craft.CreateRequest(r.key, false)
+			end,
+		},
+	}
+	if CraftView.MaterialLines(r) then
+		table.insert(items, 1, {
+			text = "Materials and what I carry",
+			onClick = function()
+				openMaterials(r)
+			end,
+		})
+	end
+	for _, who in ipairs(r.crafters) do
+		items[#items + 1] = {
+			text = string.format(
+				"%s (%d)%s",
+				who.name,
+				who.skill,
+				who.online and "" or " - offline"
+			),
+			onClick = function()
+				whisper(who.name)
+			end,
+		}
+		if who.online and Craft.TradeLink(who.guid, r.prof) then
+			items[#items + 1] = {
+				text = "View " .. who.name .. "'s " .. r.prof,
+				onClick = function()
+					Craft.ViewProfession(who.guid, r.prof)
+				end,
+			}
+		end
+	end
+	if #items > 0 then
+		UI.OpenMenu(items)
+	end
+end
+
+function CraftView.Build(parent)
+	local panel = UI.ContentPanel(parent)
+	ui.chips = {}
+	for i = 1, CHIPS_PER_ROW * 2 do
+		local b = UI.MakeButton(panel, CHIP_W, function()
+			local chip = state.chips[i]
+			if chip then
+				CraftView.SetProfession(chip.prof)
+			end
+		end, CHIP_H)
+		local col, row =
+			(i - 1) % CHIPS_PER_ROW, math.floor((i - 1) / CHIPS_PER_ROW)
+		b:SetPoint(
+			"TOPLEFT",
+			panel,
+			"TOPLEFT",
+			col * (CHIP_W + CHIP_GAP),
+			-row * (CHIP_H + CHIP_GAP)
+		)
+		b:Hide()
+		ui.chips[i] = b
+	end
+	ui.requestsBtn = UI.MakeButton(panel, 110, function()
+		CraftView.SetMode(state.mode == "requests" and "recipes" or "requests")
+	end, 28, "primary")
+	ui.requestsBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60)
+	local saved = prefs()
+	state.binding = saved.binding or state.binding
+	state.rarity = saved.rarity
+	ui.binding = UI.MakeButton(panel, 130, function()
+		CraftView.Cycle("binding")
+	end, 28)
+	ui.binding:SetPoint("TOPLEFT", panel, "TOPLEFT", 208, -60)
+	ui.rarity = UI.MakeButton(panel, 130, function()
+		CraftView.Cycle("rarity")
+	end, 28)
+	ui.rarity:SetPoint("TOPLEFT", panel, "TOPLEFT", 344, -60)
+	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
+	ui.search:SetScript("OnTextChanged", function(self)
+		CraftView.SetSearch(self:GetText())
+	end)
+	ui.search:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	ui.note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.note:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -94)
+	ui.note:SetWidth(UI.CONTENT_W - 8)
+	ui.note:SetJustifyH("LEFT")
+	UI.SetColor(ui.note, T.textMuted)
+
+	tbl = UI.MakeTable(panel, {
+		columns = COLUMNS,
+		rowHeight = 26,
+		top = -136,
+		headerY = -116,
+		ruleY = -132,
+		onClick = CraftView.OpenCrafters,
+	})
+	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
+	ui.empty:SetWidth(560)
+	ui.empty:SetJustifyH("LEFT")
+	ui.empty:SetText(
+		L["Nothing here yet. Open a profession window to scan yours; "]
+			.. L["other members appear as they open theirs."]
+	)
+	UI.SetColor(ui.empty, T.textMuted)
+
+	panel:SetScript("OnShow", refresh)
+	Craft.Subscribe(function()
+		if panel:IsShown() then
+			refresh()
+		end
+	end)
+	panel:Hide()
+	return panel
+end

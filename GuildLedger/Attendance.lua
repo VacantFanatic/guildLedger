@@ -78,6 +78,11 @@ function Attendance.CycleWindow()
 	fire()
 end
 
+function Attendance.SetAuto(on)
+	store().auto = on and true or false
+	fire()
+end
+
 function Attendance.ToggleAuto()
 	store().auto = not store().auto
 	fire()
@@ -404,12 +409,15 @@ end
 function Attendance.Init()
 	local frame = CreateFrame("Frame")
 	local since = 0
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if since >= TICK_SECONDS then
-			since = 0
-			pcall(Attendance.CheckAuto)
-		end
-	end)
+	frame:SetScript(
+		"OnUpdate",
+		GL.Perf.Wrap("Attendance tick", function(_, elapsed)
+			since = since + elapsed
+			if since >= TICK_SECONDS then
+				since = 0
+				pcall(Attendance.CheckAuto)
+			end
+		end)
+	)
 	Attendance.frame = frame
 end

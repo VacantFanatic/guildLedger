@@ -75,7 +75,12 @@ function RunInsideTests()
 
 	-- the main window and its tabs, at the smallest and the default size
 	GuildLedgerWindow:Show()
-	for _, size in ipairs({ { 700, 440 }, { 740, 520 }, { 1000, 700 } }) do
+	local nav = ns.UI.NAV_W
+	for _, size in ipairs({
+		{ 700 + nav, 440 },
+		{ 740 + nav, 520 },
+		{ 1000 + nav, 700 },
+	}) do
 		GuildLedgerWindow:SetSize(size[1], size[2])
 		GuildLedgerWindow.scripts.OnSizeChanged(GuildLedgerWindow)
 		for _, f in ipairs(frames) do
@@ -84,7 +89,7 @@ function RunInsideTests()
 				and not f.scripts.OnClick
 				and f.scripts.OnShow
 			then
-				f:SetSize(size[1] - 32, size[2] - 96)
+				f:SetSize(size[1] - 32 - nav, size[2] - 96)
 				if f.scripts.OnSizeChanged then
 					f.scripts.OnSizeChanged(f)
 				end

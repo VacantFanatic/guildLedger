@@ -55,8 +55,54 @@ Commands.Register(
 	end
 )
 
+Commands.Register("activity", "open the online heatmap", function()
+	GL.Window.OpenTab("activity")
+end)
+
+Commands.Register("prospect", "add your target to the prospect list", function()
+	GL.Recruits.AddFromUnit("target")
+end)
+
 Commands.Register("settings", "open the settings panel", function()
 	GL.SettingsView.Toggle()
+end)
+
+Commands.Register("report", "copy a report for a bug report", function()
+	GL.Report.Open()
+end)
+
+Commands.Register("perf", "time the addon: on, off, or show results", function()
+	local Perf = GL.Perf
+	if not Perf.Enabled() then
+		Perf.Reset()
+		Perf.Enable(true)
+		GL.Print("performance probe on. Play a while, then type /gl perf.")
+		return
+	end
+	for _, line in ipairs(Perf.Lines()) do
+		print("  " .. line)
+	end
+	Perf.Enable(false)
+end)
+
+Commands.Register("crafting", "open the crafting tab", function()
+	GL.Window.OpenTab("crafting")
+end)
+
+Commands.Register("market", "open the market tab", function()
+	GL.Window.OpenTab("market")
+end)
+
+Commands.Register("loot", "open the loot tab", function()
+	GL.Window.OpenTab("loot")
+end)
+
+Commands.Register("bank", "open the bank and gold tab", function()
+	GL.Window.OpenTab("bank")
+end)
+
+Commands.Register("setup", "run the first-time setup again", function()
+	GL.Setup.Open()
 end)
 
 Commands.Register("announce", "open the announcement composer", function()

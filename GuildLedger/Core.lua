@@ -29,6 +29,7 @@ local function readVersion()
 end
 
 local function initDB()
+	local fresh = GuildLedgerDB == nil or next(GuildLedgerDB) == nil
 	GuildLedgerDB = GuildLedgerDB or {}
 	local db = GuildLedgerDB
 	db.launcher = db.launcher or {}
@@ -101,12 +102,20 @@ local function initDB()
 	db.history = db.history or {}
 	db.history.days = db.history.days or {}
 	db.history.order = db.history.order or {}
+	db.activity = db.activity or {}
+	db.activity.slots = db.activity.slots or {}
 	db.settings = db.settings or {}
 	for key, value in pairs(GL.Settings.DEFAULTS) do
 		if db.settings[key] == nil then
 			db.settings[key] = value
 		end
 	end
+	-- Players who already had data skip the first-run setup.
+	db.setup = db.setup or { seen = not fresh }
+	db.crafting = db.crafting or {}
+	db.crafting.members = db.crafting.members or {}
+	db.crafting.names = db.crafting.names or {}
+	db.goals = db.goals or {}
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
 	db.recruits.seq = db.recruits.seq or 0
@@ -119,6 +128,8 @@ local function initDB()
 	db.log.seq = db.log.seq or 0
 	db.log.seen = db.log.seen or 0
 	GL.db = db
+	GL.UI.ApplyLook(db.settings.look)
+	GL.Locale.Use(GetLocale())
 end
 
 SLASH_GUILDLEDGER1 = "/gl"
@@ -140,7 +151,15 @@ frame:SetScript("OnEvent", function(_, _, name)
 	GL.Schedule.Init()
 	GL.Attendance.Init()
 	GL.Polls.Init()
+	GL.Activity.Init()
+	GL.Recruits.Init()
 	GL.Announce.Init()
+	GL.Setup.Init()
+	GL.Craft.Init()
+	GL.Bank.Init()
+	GL.Goals.Init()
+	GL.Watch.Init()
+	GL.Loot.Init()
 	GL.Print(
 		"v" .. GL.version .. " loaded. Click the floating button or type /gl"
 	)

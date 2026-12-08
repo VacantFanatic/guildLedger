@@ -84,6 +84,16 @@ function Signups.RoleOf(classFile, tagText, notes)
 	return nil, nil
 end
 
+-- Counts of an open event's invites by group: { yes, maybe, no, none }.
+function Signups.Counts(invites)
+	local counts = { yes = 0, maybe = 0, no = 0, none = 0 }
+	for _, inv in ipairs(invites or {}) do
+		local _, group = Signups.StatusInfo(inv.inviteStatus)
+		counts[group] = (counts[group] or 0) + 1
+	end
+	return counts
+end
+
 -- Reads "Needs: 4 tanks, 10 healers, 26 DPS" from an event description.
 function Signups.ParseNeeds(description)
 	local t, h, d = (description or ""):lower():match(

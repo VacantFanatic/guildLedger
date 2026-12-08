@@ -1,6 +1,8 @@
 -- Probe tools: record what the Forever client actually exposes.
 -- /glprobe  : roster, build and calendar API snapshot (v1).
 -- /glprobe2 : last-online, guild permissions, role APIs, calendar API (v2).
+-- /glprobe4 : activity sharing between clients (run it on two at once).
+-- /glprobe5 : which calendar calls exist for editing an event.
 -- The Probe tab in the main window also offers a click-driven calendar test.
 -- Results land in WTF/Account/<ACCOUNT>/SavedVariables/GuildLedger.lua after
 -- /reload, under the keys `probe` and `probe2`.
@@ -714,6 +716,265 @@ function Probe.RunV3()
 end
 
 ------------------------------------------------------------------------
+-- v4 probe: does activity sharing work between clients?
+------------------------------------------------------------------------
+
+local VERDICT_COLOURS = {
+	PASS = "|cff40ff40",
+	FAIL = "|cffff4040",
+	WARN = "|cffffc040",
+	WAIT = "|cff9ca3af",
+}
+
+local function reportCheck(title, check)
+	local verdict = GL.Activity.Verdict(check)
+	GL.Print(title)
+	local saved = {}
+	for i, line in ipairs(verdict) do
+		local colour = VERDICT_COLOURS[line[1]] or ""
+		GL.Print(string.format("  %s%s|r  %s", colour, line[1], line[2]))
+		saved[i] = line[1] .. " " .. line[2]
+	end
+	return saved
+end
+
+-- Pings the guild and asks for the last week of activity data, then reports
+-- what came back after 5 and 12 seconds. Run it on two clients at once: each
+-- should see the other answer, with the same data.
+function Probe.RunV4()
+	local A = GL.Activity
+	local check = A.StartCheck()
+	local p4 = { takenAt = time(), token = check.token }
+	GuildLedgerDB.probe4 = p4
+	GL.Print("sync check sent. Results in 5 and 12 seconds.")
+	C_Timer.After(5, function()
+		reportCheck("sync check after 5 seconds:", check)
+	end)
+	C_Timer.After(12, function()
+		p4.lines = reportCheck("sync check after 12 seconds:", check)
+		log("v4 probe saved. Use Reload UI to write it to disk.")
+	end)
+end
+
+------------------------------------------------------------------------
+-- v5 probe: can events be edited?
+------------------------------------------------------------------------
+
+local EDIT_FUNCS = {
+	"UpdateEvent",
+	"EventSetTitle",
+	"EventSetDescription",
+	"EventSetDate",
+	"EventSetTime",
+	"EventSetType",
+	"EventCanEdit",
+	"OpenEvent",
+	"GetEventInfo",
+}
+
+-- Reports which calendar calls exist for editing an event, and whether the
+-- currently open event may be edited. Saved under `probe5`.
+function Probe.RunV5()
+	local found, lines5 = {}, {}
+	for _, name in ipairs(EDIT_FUNCS) do
+		local has = C_Calendar ~= nil and type(C_Calendar[name]) == "function"
+		found[name] = has
+		lines5[#lines5 + 1] = (has and "yes  " or "NO   ") .. name
+	end
+	local open = GL.Schedule.ReadOpenEvent()
+	if open then
+		lines5[#lines5 + 1] = "open event: "
+			.. tostring(open.info.title)
+			.. (open.canEdit and " (you can edit it)" or " (read only)")
+		lines5[#lines5 + 1] = "created by: " .. tostring(open.info.invitedBy)
+		for _, inv in ipairs(open.invites) do
+			if inv.inviteIsMine then
+				lines5[#lines5 + 1] = "your invite: status "
+					.. tostring(inv.inviteStatus)
+					.. ", role "
+					.. tostring(inv.modStatus)
+			end
+		end
+		local can, why = GL.Schedule.CanEditOpen(open)
+		lines5[#lines5 + 1] = "addon verdict: "
+			.. (can and "can edit" or ("cannot edit: " .. why))
+	else
+		lines5[#lines5 + 1] =
+			"no event is open (open one in the sign-up panel, then run again)"
+	end
+	GuildLedgerDB.probe5 = { takenAt = time(), found = found, lines = lines5 }
+	GL.Print("edit probe:")
+	for _, line in ipairs(lines5) do
+		GL.Print("  " .. line)
+	end
+	GL.Print(
+		found.UpdateEvent and "Editing events should work."
+			or "UpdateEvent is missing: the Edit button will show an error."
+	)
+end
+
+-- Which profession, item and guild bank calls (and Auctionator) exist in
+-- this client, for the crafting and bank tabs. Saved under `probe6`.
+local ECONOMY_CALLS = {
+	"GetNumTradeSkills",
+	"GetTradeSkillInfo",
+	"GetTradeSkillLine",
+	"GetTradeSkillItemLink",
+	"GetTradeSkillNumReagents",
+	"GetTradeSkillReagentInfo",
+	"GetTradeSkillReagentItemLink",
+	"GetNumCrafts",
+	"GetCraftInfo",
+	"GetCraftItemLink",
+	"GetItemInfo",
+	"GetItemCount",
+	"GetMoney",
+	"GetGuildBankMoney",
+	"GetNumGuildBankTabs",
+	"GetGuildBankTabInfo",
+	"QueryGuildBankLog",
+	"QueryGuildBankTab",
+	"GetNumGuildBankMoneyTransactions",
+	"GetGuildBankMoneyTransaction",
+	"GetNumGuildBankTransactions",
+	"GetGuildBankTransaction",
+	"GetGuildBankItemLink",
+	"GetGuildBankItemInfo",
+}
+
+function Probe.RunV6()
+	local found, lines6 = {}, {}
+	for _, name in ipairs(ECONOMY_CALLS) do
+		local has = type(_G[name]) == "function"
+		found[name] = has
+		lines6[#lines6 + 1] = (has and "yes  " or "NO   ") .. name
+	end
+	local ui = type(C_TradeSkillUI) == "table"
+	found.C_TradeSkillUI = ui
+	lines6[#lines6 + 1] = (ui and "yes  " or "NO   ") .. "C_TradeSkillUI"
+	found.Auctionator = GL.Prices.Available()
+	lines6[#lines6 + 1] = (found.Auctionator and "yes  " or "NO   ")
+		.. "Auctionator.API.v1.GetAuctionPriceByItemID"
+	GuildLedgerDB.probe6 = { takenAt = time(), found = found, lines = lines6 }
+	return found, lines6
+end
+
+-- The newer profession and item calls (C_TradeSkillUI, C_Item). Run it with a
+-- profession window open to also count the recipes the game lists. Saved
+-- under `probe7`.
+local PROFESSION_CALLS = {
+	"GetAllRecipeIDs",
+	"GetRecipeInfo",
+	"GetRecipeSchematic",
+	"GetRecipeItemLink",
+	"GetRecipeNumReagents",
+	"GetRecipeReagentInfo",
+	"GetRecipeReagentItemLink",
+	"GetBaseProfessionInfo",
+	"GetProfessionInfoBySkillLineID",
+	"GetTradeSkillLine",
+	"GetAllProfessionTradeSkillLines",
+	"IsTradeSkillReady",
+	"IsTradeSkillLinked",
+	"OpenTradeSkill",
+	"CloseTradeSkill",
+	"GetCategories",
+	"GetCategoryInfo",
+}
+local ITEM_CALLS = {
+	"GetItemInfo",
+	"GetItemCount",
+	"GetItemInfoInstant",
+	"GetItemNameByID",
+	"RequestLoadItemDataByID",
+}
+
+-- A short description of a value's shape, for bug reports: types instead of
+-- contents, lists as [n]type, tables cut off at `depth` and at 12 keys.
+function Probe.Shape(v, depth)
+	depth = depth or 4
+	if type(v) ~= "table" then
+		return type(v)
+	end
+	if next(v) == nil then
+		return "{}"
+	end
+	if #v > 0 then
+		return "[" .. #v .. "]" .. Probe.Shape(v[1], depth)
+	end
+	if depth <= 0 then
+		return "..."
+	end
+	local keys = {}
+	for k in pairs(v) do
+		keys[#keys + 1] = tostring(k)
+	end
+	table.sort(keys)
+	local out = {}
+	for i, k in ipairs(keys) do
+		if i > 12 then
+			out[#out + 1] = "..."
+			break
+		end
+		out[#out + 1] = k .. "=" .. Probe.Shape(v[k], depth - 1)
+	end
+	return "{" .. table.concat(out, ",") .. "}"
+end
+
+function Probe.RunV7()
+	local found, lines7 = {}, {}
+	local function note(key, has)
+		found[key] = has
+		lines7[#lines7 + 1] = (has and "yes  " or "NO   ") .. key
+	end
+	for _, name in ipairs(PROFESSION_CALLS) do
+		note(
+			"C_TradeSkillUI." .. name,
+			type(C_TradeSkillUI) == "table"
+				and type(C_TradeSkillUI[name]) == "function"
+		)
+	end
+	for _, name in ipairs(ITEM_CALLS) do
+		note(
+			"C_Item." .. name,
+			type(C_Item) == "table" and type(C_Item[name]) == "function"
+		)
+	end
+	if found["C_TradeSkillUI.GetAllRecipeIDs"] then
+		local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+		local n = (ok and type(ids) == "table") and #ids or 0
+		lines7[#lines7 + 1] = n
+			.. " recipe ids listed"
+			.. (n == 0 and " (open a profession window, then run again)" or "")
+		local first = ok and type(ids) == "table" and ids[1]
+		local T = C_TradeSkillUI
+		if first and T.GetRecipeSchematic then
+			local good, schematic = pcall(T.GetRecipeSchematic, first, false)
+			lines7[#lines7 + 1] = "schematic "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and schematic or "error")
+		end
+		if first and T.GetRecipeInfo then
+			local good, info = pcall(T.GetRecipeInfo, first)
+			lines7[#lines7 + 1] = "recipe info "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and info or "error")
+		end
+		if first and T.GetRecipeItemLink then
+			local good, link = pcall(T.GetRecipeItemLink, first)
+			lines7[#lines7 + 1] = "item link "
+				.. first
+				.. ": "
+				.. Probe.Shape(good and link or "error")
+		end
+	end
+	GuildLedgerDB.probe7 = { takenAt = time(), found = found, lines = lines7 }
+	return found, lines7
+end
+
+------------------------------------------------------------------------
 -- slash commands
 ------------------------------------------------------------------------
 
@@ -732,4 +993,32 @@ end
 SLASH_GLPROBE31 = "/glprobe3"
 SlashCmdList["GLPROBE3"] = function()
 	Probe.RunV3()
+end
+
+SLASH_GLPROBE41 = "/glprobe4"
+SlashCmdList["GLPROBE4"] = function()
+	Probe.RunV4()
+end
+
+SLASH_GLPROBE51 = "/glprobe5"
+SlashCmdList["GLPROBE5"] = function()
+	Probe.RunV5()
+end
+
+SLASH_GLPROBE61 = "/glprobe6"
+SlashCmdList["GLPROBE6"] = function()
+	local _, lines6 = Probe.RunV6()
+	GL.Print("economy probe (copy this into a bug report):")
+	for _, line in ipairs(lines6) do
+		GL.Print("  " .. line)
+	end
+end
+
+SLASH_GLPROBE71 = "/glprobe7"
+SlashCmdList["GLPROBE7"] = function()
+	local _, lines7 = Probe.RunV7()
+	GL.Print("profession probe (copy this into a bug report):")
+	for _, line in ipairs(lines7) do
+		GL.Print("  " .. line)
+	end
 end

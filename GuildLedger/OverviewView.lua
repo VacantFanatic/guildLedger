@@ -283,6 +283,7 @@ function OverviewView.Build(parent)
 
 	local chart = CreateFrame("Frame", nil, panel)
 	chart:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -76)
+	UI.BoxAround(panel, chart, 1)
 	local base = chart:CreateTexture(nil, "BACKGROUND")
 	base:SetPoint("BOTTOMLEFT", 0, 0)
 	UI.Fill(base, T.border)
@@ -306,6 +307,9 @@ function OverviewView.Build(parent)
 	end
 	local classesF, rolesF, levelsF = slot(), slot(), slot()
 	local attF, awayF = slot(), slot()
+	for _, f in ipairs({ classesF, rolesF, levelsF, attF, awayF }) do
+		UI.BoxAround(panel, f, 6)
+	end
 	ui.cols.classes = buildColumn(classesF, "Classes", 0, 0, 9)
 	ui.cols.roles = buildColumn(rolesF, "Roles (active)", 0, 0, 3)
 	ui.cols.levels = buildColumn(levelsF, "Levels", 0, 0, 7)
@@ -369,14 +373,14 @@ function OverviewView.Build(parent)
 			bar.online:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x + 3, 1)
 			bar.online:SetWidth(math.max(2, barW - 6))
 		end
-		local top = 98 + chartH
+		local top = 106 + chartH
 		local colX = math.floor(w / 3)
 		local blocks = {
-			{ classesF, 0, 0, 150 },
-			{ rolesF, colX, 0, 150 },
-			{ levelsF, 2 * colX, 0, 150 },
-			{ attF, colX, 84, 60 },
-			{ awayF, 2 * colX, 138, 60 },
+			{ classesF, 6, 0, 162 },
+			{ rolesF, colX + 6, 0, 66 },
+			{ levelsF, 2 * colX + 6, 0, 130 },
+			{ attF, colX + 6, 90, 60 },
+			{ awayF, 2 * colX + 6, 148, 60 },
 		}
 		for _, b in ipairs(blocks) do
 			b[1]:ClearAllPoints()

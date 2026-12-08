@@ -5,7 +5,7 @@ local _, GL = ...
 local UI = {}
 GL.UI = UI
 
-local unpack = table.unpack or unpack
+local unpack = table.unpack or unpack -- luacheck: ignore 143
 
 -- Spacing system: a 16px gutter around everything, and gaps taken from
 -- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window is
@@ -14,11 +14,20 @@ local unpack = table.unpack or unpack
 UI.GUTTER = 16
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
+-- The left menu and the gap after it: content starts this far further right.
+UI.NAV_W = 132
 
--- The area under the tab row that each tab fills.
+-- The area under the main buttons, right of the left menu, that each tab
+-- fills.
 function UI.ContentPanel(parent)
 	local panel = CreateFrame("Frame", nil, parent)
-	panel:SetPoint("TOPLEFT", parent, "TOPLEFT", UI.GUTTER, UI.CONTENT_TOP)
+	panel:SetPoint(
+		"TOPLEFT",
+		parent,
+		"TOPLEFT",
+		UI.GUTTER + UI.NAV_W,
+		UI.CONTENT_TOP
+	)
 	panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -UI.GUTTER, UI.GUTTER)
 	return panel
 end
@@ -254,6 +263,72 @@ function UI.FitRows(panel, top, rowH, bottom, maxRows, default)
 	return math.max(1, math.min(maxRows, math.floor((h - top - bottom) / rowH)))
 end
 
+-- Column headings and the rule under them (only when spec.ruleY is set).
+local function makeTableHeaders(panel, spec, tbl, base)
+	if spec.ruleY then
+		for _, c in ipairs(spec.columns) do
+			local fs =
+				panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			fs:SetText(c.label or "")
+			UI.SetColor(fs, T.textMuted)
+			tbl.headers[c.key] = fs
+		end
+		tbl.rule = UI.Divider(panel, 0, spec.ruleY, base)
+	end
+end
+
+-- One data row of a table: stripe, hover, selection, cells and click handlers.
+local function makeTableRow(tbl, spec, index)
+	local rowH = spec.rowHeight
+	local row = CreateFrame("Frame", nil, tbl.holder)
+	row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
+	row:EnableMouse(true)
+	UI.Stripe(row, index)
+	row.hover = row:CreateTexture(nil, "BORDER")
+	row.hover:SetAllPoints()
+	row.hover:SetColorTexture(1, 1, 1, 0.07)
+	row.hover:Hide()
+	UI.AddSelection(row)
+	if spec.bar then
+		row.bar = row:CreateTexture(nil, "ARTWORK")
+		row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
+		row.bar:SetSize(3, rowH - 12)
+	end
+	row.cells = {}
+	for _, c in ipairs(spec.columns) do
+		local fs = row:CreateFontString(
+			nil,
+			"OVERLAY",
+			c.font or "GameFontHighlightSmall"
+		)
+		fs:SetJustifyH(c.justify or "LEFT")
+		fs:SetWordWrap(false)
+		UI.SetColor(fs, c.color or T.text)
+		row.cells[c.key] = fs
+	end
+	row:SetScript("OnMouseUp", function(self)
+		if self.rec and spec.onClick then
+			spec.onClick(self.rec, self)
+		end
+	end)
+	row:SetScript("OnEnter", function(self)
+		self.hover:Show()
+		if self.rec and spec.onEnter then
+			spec.onEnter(self.rec, self)
+		end
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.hover:Hide()
+		if spec.onLeave then
+			spec.onLeave(self.rec, self)
+		else
+			UI.HideTooltip()
+		end
+	end)
+	row:Hide()
+	return row
+end
+
 -- Builds a table inside `panel`. spec:
 --   columns   { key, label, x, w, flex, font, color } for each column
 --   rowHeight, top (y of the first row), headerY, ruleY (omit for no header)
@@ -272,76 +347,19 @@ function UI.MakeTable(panel, spec)
 	local maxRows = spec.maxRows or 40
 	local defaultRows = spec.defaultRows or 12
 
-	if spec.ruleY then
-		for _, c in ipairs(spec.columns) do
-			local fs =
-				panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-			fs:SetText(c.label or "")
-			UI.SetColor(fs, T.textMuted)
-			tbl.headers[c.key] = fs
-		end
-		tbl.rule = UI.Divider(panel, 0, spec.ruleY, base)
-	end
+	makeTableHeaders(panel, spec, tbl, base)
 
 	tbl.holder = CreateFrame("Frame", nil, panel)
 	tbl.holder:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, spec.top)
+	tbl.box = UI.BoxAround(panel, tbl.holder, 1)
 
 	for index = 1, maxRows do
-		local row = CreateFrame("Frame", nil, tbl.holder)
-		row:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 0, -(index - 1) * rowH)
-		row:EnableMouse(true)
-		if index % 2 == 0 then
-			local stripe = row:CreateTexture(nil, "BACKGROUND")
-			stripe:SetAllPoints()
-			stripe:SetColorTexture(1, 1, 1, 0.04)
-		end
-		row.hover = row:CreateTexture(nil, "BORDER")
-		row.hover:SetAllPoints()
-		row.hover:SetColorTexture(1, 1, 1, 0.07)
-		row.hover:Hide()
-		if spec.bar then
-			row.bar = row:CreateTexture(nil, "ARTWORK")
-			row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-			row.bar:SetSize(3, rowH - 12)
-		end
-		row.cells = {}
-		for _, c in ipairs(spec.columns) do
-			local fs = row:CreateFontString(
-				nil,
-				"OVERLAY",
-				c.font or "GameFontHighlightSmall"
-			)
-			fs:SetJustifyH(c.justify or "LEFT")
-			fs:SetWordWrap(false)
-			UI.SetColor(fs, c.color or T.text)
-			row.cells[c.key] = fs
-		end
-		row:SetScript("OnMouseUp", function(self)
-			if self.rec and spec.onClick then
-				spec.onClick(self.rec, self)
-			end
-		end)
-		row:SetScript("OnEnter", function(self)
-			self.hover:Show()
-			if self.rec and spec.onEnter then
-				spec.onEnter(self.rec, self)
-			end
-		end)
-		row:SetScript("OnLeave", function(self)
-			self.hover:Hide()
-			if spec.onLeave then
-				spec.onLeave(self.rec, self)
-			else
-				UI.HideTooltip()
-			end
-		end)
-		row:Hide()
-		tbl.rows[index] = row
+		tbl.rows[index] = makeTableRow(tbl, spec, index)
 	end
 	tbl.visible = math.min(maxRows, defaultRows)
 
 	-- The rows that fit under the header in the panel's current height.
-	function tbl:Visible()
+	function tbl.Visible()
 		return UI.FitRows(
 			panel,
 			-spec.top,
@@ -357,7 +375,7 @@ function UI.MakeTable(panel, spec)
 	end
 
 	-- Places headers, rule and cells for the panel's current width.
-	function tbl:Relayout()
+	function tbl.Relayout()
 		local w = panel:GetWidth()
 		if type(w) ~= "number" or w <= 0 then
 			w = base
@@ -401,6 +419,7 @@ function UI.MakeTable(panel, spec)
 			if rec then
 				row.rec = rec
 				self.fill(row, rec)
+				UI.RowSelect(row, spec.isSelected and spec.isSelected(rec))
 				row:Show()
 			else
 				row.rec = nil
@@ -470,12 +489,95 @@ function UI.Divider(parent, x, y, width)
 	return rule
 end
 
+-- Alternate row shading: every second row (even `index`) gets a lighter
+-- band behind its content. Returns the texture, or nil for the plain rows.
+-- The highlight for the row whose details are open: an amber wash and a
+-- two pixel amber edge. Create once per row, then call UI.RowSelect.
+function UI.AddSelection(row)
+	if rawget(row, "selection") then
+		return row.selection
+	end
+	local sel = {}
+	sel.fill = row:CreateTexture(nil, "BORDER", nil, 2)
+	sel.fill:SetAllPoints()
+	UI.Fill(sel.fill, UI.Alpha(TW.amber500, 0.16))
+	sel.edge = row:CreateTexture(nil, "BORDER", nil, 3)
+	sel.edge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+	sel.edge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	sel.edge:SetWidth(2)
+	UI.Fill(sel.edge, TW.amber500)
+	sel.fill:Hide()
+	sel.edge:Hide()
+	row.selection = sel
+	return sel
+end
+
+function UI.RowSelect(row, on)
+	local sel = UI.AddSelection(row)
+	sel.fill:SetShown(on and true or false)
+	sel.edge:SetShown(on and true or false)
+end
+
+function UI.Stripe(row, index)
+	if index % 2 ~= 0 then
+		return nil
+	end
+	local stripe = row:CreateTexture(nil, "BACKGROUND")
+	stripe:SetAllPoints()
+	UI.Fill(stripe, UI.Alpha(TW.gray700, 0.4))
+	return stripe
+end
+
+-- A one pixel border with a faint fill, drawn on `frame` behind its other
+-- content and anchored to `target` (a frame inside it), so it follows the
+-- target when that is resized. `pad` is how far the border sits outside the
+-- target. Child frames (rows, buttons) draw above it.
+function UI.BoxAround(frame, target, pad)
+	pad = pad or 1
+	local box = { parts = {} }
+	local function part(sublevel, colour)
+		local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		UI.Fill(t, colour)
+		box.parts[#box.parts + 1] = t
+		return t
+	end
+	local fill = part(-8, UI.Alpha(TW.gray900, 0.55))
+	fill:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	fill:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	local top = part(-7, T.border)
+	top:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	top:SetPoint("TOPRIGHT", target, "TOPRIGHT", pad, pad)
+	top:SetHeight(1)
+	local bottom = part(-7, T.border)
+	bottom:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -pad, -pad)
+	bottom:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	bottom:SetHeight(1)
+	local left = part(-7, T.border)
+	left:SetPoint("TOPLEFT", target, "TOPLEFT", -pad, pad)
+	left:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", -pad, -pad)
+	left:SetWidth(1)
+	local right = part(-7, T.border)
+	right:SetPoint("TOPRIGHT", target, "TOPRIGHT", pad, pad)
+	right:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", pad, -pad)
+	right:SetWidth(1)
+	function box:SetShown(shown)
+		for _, t in ipairs(self.parts) do
+			t:SetShown(shown)
+		end
+	end
+	return box
+end
+
 -- Wraps fn so an error is printed once to chat (with `name`) instead of
 -- silently leaving a tab half drawn.
 function UI.Guard(name, fn)
 	local reported = false
+	fn = GL.Perf.Wrap(name, fn)
 	return function(...)
 		local ok, err = pcall(fn, ...)
+		if not ok and GL.Report then
+			GL.Report.Note(name, err)
+		end
 		if not ok and not reported then
 			reported = true
 			GL.Print("|cffff4040error in " .. name .. ":|r " .. tostring(err))
@@ -583,6 +685,97 @@ local COLORS = {
 	panel = alpha(TW.gray900, 0.97),
 }
 UI.COLORS = COLORS
+
+-- Looks replace some of the palette. "dark" is the palette above.
+local BASE = {}
+for k, v in pairs(COLORS) do
+	BASE[k] = v
+end
+local BASE_TOKENS = {}
+for k, v in pairs(T) do
+	BASE_TOKENS[k] = v
+end
+UI.LOOKS = {
+	dark = { colors = {}, tokens = {} },
+	contrast = {
+		colors = {
+			panel = { 0, 0, 0, 1 },
+			bg = { 0.04, 0.04, 0.04, 1 },
+			bgHover = { 0.16, 0.16, 0.16, 1 },
+			border = { 0.75, 0.75, 0.75, 1 },
+			borderStrong = { 1, 1, 1, 1 },
+			text = { 1, 1, 1, 1 },
+		},
+		tokens = {
+			text = { 1, 1, 1, 1 },
+			textMuted = { 0.85, 0.85, 0.85, 1 },
+			textFaint = { 0.7, 0.7, 0.7, 1 },
+			border = { 0.75, 0.75, 0.75, 1 },
+		},
+	},
+	-- Forge iron and blood red, with bone-coloured text and brass for warnings.
+	horde = {
+		colors = {
+			panel = alpha(hex("#140f0d"), 0.97),
+			bg = alpha(hex("#241a17"), 0.95),
+			bgHover = alpha(hex("#35241f"), 0.95),
+			bgDown = alpha(hex("#17100e"), 0.95),
+			border = hex("#3a2a24"),
+			borderStrong = hex("#6b5246"),
+			borderActive = hex("#c0352e"),
+			text = hex("#e9dfcf"),
+			textActive = hex("#f2c98a"),
+			textDisabled = hex("#5c4c42"),
+			primary = alpha(hex("#b3291f"), 0.97),
+			primaryHover = alpha(hex("#d2423a"), 0.97),
+			primaryDown = alpha(hex("#8a1d16"), 0.97),
+			primaryText = hex("#f6ecdc"),
+			danger = alpha(hex("#5e1a16"), 0.95),
+			dangerHover = alpha(hex("#7a2420"), 0.95),
+			dangerDown = alpha(hex("#431210"), 0.95),
+		},
+		tokens = {
+			text = hex("#e9dfcf"),
+			textMuted = hex("#b7a791"),
+			textFaint = hex("#8a7a68"),
+			accent = hex("#e0574c"),
+			warning = hex("#d9a441"),
+			danger = hex("#ff7a6b"),
+			success = hex("#8fcf7a"),
+			surface = hex("#140f0d"),
+			raised = hex("#241a17"),
+			border = hex("#3a2a24"),
+		},
+	},
+	slate = {
+		colors = {
+			panel = alpha(hex("#0f172a"), 0.97),
+			bg = alpha(hex("#1e293b"), 0.95),
+			bgHover = alpha(hex("#334155"), 0.95),
+			border = hex("#334155"),
+			borderStrong = hex("#475569"),
+			borderActive = hex("#38bdf8"),
+			primary = alpha(hex("#0ea5e9"), 0.95),
+			primaryHover = alpha(hex("#38bdf8"), 0.95),
+			primaryDown = alpha(hex("#0284c7"), 0.95),
+		},
+		tokens = { accent = hex("#38bdf8"), border = hex("#334155") },
+	},
+}
+-- The Pixel look wears the Horde palette; only its window art differs.
+UI.LOOKS.pixel = UI.LOOKS.horde
+
+-- Puts the palette of a look into COLORS and TOKENS (in place, so views
+-- that hold the tables see it).
+function UI.ApplyLook(key)
+	local look = UI.LOOKS[key] or UI.LOOKS.dark
+	for k, v in pairs(BASE) do
+		COLORS[k] = look.colors[k] or v
+	end
+	for k, v in pairs(BASE_TOKENS) do
+		T[k] = look.tokens[k] or v
+	end
+end
 
 ------------------------------------------------------------------------
 -- Buttons
@@ -845,15 +1038,40 @@ function UI.MakePanel(name, width, height, opts)
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStart", function(self)
+		local shift = IsShiftKeyDown and IsShiftKeyDown() or false
+		if GL.Settings.CanDrag(shift) then
+			self:StartMoving()
+		end
+	end)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	local border = frame:CreateTexture(nil, "BACKGROUND")
-	border:SetAllPoints()
-	border:SetColorTexture(unpack(COLORS.border))
+	frame:SetToplevel(true)
+	-- The window's boundary: a strong grey edge, a dark line, then a faint
+	-- amber hairline, all on the panel itself so it shares its layer.
+	local function ring(sublevel, inset, colour)
+		local t = frame:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+		t:SetPoint("TOPLEFT", inset, -inset)
+		t:SetPoint("BOTTOMRIGHT", -inset, inset)
+		t:SetColorTexture(unpack(colour))
+		return t
+	end
+	frame.border = {
+		ring(-8, 0, COLORS.borderStrong),
+		ring(-7, 1, TW.gray950),
+		ring(-6, 2, UI.Alpha(TW.amber500, 0.35)),
+	}
 	local bg = frame:CreateTexture(nil, "BORDER")
-	bg:SetPoint("TOPLEFT", 1, -1)
-	bg:SetPoint("BOTTOMRIGHT", -1, 1)
+	bg:SetPoint("TOPLEFT", 3, -3)
+	bg:SetPoint("BOTTOMRIGHT", -3, 3)
 	bg:SetColorTexture(unpack(COLORS.panel))
+	frame.ground = bg
+	GL.Settings.ApplyOpacity(frame)
+	frame:HookScript("OnShow", function(self)
+		GL.Anim.Fade(self, 0, 1, GL.Anim.FAST)
+	end)
+	frame:HookScript("OnHide", function()
+		UI.NotifySidecar()
+	end)
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
 	if name then
@@ -1001,7 +1219,59 @@ function UI.OpenTextWindow(title, formats, getText)
 	return w
 end
 
--- Shows a panel docked to the right of the main window, hiding any other.
+-- Which side of a window a docked panel fits on: "right", "left", or
+-- "over" when neither side has room. Numbers are screen pixels.
+function UI.SidecarSide(left, right, width, screen, gap)
+	gap = gap or 6
+	if right + gap + width <= screen then
+		return "right"
+	end
+	if left - gap - width >= 0 then
+		return "left"
+	end
+	return "over"
+end
+
+local sidecarListeners = {}
+
+-- fn() runs whenever a docked panel opens or closes (to repaint the
+-- highlight of the row being viewed).
+function UI.OnSidecarChange(fn)
+	sidecarListeners[#sidecarListeners + 1] = fn
+end
+
+function UI.NotifySidecar()
+	for _, fn in ipairs(sidecarListeners) do
+		fn()
+	end
+end
+
+-- Docks `frame` beside `window` on the side that has room, above it.
+function UI.DockBeside(frame, window)
+	frame:ClearAllPoints()
+	local scale = window:GetEffectiveScale()
+	local left, right = window:GetLeft(), window:GetRight()
+	local side = "right"
+	if type(left) == "number" and type(right) == "number" then
+		side = UI.SidecarSide(
+			left * scale,
+			right * scale,
+			frame:GetWidth() * frame:GetEffectiveScale(),
+			UIParent:GetWidth() * UIParent:GetEffectiveScale()
+		)
+	end
+	if side == "left" then
+		frame:SetPoint("TOPRIGHT", window, "TOPLEFT", -6, 0)
+	elseif side == "over" then
+		frame:SetPoint("TOPLEFT", window, "TOPLEFT", 48, -48)
+	else
+		frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+	end
+	return side
+end
+
+-- Shows a panel docked beside the main window, hiding any other. The panel
+-- and everything on it is raised above the window.
 function UI.OpenSidecar(frame)
 	if sidecar and sidecar ~= frame then
 		sidecar:Hide()
@@ -1011,15 +1281,17 @@ function UI.OpenSidecar(frame)
 		GL.Settings.ApplyTo(frame)
 	end
 	if not frame:IsShown() then
-		frame:ClearAllPoints()
 		local window = _G["GuildLedgerWindow"]
 		if window and window:IsShown() then
-			frame:SetPoint("TOPLEFT", window, "TOPRIGHT", 6, 0)
+			UI.DockBeside(frame, window)
 		else
+			frame:ClearAllPoints()
 			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		end
 	end
 	frame:Show()
+	frame:Raise()
+	UI.NotifySidecar()
 end
 
 function UI.CloseSidecar()

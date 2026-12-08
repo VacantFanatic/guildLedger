@@ -1,0 +1,20 @@
+package-as: GuildLedger
+move-folders:
+  GuildLedger/GuildLedger: GuildLedger
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - tests
+  - scripts
+  - docs
+  - assets
+  - node_modules
+  - package.json
+  - package-lock.json
+  - package.sh
+  - stylua.toml
+  - .luacheckrc
+  - CONTRIBUTING.md
+  - Claude.MD
+  - "*.zip"

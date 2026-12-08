@@ -17,6 +17,9 @@ local TAG_COLS, TAG_W, TAG_H = 4, 66, 20
 local frame
 local current
 local ui = { tagButtons = {} }
+local rankConfirm = UI.MakeConfirm()
+local rankMessage = ""
+local CHANGE = { promote = "Promote", demote = "Demote" }
 
 local function roster()
 	return GL.RosterView and GL.RosterView.GetAll() or {}
@@ -43,6 +46,106 @@ local function paintTags(tags)
 	ui.noTags:SetShown(#tags == 0)
 end
 
+-- What the Promote and Demote buttons may do for the open member:
+-- { canPromote, canDemote, promoteTo, demoteTo, reason }.
+function ProfileView.RankState()
+	local state = { canPromote = false, canDemote = false }
+	local entry = current and GL.db.members[current]
+	if not entry or entry.left then
+		state.reason = "This member is not in the guild."
+		return state
+	end
+	if current == (UnitGUID and UnitGUID("player")) then
+		state.reason = "You cannot change your own rank."
+		return state
+	end
+	local list = roster()
+	local mine = GL.Roster.RankOf(GL.Polls.MyGuid())
+	local max = GL.Roster.MaxRankIndex(list)
+	local up, upWhy =
+		GL.Roster.RankChange(entry.rankIndex, mine, max, "promote")
+	local down, downWhy =
+		GL.Roster.RankChange(entry.rankIndex, mine, max, "demote")
+	if up then
+		state.canPromote, state.promoteTo = true, GL.Roster.RankName(up, list)
+	end
+	if down then
+		state.canDemote, state.demoteTo = true, GL.Roster.RankName(down, list)
+	end
+	state.reason = (not up and upWhy) or (not down and downWhy) or nil
+	if up and down then
+		state.reason = nil
+	end
+	return state
+end
+
+function ProfileView.RankMessage()
+	return rankMessage
+end
+
+-- Two clicks: the first asks, the second sends the change to the game.
+function ProfileView.ChangeRank(direction)
+	local state = ProfileView.RankState()
+	local target = direction == "promote" and state.promoteTo or state.demoteTo
+	local allowed = direction == "promote" and state.canPromote
+		or state.canDemote
+	local entry = current and GL.db.members[current]
+	if not (entry and allowed) then
+		rankMessage = state.reason or "That change is not possible."
+	elseif rankConfirm:Ask(direction .. current) then
+		local ok, err = GL.Roster.ChangeRank(entry.name, direction)
+		if ok then
+			rankMessage = string.format(
+				"%s sent: %s to %s. The roster updates in a moment.",
+				CHANGE[direction],
+				entry.name,
+				target
+			)
+			if C_GuildInfo and C_GuildInfo.GuildRoster then
+				pcall(C_GuildInfo.GuildRoster)
+			elseif GuildRoster then
+				pcall(GuildRoster)
+			end
+		else
+			rankMessage = err
+		end
+	else
+		rankMessage = string.format(
+			"%s %s to %s? Click again within %d seconds to confirm.",
+			CHANGE[direction],
+			entry.name,
+			target,
+			rankConfirm.window
+		)
+	end
+	if frame and frame:IsShown() then
+		ProfileView.Refresh()
+	end
+end
+
+local function paintRank()
+	local state = ProfileView.RankState()
+	ui.promoteBtn:SetText(
+		state.promoteTo and ("Promote: " .. state.promoteTo) or "Promote"
+	)
+	ui.demoteBtn:SetText(
+		state.demoteTo and ("Demote: " .. state.demoteTo) or "Demote"
+	)
+	if state.canPromote then
+		ui.promoteBtn:Enable()
+	else
+		ui.promoteBtn:Disable()
+	end
+	if state.canDemote then
+		ui.demoteBtn:Enable()
+	else
+		ui.demoteBtn:Disable()
+	end
+	ui.rankMsg:SetText(
+		rankMessage ~= "" and rankMessage or (state.reason or "")
+	)
+end
+
 local function refresh()
 	if not (frame and current) then
 		return
@@ -67,6 +170,7 @@ local function refresh()
 	if not ui.noteBox:HasFocus() then
 		ui.noteBox:SetText(model.localNote)
 	end
+	paintRank()
 	ui.unlinkBtn:SetShown(model.mainName ~= nil)
 	if model.inRoster then
 		ui.linkBtn:Enable()
@@ -200,6 +304,21 @@ local function build()
 	end)
 	ui.linkBtn:SetText("Link as alt of...")
 	ui.linkBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 14)
+	ui.promoteBtn = UI.MakeButton(frame, 134, function()
+		ProfileView.ChangeRank("promote")
+	end)
+	ui.promoteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 74)
+	ui.demoteBtn = UI.MakeButton(frame, 134, function()
+		ProfileView.ChangeRank("demote")
+	end)
+	ui.demoteBtn:SetPoint("LEFT", ui.promoteBtn, "RIGHT", 4, 0)
+	ui.rankMsg =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.rankMsg:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 102)
+	ui.rankMsg:SetWidth(INNER)
+	ui.rankMsg:SetJustifyH("LEFT")
+	ui.rankMsg:SetJustifyV("BOTTOM")
+	UI.SetColor(ui.rankMsg, T.textMuted)
 	ui.awayBtn = UI.MakeButton(frame, 80, function()
 		local model = Profile.Build(current, roster())
 		if model then
@@ -227,6 +346,10 @@ end
 function ProfileView.Open(guid)
 	if not frame then
 		build()
+	end
+	if guid ~= current then
+		rankMessage = ""
+		rankConfirm:Reset()
 	end
 	current = guid
 	UI.OpenSidecar(frame)

@@ -16,13 +16,13 @@ local T = UI.TOKENS
 local SignupView = {}
 GL.SignupView = SignupView
 
-local WIDTH, HEIGHT = 380, 590
-local INNER = 340
+local WIDTH, HEIGHT = 440, 590
+local INNER = 408
 local MAX_ROWS, DEFAULT_ROWS, ROW_H = 30, 10, 20
 local visible = DEFAULT_ROWS
 local WHEEL_STEP = 3
 local BAR_W = 180
-local TAB_W, TAB_H, TAB_GAP = 82, 44, 4
+local TAB_W, TAB_H, TAB_GAP = 99, 44, 4
 
 -- The four tabs: which list, its caption and the colour of its number.
 local FILTERS = {
@@ -80,7 +80,8 @@ local function rebuild()
 		alts = GL.db.alts,
 		profiles = GL.db.profiles,
 	})
-	Schedule.CacheSignups(state.eventId, state.model.counts)
+	Schedule.CacheSignups(state.eventId, state.model.counts, state.model.needs)
+	state.canEdit, state.editReason = Schedule.CanEditOpen(state.data)
 end
 
 -- The rows for one filter: { name, classFile, level, col3, col4, tooltip }.
@@ -182,21 +183,30 @@ local function paintTabs(model)
 	end
 end
 
-local function paintDelete(data)
-	if not data.canEdit then
-		ui.deleteBtn:Hide()
-		return
-	end
+-- Edit and Delete are always shown; when we may not change the event they
+-- are greyed out and the tooltip says why.
+local function paintDelete()
+	ui.editBtn:Show()
 	ui.deleteBtn:Show()
+	local allowed = state.canEdit and true or false
 	local asked = state.confirm:Pending("delete")
 	if state.removing then
 		ui.deleteBtn:SetText("Deleting...")
 		ui.deleteBtn:Disable()
 	else
-		ui.deleteBtn:Enable()
 		ui.deleteBtn:SetText(
 			asked and "Click again to delete" or "Delete event"
 		)
+		if allowed then
+			ui.deleteBtn:Enable()
+		else
+			ui.deleteBtn:Disable()
+		end
+	end
+	if allowed then
+		ui.editBtn:Enable()
+	else
+		ui.editBtn:Disable()
 	end
 	UI.SetButtonStyle(ui.deleteBtn, asked and "danger" or nil)
 end
@@ -216,6 +226,7 @@ local function paint()
 			UI.SetButtonActive(b, false)
 		end
 		ui.deleteBtn:Hide()
+		ui.editBtn:Hide()
 		for _, row in ipairs(ui.rows) do
 			row:Hide()
 		end
@@ -277,7 +288,7 @@ local function paint()
 	end
 	ui.empty:SetText(emptyText)
 
-	paintDelete(data)
+	paintDelete()
 	ui.message:SetText(state.message)
 end
 
@@ -308,12 +319,46 @@ local function reread()
 		state.data = data
 		rebuild()
 		update()
+		if state.model and state.model.mine then
+			Schedule.ConfirmResponse(state.model.mine.group)
+		end
 	end
 end
 
 local function respond(kind)
-	local ok, err = Schedule.Respond(kind)
-	state.message = ok and "Answer sent. Waiting for the game..." or err
+	local group
+	for _, answer in ipairs(ANSWERS) do
+		if answer.kind == kind then
+			group = answer.group
+		end
+	end
+	state.message = "Answer sent. Waiting for the game..."
+	local ok, err = Schedule.TrackResponse(
+		state.eventId,
+		kind,
+		group,
+		function(status, data)
+			if status == "reopened" then
+				data.event = state.data and state.data.event
+				state.data = data
+				rebuild()
+				update()
+				return
+			end
+			if status == "saved" then
+				local mine = state.model and state.model.mine
+				state.message = "Answer saved: "
+					.. (mine and mine.statusText or "done")
+			else
+				state.message =
+					"The game did not accept your new answer. Change it in the game calendar, then press Refresh."
+			end
+			paint()
+		end
+	)
+	if not ok then
+		state.message = err
+	end
 	paint()
 end
 
@@ -395,8 +440,36 @@ end
 -- Two clicks: the first asks (the button turns red and says so), the second
 -- sends the delete and then checks that the game really removed the event.
 -- If it did not, the next attempt uses the other delete method.
+function SignupView.Edit()
+	if not state.data then
+		return
+	end
+	if not state.canEdit then
+		state.message = state.editReason or "You cannot edit this event."
+		paint()
+		return
+	end
+	if not Schedule.EditAvailable() then
+		state.message =
+			"This game client cannot edit events. Change it in the game calendar instead."
+		paint()
+		return
+	end
+	GL.ScheduleView.OpenEdit(state.data, state.eventId, frame, function()
+		state.message = "Changes sent. Waiting for the game..."
+		paint()
+		C_Timer.After(0.5, reread)
+		Schedule.RequestData()
+	end)
+end
+
 function SignupView.Delete()
-	if state.removing or not (state.data and state.data.canEdit) then
+	if state.removing or not state.data then
+		return
+	end
+	if not state.canEdit then
+		state.message = state.editReason or "You cannot delete this event."
+		paint()
 		return
 	end
 	local title = state.data.info.title or "this event"
@@ -420,8 +493,8 @@ function SignupView.Delete()
 				return
 			end
 			state.removeMethod = method % 2 + 1
-			state.message =
-				"The game did not remove the event. Delete again to try another way, or delete it in the game calendar."
+			state.message = "The game did not remove the event. Delete again to try another way, "
+				.. "or delete it in the game calendar."
 			paint()
 		end)
 	else
@@ -455,11 +528,7 @@ local function buildRow(parent, index)
 	row:SetSize(INNER, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
 	row:EnableMouse(true)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.cells = {}
 	local x = 4
 	for _, col in ipairs({
@@ -488,6 +557,7 @@ end
 local function build()
 	frame = UI.MakePanel("GuildLedgerSignups", WIDTH, HEIGHT)
 	frame:SetScript("OnHide", function()
+		GL.ScheduleView.CloseEdit()
 		Schedule.CloseOpenEvent()
 		state.eventId, state.data, state.model = nil, nil, nil
 		state.loading, state.removing = false, false
@@ -532,7 +602,7 @@ local function build()
 	-- Your answer
 	ui.mine = text("GameFontHighlight", 12)
 	for i, answer in ipairs(ANSWERS) do
-		local b = UI.MakeButton(frame, 108, function()
+		local b = UI.MakeButton(frame, 130, function()
 			respond(answer.kind)
 		end, 24)
 		b:SetText(answer.label)
@@ -587,12 +657,28 @@ local function build()
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 
+	ui.editBtn = UI.MakeButton(frame, 70, SignupView.Edit, 26)
+	ui.editBtn:SetText("Edit")
+	ui.editBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
 	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
-	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
+	ui.deleteBtn:SetPoint("LEFT", ui.editBtn, "RIGHT", 6, 0)
+	for _, b in ipairs({ ui.editBtn, ui.deleteBtn }) do
+		b:SetScript("OnEnter", function(self)
+			if not state.canEdit and state.data then
+				UI.ShowTooltip(self, "ANCHOR_TOP", {
+					{ "You cannot change this event", UI.TIP.title },
+					{ state.editReason or "", UI.TIP.muted, true },
+				})
+			end
+		end)
+		b:SetScript("OnLeave", function()
+			UI.HideTooltip()
+		end)
+	end
 	local startBtn =
 		UI.MakeButton(frame, 100, SignupView.StartRaid, 26, "primary")
 	startBtn:SetText("Start raid")
-	startBtn:SetPoint("LEFT", ui.deleteBtn, "RIGHT", 8, 0)
+	startBtn:SetPoint("LEFT", ui.deleteBtn, "RIGHT", 6, 0)
 	ui.startBtn = startBtn
 	ui.announceBtn = UI.MakeButton(frame, 84, SignupView.Announce, 22)
 	ui.announceBtn:SetText("Announce")

@@ -157,6 +157,9 @@ end
 GetGuildRosterLastOnline = function()
 	return 0, 0, 3, 5
 end
+GetLocale = function()
+	return "enUS"
+end
 GetBuildInfo = function()
 	return "1.60.1", "71139", "Nov 24 2026", 16001
 end
@@ -249,7 +252,13 @@ local ns = {}
 for _, f in ipairs({
 	"Core.lua",
 	"Util.lua",
+	"Locale.lua",
+	"Perf.lua",
+	"Anim.lua",
+	"Comm.lua",
+	"Prices.lua",
 	"UI.lua",
+	"Chrome.lua",
 	"Instances.lua",
 	"Alts.lua",
 	"Roster.lua",
@@ -259,10 +268,19 @@ for _, f in ipairs({
 	"Signups.lua",
 	"Roles.lua",
 	"History.lua",
+	"Activity.lua",
 	"Attendance.lua",
 	"Polls.lua",
 	"Permissions.lua",
 	"Settings.lua",
+	"Craft.lua",
+	"Bank.lua",
+	"Goals.lua",
+	"Market.lua",
+	"Watch.lua",
+	"Loot.lua",
+	"Report.lua",
+	"Setup.lua",
 	"Recruits.lua",
 	"Blocklist.lua",
 	"Absences.lua",
@@ -278,6 +296,7 @@ for _, f in ipairs({
 	"RolesView.lua",
 	"AttendanceView.lua",
 	"OverviewView.lua",
+	"ActivityView.lua",
 	"RaidView.lua",
 	"PollsView.lua",
 	"RecruitsView.lua",
@@ -286,6 +305,12 @@ for _, f in ipairs({
 	"AnnounceView.lua",
 	"ReviewView.lua",
 	"SettingsView.lua",
+	"SetupView.lua",
+	"CraftView.lua",
+	"BankView.lua",
+	"BankForm.lua",
+	"MarketView.lua",
+	"LootView.lua",
 	"Window.lua",
 	"Commands.lua",
 	"Probe.lua",
@@ -870,8 +895,20 @@ for _, e in ipairs(V.GetAll()) do
 	end
 end
 check(
-	#V.MenuItems(main1) == 7 and #V.MenuItems(alt2) == 8,
-	"row menu offers unlink only for alts, plus roles, away and do-not-invite"
+	#V.MenuItems(main1) == 8 and #V.MenuItems(alt2) == 9,
+	"row menu offers unlink only for alts, plus roles, away, do-not-invite and prospects"
+)
+local sawProspect
+for _, item in ipairs(V.MenuItems(main1)) do
+	if item.text == "Add to prospects" then
+		sawProspect = item
+	end
+end
+check(sawProspect ~= nil, "the roster row menu offers Add to prospects")
+sawProspect.onClick()
+check(
+	ns.Recruits.FindByName(main1.name) ~= nil,
+	"choosing it adds the member to the prospect list"
 )
 ns.UI.OpenMenu(V.MenuItems(alt2))
 check(GuildLedgerPopupMenu.shown == true, "popup menu opens")
@@ -1635,7 +1672,7 @@ check(
 	#I.For(0) == 7 and I.For(0)[1].name == "Molten Core",
 	"Instances: raid list"
 )
-check(#I.For(1) == 20 and I.For(1)[1].size == 5, "Instances: dungeon list")
+check(#I.For(1) == 29 and I.For(1)[1].size == 5, "Instances: dungeon list")
 check(#I.For(4) == 0, "Instances: no list for other types")
 check(
 	I.TypeName(1) == "Dungeon" and I.TypeName(99) == "Event",
@@ -2707,12 +2744,12 @@ function RunSignupTests()
 	)
 	S.CacheSignups(evId3, { yes = 3, maybe = 1, no = 0 })
 	check(
-		S.SignupSummary(evId3) == "3 signed up",
+		S.SignupSummary(evId3) == "3 yes \194\183 1 maybe",
 		"sign-up counts are remembered for the list"
 	)
 	check(
 		SV.BuildRows(S.Native.Upcoming(30, T0, 10800), 10800)[1].text
-			:find("(3 signed up)", 1, true),
+			:find("(3 yes \194\183 1 maybe)", 1, true),
 		"the list shows remembered counts"
 	)
 
@@ -2899,6 +2936,229 @@ function RunSignupTests()
 	check(
 		cal.removed == nil and not su.confirm:Pending("delete"),
 		"without edit rights Delete does nothing"
+	)
+	-- changing an answer after answering (the game can ignore a second answer
+	-- on a stale event, so the panel reopens it and answers again)
+	cal.canEdit = true
+	cal.invites =
+		{ invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }) }
+	local savedAnswers = {}
+	for _, name in ipairs({
+		"EventSignUp",
+		"EventTentative",
+		"EventDecline",
+		"CloseEvent",
+	}) do
+		savedAnswers[name] = C_Calendar[name]
+	end
+	local fresh, answeredOnce = true, false
+	local codes = { signup = 3, tentative = 8, decline = 2 }
+	local function gameAnswer(kind)
+		return function()
+			if answeredOnce and not fresh then
+				return
+			end
+			answeredOnce, fresh = true, false
+			cal.invites[1].inviteStatus = codes[kind]
+			S.frame.scripts.OnEvent(S.frame, "CALENDAR_UPDATE_INVITE_LIST")
+		end
+	end
+	C_Calendar.EventSignUp = gameAnswer("signup")
+	C_Calendar.EventTentative = gameAnswer("tentative")
+	C_Calendar.EventDecline = gameAnswer("decline")
+	C_Calendar.CloseEvent = function()
+		fresh = true
+	end
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	SU.Respond("tentative")
+	check(
+		su.model.mine.group == "maybe"
+			and su.message:find("Answer saved", 1, true),
+		"a first answer is confirmed once the game shows it"
+	)
+	SU.Respond("signup")
+	check(
+		su.model.mine.group == "maybe" and su.message:find("Waiting", 1, true),
+		"a second answer the game ignores is still waiting"
+	)
+	clock = clock + 5
+	S.CheckResponding()
+	S.OnOpenEvent()
+	check(
+		su.model.mine.group == "yes"
+			and su.message:find("Answer saved", 1, true),
+		"the panel reopens the event and the changed answer sticks"
+	)
+	C_Calendar.EventDecline = function() end
+	SU.Respond("decline")
+	clock = clock + 5
+	S.CheckResponding()
+	S.OnOpenEvent()
+	clock = clock + 5
+	S.CheckResponding()
+	check(
+		su.message:find("did not accept", 1, true)
+			and GuildLedgerDB.schedule.lastRespond.status == "failed",
+		"an answer the game never takes is reported and saved for diagnosis"
+	)
+	for name, fn in pairs(savedAnswers) do
+		C_Calendar[name] = fn
+	end
+	GuildLedgerSignups:Hide()
+
+	-- editing an event
+	local SV = ns.ScheduleView
+	local savedCal = {}
+	for _, name in ipairs({
+		"EventSetTitle",
+		"EventSetDescription",
+		"EventSetDate",
+		"EventSetTime",
+		"UpdateEvent",
+	}) do
+		savedCal[name] = C_Calendar[name]
+	end
+	local edits = {}
+	local function recordEdits()
+		C_Calendar.EventSetTitle = function(t)
+			edits.title = t
+		end
+		C_Calendar.EventSetDescription = function(t)
+			edits.description = t
+		end
+		C_Calendar.EventSetDate = function(m, d, y)
+			edits.date = { m, d, y }
+		end
+		C_Calendar.EventSetTime = function(h, mi)
+			edits.time = { h, mi }
+		end
+		C_Calendar.UpdateEvent = function()
+			edits.updated = (edits.updated or 0) + 1
+		end
+	end
+	C_Calendar.UpdateEvent = nil
+	check(S.EditAvailable() == false, "editing is reported as unavailable")
+	cal.canEdit = true
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	check(
+		GuildLedgerSignups.shown and SU.GetState().data.canEdit,
+		"an editable event is open"
+	)
+	SU.Edit()
+	check(
+		su.message:find("cannot edit events", 1, true)
+			and not (GuildLedgerEventDialog and GuildLedgerEventDialog.shown),
+		"without UpdateEvent the Edit button explains instead of failing"
+	)
+	local okMissing, errMissing = S.UpdateOpenEvent(evId4, {}, {})
+	check(
+		okMissing == false and errMissing:find("cannot edit", 1, true),
+		"the update call reports the missing game call"
+	)
+	recordEdits()
+	check(S.EditAvailable() == true, "editing is available with UpdateEvent")
+	GuildLedgerDB.schedule.meta[evId4] = {
+		instance = "Molten Core",
+		size = 40,
+		needs = { tank = 4, healer = 8, dps = 28 },
+	}
+	SU.Edit()
+	local dlgFrame = GuildLedgerEventDialog
+	check(
+		dlgFrame and dlgFrame.shown and GuildLedgerSignups.shown,
+		"Edit opens the panel and keeps the sign-ups open"
+	)
+	check(
+		SV.NotesFrom(
+			"Raid: Molten Core (40-man)\nNeeds: 4 tanks, 8 healers, 28 DPS\nbring flasks",
+			GuildLedgerDB.schedule.meta[evId4]
+		) == "bring flasks",
+		"notes are what is left after the generated lines"
+	)
+	SV.SetField("title", "Weekly MC moved")
+	SV.SetField("hour", "19")
+	local okSave, errSave = SV.Submit()
+	check(
+		okSave == true
+			and edits.title == "Weekly MC moved"
+			and edits.time[1] == 19
+			and edits.updated == 1,
+		"saving sends the new values and UpdateEvent"
+	)
+	check(
+		not dlgFrame.shown
+			and GuildLedgerSignups.shown
+			and SU.GetState().message:find("Changes sent", 1, true),
+		"saving closes the panel, keeps the sign-ups and says so"
+	)
+	check(
+		GuildLedgerDB.schedule.meta[evId4].instance == "Molten Core"
+			and GuildLedgerDB.schedule.meta[evId4].size == 40,
+		"the event keeps its instance and size"
+	)
+	SU.Edit()
+	SV.SetField("title", "")
+	okSave, errSave = SV.Submit()
+	check(
+		okSave == false
+			and errSave:find("title", 1, true)
+			and edits.updated == 1
+			and dlgFrame.shown,
+		"a bad value is rejected and nothing is sent"
+	)
+	GuildLedgerSignups:Hide()
+	check(not dlgFrame.shown, "closing the sign-ups closes the edit panel")
+	SV.OpenDialog()
+	check(
+		dlgFrame.shown and S.EditAvailable(),
+		"the new event panel opens again after an edit"
+	)
+	GuildLedgerEventDialog:Hide()
+	cal.canEdit = false
+	for name, fn in pairs(savedCal) do
+		C_Calendar[name] = fn
+	end
+	C_Calendar.UpdateEvent = nil
+	cal.canEdit = false
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	SU.Edit()
+	check(
+		not dlgFrame.shown and edits.updated == 1,
+		"without edit rights Edit does nothing"
+	)
+	-- reading sign-ups for the list, and the always-visible buttons
+	SU.Open(evId4)
+	S.OnOpenEvent()
+	check(
+		GuildLedgerSignups.shown
+			and su.canEdit == false
+			and su.editReason ~= nil,
+		"without rights the panel records why"
+	)
+	SU.Delete()
+	check(
+		cal.removed == nil and su.message == su.editReason,
+		"Delete explains instead of deleting"
+	)
+	SU.Edit()
+	check(su.message == su.editReason, "Edit explains instead of opening")
+	GuildLedgerSignups:Hide()
+	check(
+		S.RefreshSignups(nil, true) == false,
+		"no background reading while a sign-up panel holds the event"
+	)
+	cal.invites = {
+		invite("P1", "Larien Fallwind", "DRUID", 3, { inviteIsMine = true }),
+		invite("P2", "Irogan Deadhand", "WARRIOR", 8),
+	}
+	check(S.RefreshSignups() == true, "reading the upcoming sign-ups starts")
+	S.OnOpenEvent()
+	check(
+		S.SignupSummary(evId4) == "1 yes \194\183 1 maybe",
+		"the list gets live counts without opening each panel"
 	)
 	local closedBefore2 = cal.closed or 0
 	GuildLedgerSignups:Hide()
@@ -3783,7 +4043,46 @@ RunArea("export")
 
 RunArea("overview")
 
+RunArea("activity")
+
+RunArea("polish")
+
+RunArea("rank")
+
 RunArea("blocklist")
+
+RunArea("setup")
+
+RunArea("extras")
+
+RunArea("settingsux")
+
+RunArea("comm")
+
+RunArea("craft")
+
+RunArea("craftview")
+
+RunArea("craftreq")
+
+RunArea("craftreqview")
+
+RunArea("bank")
+
+RunArea("bankview")
+
+RunArea("goals")
+
+RunArea("goalsview")
+RunArea("market")
+RunArea("marketview")
+RunArea("bankitems")
+RunArea("watch")
+RunArea("ideas")
+RunArea("horde")
+RunArea("probe7")
+RunArea("loot")
+RunArea("lootview")
 
 RunArea("review")
 

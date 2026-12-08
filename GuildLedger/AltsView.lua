@@ -104,6 +104,10 @@ local function paint()
 			row:Hide()
 		else
 			row.model = m
+			row.stripe:SetShown(
+				(m.kind == "suggestion" or m.kind == "link")
+					and (state.offset + i) % 2 == 0
+			)
 			row.label:SetText(m.text)
 			if m.kind == "header" then
 				UI.SetColor(row.label, T.accent)
@@ -163,6 +167,8 @@ local function buildRow(parent, index, width)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(width, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
+	-- shaded by paint() for the suggestion and link rows only
+	row.stripe = UI.Stripe(row, 2)
 	row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	row.label:SetPoint("LEFT", 4, 0)
 	row.label:SetWidth(width - 170)
@@ -220,6 +226,7 @@ function AltsView.Build(parent)
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -44)
 	rows:SetSize(width, visible * ROW_H)
+	ui.box = UI.BoxAround(panel, rows, 1)
 	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i, width)
 	end

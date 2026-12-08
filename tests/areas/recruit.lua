@@ -126,5 +126,132 @@ function RunRecruitTests()
 	V.Delete()
 	check(R.Get(b.id) == nil, "second delete click deletes")
 	check(R.Delete("nope") == false, "deleting a missing prospect")
+
+	-- quick add: roster menu, game menus, /gl prospect
+	local savedUnit = {
+		exists = UnitExists,
+		name = UnitName,
+		class = UnitClass,
+		level = UnitLevel,
+		isPlayer = UnitIsPlayer,
+		menu = Menu,
+	}
+	local units = {
+		target = {
+			name = "Zed Quick",
+			class = "ROGUE",
+			level = 33,
+			player = true,
+			realm = "",
+		},
+		npc = { name = "Guard", class = "WARRIOR", level = 60, player = false },
+		far = {
+			name = "Far Away",
+			class = "MAGE",
+			level = -1,
+			player = true,
+			realm = "Elsewhere",
+		},
+	}
+	UnitExists = function(u)
+		return units[u] ~= nil
+	end
+	UnitIsPlayer = function(u)
+		return units[u] and units[u].player
+	end
+	UnitName = function(u)
+		return units[u].name, units[u].realm
+	end
+	UnitClass = function(u)
+		return units[u].class, units[u].class
+	end
+	UnitLevel = function(u)
+		return units[u].level
+	end
+	local before = #R.List()
+	local rec = R.AddFromUnit("target")
+	check(
+		rec
+			and rec.name == "Zed Quick"
+			and rec.class == "ROGUE"
+			and rec.level == 33
+			and rec.status == "contacted",
+		"a targeted player is added with class and level"
+	)
+	check(#R.List() == before + 1, "one prospect was added")
+	local dup, why = R.AddFromUnit("target")
+	check(
+		dup == nil and why:find("already on the list", 1, true),
+		"adding the same player twice is refused"
+	)
+	check(R.AddFromUnit("npc") == nil, "non-players cannot be added")
+	check(R.AddFromUnit("nobody") == nil, "no target adds nothing")
+	local far = R.AddFromUnit("far")
+	check(
+		far and far.name == "Far Away-Elsewhere" and far.level == nil,
+		"a realm is kept in the name and an unknown level is dropped"
+	)
+	local quick =
+		R.AddQuick({ name = "Roster Guy", classFile = "DRUID", level = 20 })
+	check(
+		quick and quick.class == "DRUID" and quick.level == 20,
+		"the roster entry's details carry over"
+	)
+	SlashCmdList.GUILDLEDGER("prospect")
+	check(
+		R.FindByName("Zed Quick") ~= nil and #R.List() == before + 3,
+		"/gl prospect uses the current target (already listed here)"
+	)
+
+	-- the game menus
+	local hooks = {}
+	Menu = {
+		ModifyMenu = function(tag, fn)
+			hooks[tag] = fn
+		end,
+	}
+	check(
+		R.InitMenus() == #R.MENU_TAGS and hooks.MENU_UNIT_TARGET ~= nil,
+		"the unit menus are extended"
+	)
+	local added = {}
+	local root = {
+		CreateDivider = function() end,
+		CreateButton = function(_, text, fn)
+			added[#added + 1] = { text = text, fn = fn }
+		end,
+	}
+	units.mouse = {
+		name = "Mouse Over",
+		class = "PRIEST",
+		level = 12,
+		player = true,
+		realm = "",
+	}
+	hooks.MENU_UNIT_PLAYER(nil, root, { unit = "mouse" })
+	check(
+		#added == 1 and added[1].text == "Add to prospects",
+		"a player's menu gets Add to prospects"
+	)
+	added[1].fn()
+	check(
+		R.FindByName("Mouse Over")
+			and R.FindByName("Mouse Over").class == "PRIEST",
+		"choosing it adds that player"
+	)
+	added = {}
+	hooks.MENU_UNIT_PLAYER(nil, root, { name = "Chat Name", server = "" })
+	check(#added == 1, "a menu with only a name (chat) still offers it")
+	added[1].fn()
+	check(R.FindByName("Chat Name") ~= nil, "a name-only add works")
+	added = {}
+	hooks.MENU_UNIT_PLAYER(nil, root, {})
+	check(#added == 0, "a menu without a player offers nothing")
+	Menu = nil
+	check(R.InitMenus() == 0, "no Menu system means no menu hooks")
+	UnitExists, UnitName, UnitClass =
+		savedUnit.exists, savedUnit.name, savedUnit.class
+	UnitLevel, UnitIsPlayer, Menu =
+		savedUnit.level, savedUnit.isPlayer, savedUnit.menu
 end
 RunRecruitTests()

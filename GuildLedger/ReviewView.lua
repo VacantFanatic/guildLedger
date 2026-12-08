@@ -83,11 +83,7 @@ local function buildRow(parent, index)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetSize(COL_W, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.hover = row:CreateTexture(nil, "BORDER")
 	row.hover:SetAllPoints()
 	row.hover:SetColorTexture(1, 1, 1, 0.07)
@@ -137,6 +133,7 @@ local function buildColumn(panel, x)
 		col.rows[i] = buildRow(holder, i)
 	end
 	col.holder, col.rule = holder, rule
+	col.box = UI.BoxAround(panel, holder, 1)
 	col.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	col.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -8)
 	col.empty:SetWidth(COL_W - 16)

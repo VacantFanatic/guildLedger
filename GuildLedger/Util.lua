@@ -32,6 +32,18 @@ end
 
 -- A listener list: events.Subscribe(fn) adds one, events.fire() calls them.
 -- A module keeps `events` private and exposes Subscribe.
+-- "just now", "5 min ago", "3 h ago", "2 d ago" for an age in seconds.
+function Util.Ago(seconds)
+	if seconds < 60 then
+		return "just now"
+	elseif seconds < 3600 then
+		return math.floor(seconds / 60) .. " min ago"
+	elseif seconds < 86400 then
+		return math.floor(seconds / 3600) .. " h ago"
+	end
+	return math.floor(seconds / 86400) .. " d ago"
+end
+
 function Util.Events()
 	local listeners = {}
 	return {
@@ -44,4 +56,33 @@ function Util.Events()
 			end
 		end,
 	}
+end
+
+-- A clickable [Name] link to a player's whisper.
+function Util.PlayerLink(name)
+	local text = "[" .. name .. "]"
+	if type(GetPlayerLink) == "function" then
+		local ok, link = pcall(GetPlayerLink, name, text)
+		if ok and type(link) == "string" and link ~= "" then
+			return link
+		end
+	end
+	return ("|Hplayer:%s|h%s|h"):format(name, text)
+end
+
+-- Starts a whisper. On Forever an addon that opens the chat box taints it and
+-- the whisper is then blocked, so there the name goes to chat as a link and
+-- the player clicks it. Returns true (chat box opened), "link" or false.
+function Util.OpenWhisper(name)
+	if type(ChatFrameUtil) == "table" then
+		GL.Print("Click " .. Util.PlayerLink(name) .. " to whisper them.")
+		return "link"
+	end
+	if
+		type(ChatFrame_OpenChat) == "function"
+		and pcall(ChatFrame_OpenChat, "/w " .. name .. " ")
+	then
+		return true
+	end
+	return false
 end

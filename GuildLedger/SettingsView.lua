@@ -27,6 +27,14 @@ end
 -- Painting
 ------------------------------------------------------------------------
 
+-- A toggle shows its state in words as well as by its edge.
+local function setToggle(btn, on)
+	UI.SetButtonActive(btn, on)
+	btn:SetText(btn.baseText .. (on and ": On" or ": Off"))
+end
+
+local confirm = UI.MakeConfirm()
+
 local function paint()
 	local s = Settings.Get()
 	ui.font:SetText(Settings.FontInfo(s.font).label)
@@ -38,11 +46,21 @@ local function paint()
 	ui.heading.value:SetText(percent(s.headingScale))
 	ui.window:Set(s.windowScale)
 	ui.window.value:SetText(percent(s.windowScale))
+	ui.opacity:Set(Settings.Opacity())
+	ui.opacity.value:SetText(percent(Settings.Opacity()))
+	setToggle(ui.toggles.shiftMove, s.shiftToMove)
+	setToggle(ui.toggles.share, s.shareRecipes ~= false)
+	setToggle(ui.toggles.requestSound, s.requestSound ~= false)
+	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
+	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
+	ui.buttons.lootQuality:SetText(
+		"Record drops: " .. GL.Loot.QualityLabel(GL.Loot.MinQuality())
+	)
 
 	local launcher = GL.db.launcher
-	UI.SetButtonActive(ui.toggles.shown, not launcher.hidden)
-	UI.SetButtonActive(ui.toggles.locked, launcher.locked)
-	UI.SetButtonActive(ui.toggles.perms, GL.Permissions.Enabled())
+	setToggle(ui.toggles.shown, not launcher.hidden)
+	setToggle(ui.toggles.locked, launcher.locked)
+	setToggle(ui.toggles.perms, GL.Permissions.Enabled())
 	ui.buttons.rank:SetText(
 		"Officers: " .. GL.Polls.RankName(GL.Roster.OfficerRank()) .. "+"
 	)
@@ -53,7 +71,7 @@ local function paint()
 		)
 	end
 	local at = GL.Attendance.Settings()
-	UI.SetButtonActive(ui.toggles.auto, at.auto)
+	setToggle(ui.toggles.auto, at.auto)
 	ui.buttons.window:SetText(windowLabel(at.window))
 	local roles = GL.Roles.Settings()
 	ui.buttons.size:SetText("Group of " .. roles.size)
@@ -62,8 +80,8 @@ local function paint()
 		roles.minLevel > 0 and ("Level " .. roles.minLevel .. "+")
 			or "Any level"
 	)
-	UI.SetButtonActive(ui.toggles.alts, roles.includeAlts)
-	UI.SetButtonActive(ui.toggles.skipAway, roles.skipAway)
+	setToggle(ui.toggles.alts, roles.includeAlts)
+	setToggle(ui.toggles.skipAway, roles.skipAway)
 	local rv = GL.Review.Rules()
 	ui.buttons.rvFrom:SetText(
 		"Promote from " .. GL.Polls.RankName(rv.promoteFrom)
@@ -77,6 +95,10 @@ local function paint()
 	)
 	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
 	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
+	ui.buttons.reset:SetText(
+		confirm:Pending("reset") and "Click again to reset"
+			or "Reset appearance"
+	)
 	ui.message:SetText(SettingsView.message or "")
 end
 
@@ -94,11 +116,35 @@ local y
 local host -- the scrolling body that holds the controls
 local rowDefs = {}
 
-local function heading(text)
-	y = y - 8
+local sections = {}
+
+function SettingsView.Sections()
+	return sections
+end
+
+function SettingsView.GetUI()
+	return ui
+end
+
+-- A section: a rule above (after the first), its title and one line on what
+-- it covers.
+local function heading(text, desc)
+	if #sections > 0 then
+		y = y - 6
+		UI.Divider(host, 16, y, INNER)
+		y = y - 8
+	end
+	sections[#sections + 1] = { title = text, desc = desc }
 	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	fs:SetPoint("TOPLEFT", 16, y)
 	fs:SetText(text)
+	y = y - 18
+	local d = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	d:SetPoint("TOPLEFT", 16, y)
+	d:SetWidth(INNER)
+	d:SetJustifyH("LEFT")
+	d:SetText(desc)
+	UI.SetColor(d, T.textMuted)
 	y = y - 20
 end
 
@@ -107,11 +153,20 @@ end
 local function buttons(list)
 	local def = { y = y, buttons = {}, widths = {} }
 	for _, b in ipairs(list) do
-		local btn = UI.MakeButton(host, b.width, b.onClick, 24)
+		local width = b.width + (b.toggle and 34 or 0)
+		local btn = UI.MakeButton(host, width, b.onClick, 24)
+		btn.baseText = b.text
 		btn:SetText(b.text or "")
+		local tip = b.tip
+			or (b.toggle and "Click to turn this on or off.")
+			or "Click to step through the choices."
+		btn:HookScript("OnEnter", function(self)
+			UI.ShowTooltip(self, "ANCHOR_TOP", { { tip, nil, true } })
+		end)
+		btn:HookScript("OnLeave", UI.HideTooltip)
 		ui[b.toggle and "toggles" or "buttons"][b.key] = btn
 		def.buttons[#def.buttons + 1] = btn
-		def.widths[#def.widths + 1] = b.width
+		def.widths[#def.widths + 1] = width
 	end
 	rowDefs[#rowDefs + 1] = def
 	y = y - ROW
@@ -167,6 +222,27 @@ local function sliderRow(label, key, scaleKey)
 	y = y - ROW
 end
 
+-- Window opacity: 40% to 100%.
+local function opacityRow()
+	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("TOPLEFT", 16, y - 4)
+	fs:SetText("Window opacity")
+	UI.SetColor(fs, T.textMuted)
+	local s = UI.MakeSlider(
+		host,
+		170,
+		Settings.MIN_OPACITY,
+		1,
+		0.05,
+		Settings.SetOpacity
+	)
+	s:SetPoint("TOPLEFT", 130, y - 4)
+	s.value = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
+	ui.opacity = s
+	y = y - ROW
+end
+
 local function fontItems()
 	local items = {}
 	for i, f in ipairs(Settings.FONTS) do
@@ -188,19 +264,17 @@ function SettingsView.LoadFile()
 	paint()
 end
 
-local function build()
-	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
-		minW = 380,
-		minH = 420,
-		maxH = 900,
-	})
-	local title = UI.PanelTitle(frame, "Settings")
-	local scroll
-	scroll, host = UI.MakeScrollBody(frame, 44, 44)
-	rowDefs = {}
-	y = 0
+-- Two clicks: the first asks, the second resets fonts, sizes and looks.
+function SettingsView.ResetAppearance()
+	SettingsView.message = ""
+	if confirm:Ask("reset") then
+		Settings.Reset()
+	end
+	paint()
+end
 
-	heading("Appearance")
+local function buildText()
+	heading("Text and fonts", "Pick a font and how large text is.")
 	local label =
 		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	label:SetPoint("TOPLEFT", 16, y - 6)
@@ -228,20 +302,58 @@ local function build()
 	y = y - ROW
 	sliderRow("Text size", "text", "textScale")
 	sliderRow("Heading size", "heading", "headingScale")
+end
+
+local function buildWindows()
+	heading("Windows", "How windows look and move. A new look needs /reload.")
 	sliderRow("Window size", "window", "windowScale")
+	opacityRow()
+	buttons({
+		{
+			key = "shiftMove",
+			text = "Move windows with Shift",
+			width = 190,
+			toggle = true,
+			onClick = function()
+				Settings.SetShiftToMove(not Settings.Get().shiftToMove)
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "reduceMotion",
+			text = "Reduce motion",
+			width = 120,
+			toggle = true,
+			onClick = function()
+				Settings.SetReduceMotion(not Settings.Get().reduceMotion)
+			end,
+		},
+		{
+			key = "look",
+			width = 190,
+			onClick = function()
+				Settings.CycleLook()
+				SettingsView.message =
+					"The new look reaches every window after /reload."
+				paint()
+			end,
+		},
+	})
 	buttons({
 		{
 			key = "reset",
 			text = "Reset appearance",
 			width = 150,
 			onClick = function()
-				SettingsView.message = ""
-				Settings.Reset()
+				SettingsView.ResetAppearance()
 			end,
 		},
 	})
+end
 
-	heading("Floating button")
+local function buildFloating()
+	heading("Floating button", "The small button that opens GuildLedger.")
 	buttons({
 		{
 			key = "shown",
@@ -270,8 +382,10 @@ local function build()
 			onClick = GL.Launcher.ResetPosition,
 		},
 	})
+end
 
-	heading("Who sees what")
+local function buildPermissions()
+	heading("Who sees what", "Limit tabs and tools by guild rank.")
 	buttons({
 		{
 			key = "perms",
@@ -293,8 +407,59 @@ local function build()
 			end,
 		},
 	})
+end
 
-	heading("Schedule reminders")
+local function buildCrafting()
+	heading("Crafting", "Which recipes you share with the guild.")
+	buttons({
+		{
+			key = "share",
+			text = "Share my recipes",
+			width = 170,
+			toggle = true,
+			tip = "Your professions and recipes are sent to guild members who run GuildLedger.",
+			onClick = function()
+				Settings.SetShareRecipes(Settings.Get().shareRecipes == false)
+			end,
+		},
+	})
+end
+
+local function buildLoot()
+	heading(
+		"Loot and bank alerts",
+		"What the Loot tab records and when to beep."
+	)
+	buttons({
+		{
+			key = "requestSound",
+			text = "Sound for bank requests",
+			width = 190,
+			toggle = true,
+			tip = "A sound when a request needs an officer, and when yours is decided.",
+			onClick = function()
+				Settings.SetRequestSound(Settings.Get().requestSound == false)
+			end,
+		},
+	})
+	buttons({
+		{
+			key = "lootQuality",
+			width = 240,
+			tip = "Guild members' drops at or above this quality are kept for 90 days.",
+			onClick = function()
+				GL.Loot.CycleMinQuality()
+				paint()
+			end,
+		},
+	})
+end
+
+local function buildReminders()
+	heading(
+		"Schedule reminders",
+		"A chat reminder before events you signed up for."
+	)
 	local chips = {}
 	for _, r in ipairs(GL.Schedule.REMINDERS) do
 		chips[#chips + 1] = {
@@ -308,8 +473,10 @@ local function build()
 		}
 	end
 	buttons(chips)
+end
 
-	heading("Raid attendance")
+local function buildAttendance()
+	heading("Raid attendance", "How raids are recorded.")
 	buttons({
 		{
 			key = "auto",
@@ -324,8 +491,10 @@ local function build()
 			onClick = GL.Attendance.CycleWindow,
 		},
 	})
+end
 
-	heading("Role fit")
+local function buildRoleFit()
+	heading("Role fit", "How the Roles tab judges a group.")
 	buttons({
 		{ key = "size", width = 120, onClick = GL.Roles.CycleSize },
 		{ key = "active", width = 150, onClick = GL.Roles.CycleActive },
@@ -347,8 +516,13 @@ local function build()
 			onClick = GL.Roles.ToggleSkipAway,
 		},
 	})
+end
 
-	heading("Review rules")
+local function buildReview()
+	heading(
+		"Review rules",
+		"When the Review tab suggests promotions or removals."
+	)
 	buttons({
 		{
 			key = "rvFrom",
@@ -423,6 +597,44 @@ local function build()
 			onClick = GL.Review.ClearDismissed,
 		},
 	})
+end
+
+local function subscribeAll()
+	local function again()
+		SettingsView.Refresh()
+	end
+	Settings.Subscribe(again)
+	GL.Roles.Subscribe(again)
+	GL.Attendance.Subscribe(again)
+	GL.Schedule.Subscribe(again)
+	GL.Polls.Subscribe(again)
+	GL.Review.Subscribe(again)
+	GL.Absences.Subscribe(again)
+end
+
+local function build()
+	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
+		minW = 380,
+		minH = 420,
+		maxH = 900,
+	})
+	UI.PanelTitle(frame, "Settings")
+	local scroll
+	scroll, host = UI.MakeScrollBody(frame, 44, 44)
+	rowDefs = {}
+	sections = {}
+	y = 0
+
+	buildText()
+	buildWindows()
+	buildFloating()
+	buildPermissions()
+	buildCrafting()
+	buildLoot()
+	buildReminders()
+	buildAttendance()
+	buildRoleFit()
+	buildReview()
 
 	scroll:SetContentHeight(-y + 16)
 	scroll.onResize = layoutRows
@@ -436,16 +648,7 @@ local function build()
 	UI.SetColor(ui.message, T.warning)
 
 	frame:SetScript("OnShow", paint)
-	local function again()
-		SettingsView.Refresh()
-	end
-	Settings.Subscribe(again)
-	GL.Roles.Subscribe(again)
-	GL.Attendance.Subscribe(again)
-	GL.Schedule.Subscribe(again)
-	GL.Polls.Subscribe(again)
-	GL.Review.Subscribe(again)
-	GL.Absences.Subscribe(again)
+	subscribeAll()
 end
 
 function SettingsView.Open()
@@ -453,6 +656,7 @@ function SettingsView.Open()
 		build()
 	end
 	SettingsView.message = ""
+	confirm:Reset()
 	UI.OpenSidecar(frame)
 	paint()
 end

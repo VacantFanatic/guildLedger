@@ -160,11 +160,7 @@ local function buildRow(parent, index)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(PANEL_WIDTH, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT", 6, 0)
 	row.name:SetWidth(170)
@@ -277,6 +273,7 @@ function RolesView.Build(parent)
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -198)
 	rows:SetSize(PANEL_WIDTH, visible * ROW_H)
+	UI.BoxAround(panel, rows, 1)
 	for i = 1, MAX_ROWS do
 		ui.rows[i] = buildRow(rows, i)
 	end

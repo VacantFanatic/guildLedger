@@ -71,11 +71,7 @@ local function buildRow(parent, index)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(INNER, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	row.name:SetPoint("LEFT", 4, 0)
 	row.name:SetWidth(110)
@@ -103,7 +99,7 @@ local function build()
 		state.message = ""
 		state.confirm:Reset()
 	end)
-	local head = UI.PanelTitle(frame, "Do not invite")
+	UI.PanelTitle(frame, "Do not invite")
 
 	local function label(text, y)
 		UI.Label(frame, text, 16, y)

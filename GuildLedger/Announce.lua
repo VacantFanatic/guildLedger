@@ -27,9 +27,10 @@ Announce.DEFAULT_TEMPLATES = {
 	},
 	{
 		id = "recruiting",
-		name = "Recruiting call",
-		text = "{guild} is recruiting. We run {event} on {date}. "
-			.. "Looking for: {needs}. Whisper an officer if you are interested.",
+		name = "New event",
+		text = "New event: {event} on {date} at {time}. To register, open the "
+			.. "in-game calendar, click the event and press Sign Up "
+			.. "(or Tentative). Needs: {needs}.",
 	},
 }
 
@@ -262,8 +263,24 @@ end
 -- failed because of an AddOn" otherwise), so nothing is sent on a timer: the
 -- first line goes out on the Send click and each further line needs another
 -- click (Announce.SendNext).
+-- The first wording of the "recruiting" template, so a saved copy that was
+-- never edited can be upgraded to the current one.
+local OLD_RECRUITING = "{guild} is recruiting. We run {event} on {date}. "
+	.. "Looking for: {needs}. Whisper an officer if you are interested."
+
 function Announce.Init()
 	Announce.frame = CreateFrame("Frame")
+	local current
+	for _, t in ipairs(Announce.DEFAULT_TEMPLATES) do
+		if t.id == "recruiting" then
+			current = t
+		end
+	end
+	for _, t in ipairs(store().templates or {}) do
+		if t.id == "recruiting" and t.text == OLD_RECRUITING and current then
+			t.name, t.text = current.name, current.text
+		end
+	end
 end
 
 -- Forgets lines still waiting.

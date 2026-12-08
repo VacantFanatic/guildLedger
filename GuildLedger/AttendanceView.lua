@@ -168,6 +168,7 @@ local function paintRaidRow(row, raid)
 	for _ in pairs(raid.signedUp) do
 		signed = signed + 1
 	end
+	UI.RowSelect(row, GL.RaidView.Current() == raid.id)
 	row.date:SetText(date("%m-%d %H:%M", raid.t))
 	row.title:SetText(raid.title)
 	row.present:SetText(tostring(present))
@@ -248,11 +249,7 @@ local function textCell(row, key, x, w, center, font)
 end
 
 local function stripe(row, index)
-	if index % 2 == 0 then
-		local tex = row:CreateTexture(nil, "BACKGROUND")
-		tex:SetAllPoints()
-		tex:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 end
 
 local function buildMemberRow(parent, index)
@@ -310,6 +307,11 @@ end
 
 function AttendanceView.Build(parent)
 	local panel = UI.ContentPanel(parent)
+	UI.OnSidecarChange(function()
+		if ui.empty and panel:IsShown() then
+			paint()
+		end
+	end)
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(
@@ -358,6 +360,7 @@ function AttendanceView.Build(parent)
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
 	rows:SetSize(PANEL_WIDTH, visible * ROW_H)
+	UI.BoxAround(panel, rows, 1)
 	for i = 1, MAX_ROWS do
 		ui.memberRows[i] = buildMemberRow(rows, i)
 		ui.raidRows[i] = buildRaidRow(rows, i)

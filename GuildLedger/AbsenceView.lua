@@ -102,11 +102,7 @@ local function buildRow(parent, index)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(INNER, ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(index - 1) * ROW_H)
-	if index % 2 == 0 then
-		local stripe = row:CreateTexture(nil, "BACKGROUND")
-		stripe:SetAllPoints()
-		stripe:SetColorTexture(1, 1, 1, 0.04)
-	end
+	UI.Stripe(row, index)
 	row.range = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	row.range:SetPoint("LEFT", 4, 0)
 	row.range:SetWidth(100)

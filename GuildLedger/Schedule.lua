@@ -24,6 +24,7 @@ local CONFIRM_TIMEOUT = 5
 local LOAD_TIMEOUT = 8
 local REMOVE_TIMEOUT = 4
 local LOAD_CHECK_SECONDS = 1
+local SIGNUP_REFRESH_SECONDS = 300
 local FIRED_KEEP = 7 * DAY
 local UPCOMING_DAYS = 30
 
@@ -53,6 +54,7 @@ Schedule.REMINDERS = {
 local events = GL.Util.Events()
 local awaiting
 local loadState
+local refreshActive
 local removing
 local openListeners = {}
 local signupCache = {}
@@ -294,6 +296,27 @@ local function discardDraft()
 	end
 end
 
+-- Runs calendar calls in order: { name, fn, optional }. A missing or failing
+-- required call stops the run (after onFail) and returns false and a message.
+local function runCalls(calls, onFail)
+	for _, call in ipairs(calls) do
+		local name, fn, optional = call[1], call[2], call[3]
+		if type(C_Calendar[name]) ~= "function" then
+			if not optional then
+				onFail()
+				return false, name .. " is not available in this client."
+			end
+		else
+			local ok, err = pcall(fn)
+			if not ok then
+				onFail()
+				return false, name .. " failed: " .. tostring(err)
+			end
+		end
+	end
+	return true
+end
+
 -- Creates one event. AddEvent has to run inside a click handler, so this
 -- must be called from a button. Returns true, or false and a message.
 function Native.CreateOne(spec, occ)
@@ -342,22 +365,7 @@ function Native.CreateOne(spec, occ)
 			end,
 		},
 	}
-	for _, call in ipairs(calls) do
-		local name, fn, optional = call[1], call[2], call[3]
-		if type(C_Calendar[name]) ~= "function" then
-			if not optional then
-				discardDraft()
-				return false, name .. " is not available in this client."
-			end
-		else
-			local ok, err = pcall(fn)
-			if not ok then
-				discardDraft()
-				return false, name .. " failed: " .. tostring(err)
-			end
-		end
-	end
-	return true
+	return runCalls(calls, discardDraft)
 end
 
 -- The calendar's own idea of today: { year, month, day }.
@@ -634,17 +642,22 @@ function Schedule.ReminderEnabled(key)
 	return store().reminders[key] and true or false
 end
 
+function Schedule.SetReminder(key, on)
+	store().reminders[key] = on and true or false
+	fire()
+end
+
 function Schedule.ToggleReminder(key)
 	store().reminders[key] = not store().reminders[key]
 	fire()
 end
 
--- events: list from Native.Upcoming. Returns reminders to show now. When
+-- list: list from Native.Upcoming. Returns reminders to show now. When
 -- several are due for one event only the most urgent is returned, but all
 -- are listed in `due` so the caller can mark them as handled.
-function Schedule.DueReminders(events, now, enabled, fired)
+function Schedule.DueReminders(list, now, enabled, fired)
 	local out = {}
-	for _, ev in ipairs(events) do
+	for _, ev in ipairs(list) do
 		if ev.ts > now then
 			local due = {}
 			for _, r in ipairs(Schedule.REMINDERS) do
@@ -686,10 +699,10 @@ function Schedule.CheckReminders(now)
 	now = now or time()
 	local s = store()
 	local offset = Schedule.CalendarOffset(now)
-	local events = Native.Upcoming(2, now, offset)
+	local upcoming = Native.Upcoming(2, now, offset)
 	local shown = 0
 	for _, item in
-		ipairs(Schedule.DueReminders(events, now, s.reminders, s.fired))
+		ipairs(Schedule.DueReminders(upcoming, now, s.reminders, s.fired))
 	do
 		local ev = item.event
 		for _, r in ipairs(item.due) do
@@ -818,6 +831,72 @@ function Schedule.CheckLoading()
 	end
 end
 
+-- Whether we may edit or delete the open event, from everything the game
+-- tells us. Returns true, or false and a reason to show the user.
+function Schedule.CanEditOpen(data)
+	if not data then
+		return false, "Open an event first."
+	end
+	if data.canEdit then
+		return true
+	end
+	local ref = data.event and data.event.ref
+	if ref then
+		for _, name in ipairs({
+			"ContextMenuEventCanEdit",
+			"ContextMenuEventCanRemove",
+		}) do
+			if callOpen(name, ref.monthOffset, ref.day, ref.index) then
+				return true
+			end
+		end
+	end
+	for _, inv in ipairs(data.invites or {}) do
+		if
+			inv.inviteIsMine
+			and (inv.modStatus == "CREATOR" or inv.modStatus == "MODERATOR")
+		then
+			return true
+		end
+	end
+	local info = data.info or {}
+	local me = UnitName and UnitName("player")
+	if me and info.invitedBy == me then
+		return true
+	end
+	local creator = info.invitedBy
+	if not creator then
+		for _, inv in ipairs(data.invites or {}) do
+			if inv.modStatus == "CREATOR" then
+				creator = inv.name
+			end
+		end
+	end
+	return false,
+		(
+			creator
+				and ("Only " .. creator .. " (the creator) or an officer")
+			or "Only the creator or an officer"
+		) .. " with calendar rights can change this event."
+end
+
+local busyForTest
+
+-- Whether an event is open for a reason of ours: the sign-up panel shows
+-- one, or one is loading or being read in the background.
+function Schedule.EventBusy()
+	if busyForTest ~= nil then
+		return busyForTest
+	end
+	return loadState ~= nil
+		or refreshActive == true
+		or (GL.SignupView ~= nil and GL.SignupView.Current() ~= nil)
+end
+
+function Schedule.SetBusyForTest(value)
+	busyForTest = value
+end
+
 function Schedule.CloseOpenEvent()
 	loadState = nil
 	if C_Calendar and type(C_Calendar.CloseEvent) == "function" then
@@ -845,6 +924,80 @@ local RESPONSES = {
 
 -- Answers the open event for the current player. kind: "signup",
 -- "tentative" or "decline". Call from a click handler.
+local RESPOND_WAIT = 4
+local responding
+
+-- Sends an answer and watches that the game really shows it. onDone(status,
+-- data) runs with "saved" once your invite shows the answer, "reopened"
+-- (and the event's fresh data) when we had to reopen a stale event and
+-- answer again, or "failed" when the game never took it. Returns true, or
+-- false and a message.
+function Schedule.TrackResponse(eventId, kind, group, onDone)
+	responding = {
+		id = eventId,
+		kind = kind,
+		group = group,
+		since = GetTime(),
+		tries = 0,
+		onDone = onDone,
+	}
+	local ok, err = Schedule.Respond(kind)
+	if not ok then
+		responding = nil
+		return false, err
+	end
+	return true
+end
+
+local function finishResponse(status)
+	local r = responding
+	responding = nil
+	if GL.db and GL.db.schedule then
+		GL.db.schedule.lastRespond =
+			{ at = time(), kind = r.kind, status = status, tries = r.tries }
+	end
+	r.onDone(status)
+end
+
+-- The open event shows our answer: `group` is yes, maybe or no.
+function Schedule.ConfirmResponse(group)
+	if responding and responding.group == group then
+		finishResponse("saved")
+	end
+end
+
+-- Called regularly. The first time an answer is not shown in time, the
+-- event is reopened (a stale open event can ignore a changed answer) and
+-- the answer sent again; the second time it is reported as failed.
+function Schedule.CheckResponding()
+	local r = responding
+	if not r or GetTime() - r.since <= RESPOND_WAIT then
+		return
+	end
+	if r.tries >= 1 then
+		finishResponse("failed")
+		return
+	end
+	r.tries = 1
+	r.since = GetTime()
+	Schedule.CloseOpenEvent()
+	Schedule.LoadEvent(r.id, function(data)
+		if responding ~= r then
+			return
+		end
+		if not data then
+			finishResponse("failed")
+			return
+		end
+		r.since = GetTime()
+		r.onDone("reopened", data)
+		local ok = Schedule.Respond(r.kind)
+		if not ok then
+			finishResponse("failed")
+		end
+	end)
+end
+
 function Schedule.Respond(kind)
 	local name = RESPONSES[kind]
 	local fn = name and C_Calendar and C_Calendar[name]
@@ -910,6 +1063,69 @@ function Schedule.RemoveOpenEvent(method, ref)
 	return ok, err
 end
 
+-- Whether the game can save changes to an event that is open.
+function Schedule.EditAvailable()
+	return C_Calendar ~= nil
+		and type(C_Calendar.UpdateEvent) == "function"
+		and type(C_Calendar.EventSetTitle) == "function"
+end
+
+-- Saves new values (spec, occ as for creating) to the event the game has
+-- open and that we may edit. The event keeps its sign-ups. Call from a click
+-- handler. Returns true, or false and a message.
+function Schedule.UpdateOpenEvent(eventId, spec, occ)
+	if not Schedule.EditAvailable() then
+		return false,
+			"This game client cannot edit events. Change it in the game calendar instead."
+	end
+	if not callOpen("EventCanEdit") then
+		return false, "You are not allowed to edit this event."
+	end
+	local calls = {
+		{
+			"EventSetDescription",
+			function()
+				C_Calendar.EventSetDescription(Schedule.Description(spec))
+			end,
+			true,
+		},
+		{
+			"EventSetTitle",
+			function()
+				C_Calendar.EventSetTitle(trim(spec.title))
+			end,
+		},
+		{
+			"EventSetDate",
+			function()
+				C_Calendar.EventSetDate(occ.month, occ.day, occ.year)
+			end,
+		},
+		{
+			"EventSetTime",
+			function()
+				C_Calendar.EventSetTime(occ.hour, occ.minute)
+			end,
+		},
+		{
+			"UpdateEvent",
+			function()
+				C_Calendar.UpdateEvent()
+			end,
+		},
+	}
+	local ok, err = runCalls(calls, function() end)
+	if not ok then
+		return false, err
+	end
+	store().meta[eventId] = {
+		instance = spec.instance,
+		size = spec.size,
+		needs = spec.needs,
+	}
+	return true
+end
+
 local function finishRemoval(gone)
 	local watch = removing
 	removing = nil
@@ -939,19 +1155,96 @@ function Schedule.CheckRemoving()
 end
 
 -- Remembers the last sign-up counts per event for the list on the tab.
-function Schedule.CacheSignups(eventId, counts)
-	signupCache[eventId] =
-		{ yes = counts.yes, maybe = counts.maybe, no = counts.no }
+function Schedule.CacheSignups(eventId, counts, needs, now)
+	signupCache[eventId] = {
+		yes = counts.yes,
+		maybe = counts.maybe,
+		no = counts.no,
+		needs = needs,
+		at = now or time(),
+	}
 	fire()
 end
 
--- "12 signed up" for an event whose sign-ups were opened this session.
+-- "1 yes · 2 maybe" (or "none yet") for an event whose sign-ups were read
+-- this session; nil when we have not read them.
 function Schedule.SignupSummary(eventId)
 	local c = signupCache[eventId]
 	if not c then
 		return nil
 	end
-	return string.format("%d signed up", c.yes)
+	if c.yes + c.maybe == 0 then
+		return "none yet"
+	end
+	local parts = {}
+	if c.yes > 0 then
+		parts[#parts + 1] = c.yes .. " yes"
+	end
+	if c.maybe > 0 then
+		parts[#parts + 1] = c.maybe .. " maybe"
+	end
+	return table.concat(parts, " \194\183 ")
+end
+
+-- When an event's sign-ups were last read (a timestamp), or nil.
+function Schedule.SignupAge(eventId)
+	local c = signupCache[eventId]
+	return c and c.at
+end
+
+-- The role needs of an event: the ones we saved when creating it, else the
+-- ones read from its description when it was opened, else nil.
+function Schedule.NeedsFor(eventId)
+	local meta = store().meta[eventId]
+	if meta and meta.needs then
+		return meta.needs
+	end
+	local c = signupCache[eventId]
+	return c and c.needs or nil
+end
+
+local refreshQueue
+
+local function refreshNext()
+	local ev = table.remove(refreshQueue, 1)
+	if not ev then
+		refreshActive = false
+		fire()
+		return
+	end
+	Schedule.LoadEvent(ev.id, function(data)
+		if not data then
+			-- Busy or not loadable: stop; the next refresh tries again.
+			refreshActive, refreshQueue = false, {}
+			return
+		end
+		Schedule.CacheSignups(
+			ev.id,
+			GL.Signups.Counts(data.invites),
+			GL.Signups.ParseNeeds(data.info and data.info.description)
+		)
+		Schedule.CloseOpenEvent()
+		refreshNext()
+	end)
+end
+
+-- Reads the sign-ups of the given events (default: the upcoming ones) one
+-- at a time so the list shows live counts. Does nothing while a sign-up
+-- panel holds the game's open event. Returns true when a run started.
+function Schedule.RefreshSignups(list, panelOpen)
+	if refreshActive or panelOpen or loadState then
+		return false
+	end
+	refreshQueue = {}
+	for _, ev in ipairs(list or Native.Upcoming(30, time())) do
+		refreshQueue[#refreshQueue + 1] = ev
+	end
+	if #refreshQueue == 0 then
+		return false
+	end
+	refreshActive = true
+	refreshNext()
+	return refreshActive
 end
 
 function Schedule.RequestData()
@@ -992,25 +1285,37 @@ function Schedule.Init()
 		end
 	end)
 
-	local sinceTick, sinceRefresh, sinceLoad = 0, 0, 0
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		sinceTick = sinceTick + elapsed
-		sinceRefresh = sinceRefresh + elapsed
-		sinceLoad = sinceLoad + elapsed
-		if sinceLoad >= LOAD_CHECK_SECONDS then
-			sinceLoad = 0
-			Schedule.CheckLoading()
-			Schedule.CheckRemoving()
-		end
-		if sinceTick >= TICK_SECONDS then
-			sinceTick = 0
-			Schedule.CheckAwaiting()
-			Schedule.CheckReminders()
-		end
-		if sinceRefresh >= REFRESH_SECONDS then
-			sinceRefresh = 0
-			Schedule.RequestData()
-		end
-	end)
+	local sinceTick, sinceRefresh, sinceLoad, sinceSignups = 0, 0, 0, 0
+	frame:SetScript(
+		"OnUpdate",
+		GL.Perf.Wrap("Schedule tick", function(_, elapsed)
+			sinceTick = sinceTick + elapsed
+			sinceRefresh = sinceRefresh + elapsed
+			sinceLoad = sinceLoad + elapsed
+			if sinceLoad >= LOAD_CHECK_SECONDS then
+				sinceLoad = 0
+				Schedule.CheckLoading()
+				Schedule.CheckRemoving()
+				Schedule.CheckResponding()
+			end
+			if sinceTick >= TICK_SECONDS then
+				sinceTick = 0
+				Schedule.CheckAwaiting()
+				Schedule.CheckReminders()
+			end
+			if sinceRefresh >= REFRESH_SECONDS then
+				sinceRefresh = 0
+				Schedule.RequestData()
+			end
+			sinceSignups = sinceSignups + elapsed
+			if sinceSignups >= SIGNUP_REFRESH_SECONDS then
+				sinceSignups = 0
+				Schedule.RefreshSignups(
+					nil,
+					GL.SignupView and GL.SignupView.Current() ~= nil
+				)
+			end
+		end)
+	)
 	Schedule.frame = frame
 end

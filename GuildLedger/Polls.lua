@@ -34,7 +34,7 @@ Polls.DURATIONS = {
 	{ label = "7 days", secs = 7 * 86400 },
 }
 
-local unpack = unpack or table.unpack
+local unpack = unpack or table.unpack -- luacheck: ignore 143
 local MAX_MESSAGE = 250
 local SEP = "~"
 local SYNC_DAYS = 7
@@ -796,13 +796,16 @@ function Polls.Init()
 	end)
 
 	local since = 0
-	frame:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if since >= OUTBOX_INTERVAL then
-			since = 0
-			Polls.CheckSync()
-			Polls.Pump()
-		end
-	end)
+	frame:SetScript(
+		"OnUpdate",
+		GL.Perf.Wrap("Polls tick", function(_, elapsed)
+			since = since + elapsed
+			if since >= OUTBOX_INTERVAL then
+				since = 0
+				Polls.CheckSync()
+				Polls.Pump()
+			end
+		end)
+	)
 	Polls.frame = frame
 end
