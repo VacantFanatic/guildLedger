@@ -11,15 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Guild history is now shared between members running GuildLedger: the daily guild counts behind the trends and the join, leave and rank-change log. A new member fills in the history from whoever is online, in a few rounds after login. Notes are never shared. Settings > Guild history > "Share guild history" turns sending off (you still receive). `docs/dev/EXTERNAL-DATA.md` explains why the addon cannot push to an outside database by itself.
+- Guild history is now shared between members running GuildLedger: the daily guild counts behind the trends and the join, leave and rank-change log. A new member fills in the history from whoever is online, in a few rounds after login. Notes are never shared. Settings > Guild history > "Share guild history" turns sending off (you still receive).
 
 ### Fixed
 
-- Economy > Market: the empty message no longer shows twice, and the search box now has a "Search items" hint (other search boxes get a hint too).
+- Economy > Market: on the Market tab the empty message no longer shows twice, and the search box now has a "Search items" hint (other search boxes get a hint too).
 - The setup wizard's options now say "On" or "Off" in their label, so you no longer have to tell them apart by the colour of the edge.
-- Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?" (issue 12).
+- Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?". ([#12](https://github.com/VacantFanatic/guildLedger/issues/12))
 - The sign-ups panel no longer stays open beside the Raids tab (or any other tab) after you switch tabs. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
-- Choosing the answer you already have now says so instead of reporting that the game did not accept it.
+- Choosing the answer you already have now says so instead of reporting that the game did not accept it. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
 - Refresh in the sign-ups panel loads the event again if the first load failed, so the answer buttons work again. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
 
 ## [0.31.0] - 2026-12-08
