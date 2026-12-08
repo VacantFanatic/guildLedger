@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-08
+
 ### Added
 
 - A README with how to install and open the addon, and `docs/TROUBLESHOOTING.md` for when it does not show up. The CurseForge description now starts with a Getting started section.
@@ -264,7 +266,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.28.2...v0.29.0
