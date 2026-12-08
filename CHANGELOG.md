@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?" (issue 12).
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

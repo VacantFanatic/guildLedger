@@ -2635,6 +2635,45 @@ function RunSignupTests()
 		#model3.notSignedUp == 1 and model3.notSignedUp[1].name == "Foxtrot",
 		"Build: inactive members and alts of an answered main are not listed"
 	)
+	-- Issue #12: a sign-up made in the core calendar may be unresolved.
+	local data12 = {
+		info = {},
+		invites = {
+			invite("GB", nil, "PRIEST", 6, { classFilename = false }),
+			invite("GA", "Alpha", "WARRIOR", 6),
+		},
+	}
+	data12.invites[1].name = nil
+	data12.invites[1].classFilename = nil
+	data12.invites[1].level = nil
+	local model12 = G.Build(data12, ctx3)
+	local gotBravo
+	for _, r in ipairs(model12.rows) do
+		if r.guid == "GB" then
+			gotBravo = r
+		end
+	end
+	check(
+		gotBravo
+			and gotBravo.name == "Bravo"
+			and gotBravo.classFile == "PRIEST"
+			and gotBravo.role == "healer",
+		"Build: unresolved invite takes name and class from the roster"
+	)
+	local realGuid, realName = UnitGUID, UnitName
+	UnitGUID = function()
+		return "GA"
+	end
+	UnitName = function()
+		return "Alpha"
+	end
+	local mine12 = G.Build(data12, ctx3).mine
+	UnitGUID, UnitName = realGuid, realName
+	check(
+		mine12 and mine12.guid == "GA",
+		"Build: own invite found by guid when inviteIsMine is unset"
+	)
+
 	ctx3.inactiveDays = 30
 	local wide3 = G.Build(data3, ctx3)
 	check(
