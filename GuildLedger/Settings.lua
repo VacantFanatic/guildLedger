@@ -125,8 +125,8 @@ function Settings.Apply()
 	for _, panel in ipairs(UI.Panels()) do
 		Settings.ApplyTo(panel)
 		panel:SetScale(s.windowScale)
-		Settings.ApplyOpacity(panel)
 	end
+	Settings.ApplyOpacity()
 end
 
 Settings.MIN_OPACITY = 0.4
@@ -136,9 +136,10 @@ function Settings.Opacity()
 	return (GL.db and GL.db.settings and GL.db.settings.opacity) or 1
 end
 
-function Settings.ApplyOpacity(panel)
-	if panel.ground then
-		panel.ground:SetAlpha(Settings.Opacity())
+function Settings.ApplyOpacity()
+	local a = Settings.Opacity()
+	for texture in pairs(UI.grounds) do
+		texture:SetAlpha(a)
 	end
 end
 
