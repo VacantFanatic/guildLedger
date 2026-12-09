@@ -61,6 +61,13 @@ local OPTIONS = {
 		{ text = "sells for", value = "sell" },
 		{ text = "cost", value = "cost" },
 	},
+	priceMode = {
+		label = "Price",
+		default = "median",
+		sorts = true,
+		{ text = "median", value = "median" },
+		{ text = "latest", value = "latest" },
+	},
 	minTotal = {
 		label = "Worth",
 		{ text = "any" },
@@ -104,6 +111,8 @@ local HEADERS = {
 	bank = { "Item", "Count", "Each", "Worth", "" },
 	watch = { "Item", "Sells for", "Vendor", "Change", "" },
 }
+-- The price mode is not a filter, so it sits beside the search box.
+local SEARCH_ROW = { craft = "priceMode" }
 local TOP = 34
 
 local state = {
@@ -115,6 +124,7 @@ local state = {
 	kind = "any",
 	sort = "profit",
 	bsort = "total",
+	priceMode = "median",
 }
 local ui = {}
 local tbl
@@ -174,6 +184,7 @@ local function filter()
 		crafter = state.crafter,
 		kind = state.kind,
 		sort = state.sort,
+		priceMode = state.priceMode,
 	}
 	if state.crafter == "online" then
 		f.online = Craft.OnlineMap()
@@ -243,10 +254,10 @@ function MarketView.Summary()
 		return string.format(
 			"Showing %d of %d priced items.",
 			shown,
-			#Market.Ideas()
+			#Market.Ideas({ priceMode = state.priceMode })
 		)
 	end
-	return Market.Summary()
+	return Market.Summary(state.priceMode)
 end
 
 -- Who to whisper (craft view), or what an officer may do (watchlist).
@@ -336,32 +347,39 @@ local function paintChips()
 end
 
 -- Cycle buttons for this view sit in a row; the others are hidden.
+local function paintCycle(name, x, y, shown)
+	shown[name] = true
+	local opt = OPTIONS[name]
+	local text
+	for _, o in ipairs(opt) do
+		if o.value == state[name] then
+			text = o.text
+		end
+	end
+	local b = ui.cycles[name]
+	b:SetText(opt.label .. ": " .. (text or opt[1].text))
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", ui.panel, "TOPLEFT", x, y)
+	local fs = b.GetFontString and b:GetFontString()
+	if fs then
+		local set = not opt.sorts and state[name] ~= default(name)
+		UI.SetColor(fs, set and T.warning or T.text)
+	end
+end
+
 local function paintCycles()
 	local shown = {}
 	for i, name in ipairs(ORDERS[state.view]) do
-		shown[name] = true
-		local opt = OPTIONS[name]
-		local text
-		for _, o in ipairs(opt) do
-			if o.value == state[name] then
-				text = o.text
-			end
-		end
-		local b = ui.cycles[name]
-		b:SetText(opt.label .. ": " .. (text or opt[1].text))
-		b:ClearAllPoints()
-		b:SetPoint(
-			"TOPLEFT",
-			ui.panel,
-			"TOPLEFT",
+		paintCycle(
+			name,
 			(i - 1) * (CYCLE_W + CYCLE_GAP),
-			-(state.view == "craft" and 94 + TOP or 60 + TOP)
+			-(state.view == "craft" and 94 + TOP or 60 + TOP),
+			shown
 		)
-		local fs = b.GetFontString and b:GetFontString()
-		if fs then
-			local set = not opt.sorts and state[name] ~= default(name)
-			UI.SetColor(fs, set and T.warning or T.text)
-		end
+	end
+	local beside = SEARCH_ROW[state.view]
+	if beside then
+		paintCycle(beside, 208, -60 - TOP, shown)
 	end
 	for name, b in pairs(ui.cycles) do
 		b:SetShown(shown[name] == true)

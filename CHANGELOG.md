@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Economy > Market > Craft and sell: profit and margin now use the median of your recent auction scans (up to two weeks, one sample per day) instead of only the latest scan, so one undercut or odd listing no longer swings the list. A "Price: median / latest" button beside the search box switches back to the last scan. With fewer than three samples the latest scan is used. The history stays on your machine and is not shared with the guild.
+
 ### Changed
 
 - Hints, empty states and notes use a new `textHint` colour that reaches 4.5:1 contrast in every look. The old `textFaint` was 3.7:1 in Dark and Slate.

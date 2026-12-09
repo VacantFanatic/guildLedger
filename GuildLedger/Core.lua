@@ -115,6 +115,7 @@ local function initDB()
 	db.crafting = db.crafting or {}
 	db.crafting.members = db.crafting.members or {}
 	db.crafting.names = db.crafting.names or {}
+	db.prices = db.prices or {}
 	db.goals = db.goals or {}
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
