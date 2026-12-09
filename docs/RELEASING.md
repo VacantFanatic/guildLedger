@@ -41,12 +41,12 @@ Releases are automated and go through a pull request.
 
 `scripts/release.js` reads the Unreleased section:
 
-| Unreleased contains | Bump | Example |
-| --- | --- | --- |
+| Unreleased contains                                | Bump                                   | Example          |
+| -------------------------------------------------- | -------------------------------------- | ---------------- |
 | A `Removed` section, or an entry saying `BREAKING` | major (minor while the version is 0.x) | 0.30.0 to 0.31.0 |
-| `Added`, `Changed` or `Deprecated` | minor | 0.30.0 to 0.31.0 |
-| Only `Fixed` or `Security` | patch | 0.30.0 to 0.30.1 |
-| Nothing | no release PR | |
+| `Added`, `Changed` or `Deprecated`                 | minor                                  | 0.30.0 to 0.31.0 |
+| Only `Fixed` or `Security`                         | patch                                  | 0.30.0 to 0.30.1 |
+| Nothing                                            | no release PR                          |                  |
 
 Preview it any time with `node scripts/release.js plan`. The rules are tested
 in `tests/release.test.js`.

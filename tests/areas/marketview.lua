@@ -187,6 +187,24 @@ db.crafting = oldCrafting
 db.members[BOB] = nil
 db.ui.tab = "roster"
 
+-- the empty state says things once, and the search box is labeled
+do
+	local ui = V.GetUI()
+	ns.Window.OpenTab("market")
+	V.Reset()
+	db.crafting.members = {}
+	V.SetView("craft")
+	check(#V.GetState().list == 0, "no ideas without a scan")
+	check(
+		ui.empty:IsShown() and not ui.note:IsShown(),
+		"an empty market shows its message once, not twice"
+	)
+	check(
+		ui.search.hint and ui.search.hint.text == "Search items",
+		"the search box carries a hint"
+	)
+end
+
 -- the consumables filter has a button
 check(
 	type(V.GetState().kind) == "string",

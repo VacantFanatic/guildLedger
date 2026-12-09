@@ -2,7 +2,6 @@
 local ADDON_NAME, GL = ...
 
 GL.name = ADDON_NAME
-GL.prefix = "|cff33ff99GuildLedger|r"
 
 local LAUNCHER_DEFAULTS = {
 	point = "CENTER",
@@ -13,8 +12,17 @@ local LAUNCHER_DEFAULTS = {
 	hidden = false,
 }
 
+-- Chat prefix in the accent colour (plain until the UI has loaded).
+function GL.Prefix()
+	local UI = GL.UI
+	if UI and UI.TOKENS then
+		return UI.ColorCode(UI.TOKENS.accent) .. "GuildLedger|r"
+	end
+	return "GuildLedger"
+end
+
 function GL.Print(...)
-	print(GL.prefix, ...)
+	print(GL.Prefix(), ...)
 end
 
 local function readVersion()
@@ -115,6 +123,7 @@ local function initDB()
 	db.crafting = db.crafting or {}
 	db.crafting.members = db.crafting.members or {}
 	db.crafting.names = db.crafting.names or {}
+	db.prices = db.prices or {}
 	db.goals = db.goals or {}
 	db.recruits = db.recruits or {}
 	db.recruits.items = db.recruits.items or {}
@@ -146,12 +155,14 @@ frame:SetScript("OnEvent", function(_, _, name)
 	end
 	GL.version = readVersion()
 	initDB()
+	GL.Prices.Prune()
 	GL.Launcher.Init()
 	GL.Changelog.Init()
 	GL.Schedule.Init()
 	GL.Attendance.Init()
 	GL.Polls.Init()
 	GL.Activity.Init()
+	GL.HistorySync.Init()
 	GL.Recruits.Init()
 	GL.Announce.Init()
 	GL.Setup.Init()

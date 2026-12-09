@@ -206,7 +206,12 @@ function RaidView.Delete()
 	if not raid then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paint()
+		end)
+	then
 		Attendance.Delete(state.raidId)
 		GL.Print("Deleted the raid record for " .. raid.title .. ".")
 		frame:Hide()
@@ -238,7 +243,7 @@ local function buildRow(parent, index)
 	row.note:SetPoint("LEFT", 158, 0)
 	row.note:SetWidth(100)
 	row.note:SetJustifyH("LEFT")
-	UI.SetColor(row.note, T.textFaint)
+	UI.SetColor(row.note, T.textHint)
 	row.button = UI.MakeButton(row, 70, function()
 		if row.model then
 			RaidView.Toggle(row.model)
@@ -292,7 +297,7 @@ local function build()
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	ui.empty:SetText("Nobody here.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 

@@ -86,7 +86,7 @@ local function buildRow(parent, index)
 	UI.Stripe(row, index)
 	row.hover = row:CreateTexture(nil, "BORDER")
 	row.hover:SetAllPoints()
-	row.hover:SetColorTexture(1, 1, 1, 0.07)
+	UI.Fill(row.hover, T.hover)
 	row.hover:Hide()
 	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", 8, -5)
@@ -138,7 +138,7 @@ local function buildColumn(panel, x)
 	col.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -8)
 	col.empty:SetWidth(COL_W - 16)
 	col.empty:SetJustifyH("LEFT")
-	UI.SetColor(col.empty, T.textFaint)
+	UI.SetColor(col.empty, T.textHint)
 	return col
 end
 
@@ -155,7 +155,7 @@ function ReviewView.Build(parent)
 			.. Review.SNOOZE_DAYS
 			.. " days."
 	)
-	UI.SetColor(ui.note, T.textFaint)
+	UI.SetColor(ui.note, T.textHint)
 
 	panel:EnableMouseWheel(true)
 	panel:SetScript("OnMouseWheel", function(_, delta)

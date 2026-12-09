@@ -833,13 +833,21 @@ function Craft.KnownKey(key)
 	return false
 end
 
--- Others running the addon, as the header shows it.
+-- Others running the addon, as the header pill labels it.
 function Craft.PeerText()
 	local n = ch.Peers(PEER_SECONDS)
 	if n == 0 then
-		return "No other ledgers online"
+		return "No peers"
 	end
-	return n == 1 and "1 other ledger online" or n .. " other ledgers online"
+	return n == 1 and "1 peer" or n .. " peers"
+end
+
+-- Tooltip lines for the header pill: what it counts, and what a click does.
+function Craft.PeerTip()
+	return {
+		"Other players running GuildLedger who are online now.",
+		"Click to open the troubleshooting report.",
+	}
 end
 
 ch.On("H", function()

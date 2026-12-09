@@ -224,7 +224,7 @@ function BankView.Build(parent)
 			BankView.SetMode(MODES[i])
 		end
 	)
-	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search = UI.MakeEditBox(panel, 200, "Search")
 	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
 	ui.search:SetScript("OnTextChanged", function(self)
 		BankView.SetSearch(self:GetText())
@@ -262,14 +262,11 @@ function BankView.Build(parent)
 			end
 		end,
 	})
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	ui.empty:SetText(
+	ui.empty = UI.EmptyMessage(
+		panel,
+		tbl.holder,
 		L["Nothing here yet. Open the guild bank and this fills in."]
 	)
-	UI.SetColor(ui.empty, T.textMuted)
 
 	panel:SetScript("OnShow", refresh)
 	local function again()

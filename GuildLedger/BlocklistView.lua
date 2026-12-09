@@ -31,8 +31,12 @@ local function paint()
 			row.name:SetText(item.name)
 			row.reason:SetText(item.reason)
 			local asked = state.confirm:Pending(item.name:lower())
-			row.button:SetText(asked and "Sure?" or "Remove")
-			UI.SetButtonStyle(row.button, asked and "danger" or nil)
+			UI.PaintConfirmButton(
+				row.button,
+				asked,
+				"Remove",
+				"Click again to remove"
+			)
 			row:Show()
 		else
 			row.item = nil
@@ -59,7 +63,7 @@ end
 -- Two clicks: the first asks, the second removes.
 function BlocklistView.Remove(item)
 	local key = item.name:lower()
-	if state.confirm:Ask(key) then
+	if state.confirm:Ask(key, paint) then
 		Blocklist.Remove(item.name)
 		return true
 	end
@@ -127,7 +131,7 @@ local function build()
 	ui.empty:SetWidth(INNER - 8)
 	ui.empty:SetJustifyH("LEFT")
 	ui.empty:SetText("Nobody listed. Add a name above.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 16)
 

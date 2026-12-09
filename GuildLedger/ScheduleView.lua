@@ -37,7 +37,7 @@ local COLUMNS = {
 		label = "Sign-ups",
 		x = 510,
 		w = 94,
-		color = T.textFaint,
+		color = T.textHint,
 	},
 }
 local TYPE_COLOURS = { Raid = T.info, Dungeon = T.accent }
@@ -122,13 +122,12 @@ local function fill(row, r)
 	UI.SetColor(row.cells.kind, colour)
 	UI.Fill(row.bar, colour)
 	row.cells.needs:SetText(c.needs ~= "" and c.needs or "-")
-	UI.SetColor(row.cells.needs, c.needs ~= "" and T.text or T.textFaint)
+	UI.SetColor(row.cells.needs, c.needs ~= "" and T.text or T.textHint)
 	local summary = c.signups ~= "" and c.signups or "-"
 	row.cells.signups:SetText(summary)
 	UI.SetColor(
 		row.cells.signups,
-		(c.signups == "" or c.signups == "none yet") and T.textFaint
-			or T.success
+		(c.signups == "" or c.signups == "none yet") and T.textHint or T.success
 	)
 end
 
@@ -452,7 +451,7 @@ local function buildDialog()
 	colon:SetPoint("TOPLEFT", 150, -218)
 	colon:SetText(":")
 	local timeHint = labelAt(frame, "24-hour, calendar time", 216, -218)
-	UI.SetColor(timeHint, T.textFaint)
+	UI.SetColor(timeHint, T.textHint)
 
 	dialog.repeatLabel = labelAt(frame, "Repeat", 14, -252)
 	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
@@ -685,6 +684,11 @@ local function showReminderTooltip(chip, reminder)
 	})
 end
 
+-- The widgets, for tests.
+function ScheduleView.GetUI()
+	return ui
+end
+
 function ScheduleView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
@@ -776,20 +780,17 @@ function ScheduleView.Build(parent)
 	end)
 	tbl.onScroll = paint
 
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -112)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	UI.SetColor(ui.empty, T.textMuted)
-	ui.empty:SetText(
+	ui.empty = UI.EmptyMessage(
+		panel,
+		tbl.holder,
 		"No guild events in the next 30 days. Click + New event to create one, "
 			.. "or Refresh if you just opened the game."
 	)
 	ui.scan = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
-	ui.scan:SetWidth(560)
+	ui.scan:SetPoint("TOPRIGHT", ui.empty, "BOTTOMRIGHT", 0, -10)
 	ui.scan:SetJustifyH("LEFT")
-	UI.SetColor(ui.scan, T.textFaint)
+	UI.SetColor(ui.scan, T.textHint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)

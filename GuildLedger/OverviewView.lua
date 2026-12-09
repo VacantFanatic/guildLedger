@@ -279,7 +279,7 @@ function OverviewView.Build(parent)
 	ui.chartTop =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.chartTop:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -58)
-	UI.SetColor(ui.chartTop, T.textFaint)
+	UI.SetColor(ui.chartTop, T.textHint)
 
 	local chart = CreateFrame("Frame", nil, panel)
 	chart:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -76)
