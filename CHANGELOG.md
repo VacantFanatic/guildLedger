@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-09
+
 ### Added
 
 - Crafting: recipe names are coloured by item quality.
@@ -351,7 +353,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...v0.34.0
