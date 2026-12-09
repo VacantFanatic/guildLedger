@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Colours that bypassed the design tokens now use them: the chat prefix, launcher tooltips (accent, no longer a second green), the schedule warning, the blocklist join alert, sign-up tooltip text, and one new `hover` token for row hover overlays and the roster scrollbar track. A test fails if a view adds a raw colour literal.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

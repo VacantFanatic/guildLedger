@@ -90,6 +90,7 @@ UI.TOKENS = {
 	surface = TW.gray900,
 	raised = TW.gray800,
 	border = TW.gray700,
+	hover = { 1, 1, 1, 0.07 }, -- faint overlay on a hovered row, every look
 }
 local T = UI.TOKENS
 
@@ -289,7 +290,7 @@ local function makeTableRow(tbl, spec, index)
 	UI.Stripe(row, index)
 	row.hover = row:CreateTexture(nil, "BORDER")
 	row.hover:SetAllPoints()
-	row.hover:SetColorTexture(1, 1, 1, 0.07)
+	UI.Fill(row.hover, T.hover)
 	row.hover:Hide()
 	UI.AddSelection(row)
 	if spec.bar then

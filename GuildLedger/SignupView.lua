@@ -544,7 +544,7 @@ local function showRowTooltip(row)
 	end
 	local lines = { { r.name, { classColor(r.classFile) } } }
 	for _, line in ipairs(r.tooltip or {}) do
-		lines[#lines + 1] = { line, { 0.8, 0.8, 0.8 }, true }
+		lines[#lines + 1] = { line, T.textMuted, true }
 	end
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
