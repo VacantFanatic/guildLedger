@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Disabled buttons are easier to tell apart: the text is lighter (3:1 contrast in every look, was about 2:1) and the face sits darker than an enabled button. Buttons disabled for a reason (poll voting and creation, promote and demote, link to main, edit and delete event) now say why in a tooltip. New `UI.SetDisabledReason` helper.
+### Fixed
+
+- Text boxes now use the font and text size you chose in Settings even when their window is built after the change, instead of always starting on Friz Quadrata (#33).
 
 ## [0.33.0] - 2026-12-09
 

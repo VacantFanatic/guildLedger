@@ -71,6 +71,16 @@ function RunDesignTests()
 			"disabled text stays dimmer than normal text in " .. look.key
 		)
 	end
+	-- Control edges (buttons, inputs) read at 3:1 in every look (WCAG 1.4.11).
+	for _, look in ipairs(ns.Settings.LOOKS) do
+		ns.Settings.SetLook(look.key)
+		check(
+			U.COLORS.borderControl ~= nil
+				and contrast(U.COLORS.borderControl, U.COLORS.panel) >= 3
+				and contrast(U.COLORS.borderControl, U.COLORS.bg) >= 3,
+			"control edges read at 3:1 in the " .. look.key .. " look"
+		)
+	end
 	ns.Settings.SetLook("dark")
 
 	-- A button disabled for a reason says why on hover.
