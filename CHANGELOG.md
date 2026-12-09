@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-09
+
 ### Fixed
 
 - Guild history sync: the D (days) digest now only accepts YYYY-MM-DD bounds in order, and D and K (log) digests count against the same per-minute budget as data messages, so a spamming client cannot make peers queue sendDays or sendLog work (#58).
@@ -338,7 +340,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...v0.33.0
