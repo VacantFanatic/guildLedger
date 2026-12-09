@@ -12,6 +12,7 @@ local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
 local NAV_BUTTON_H, NAV_GAP = 26, 4
+local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
 local groupButtons = {}
@@ -214,11 +215,20 @@ local function build()
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
 	gear.icon:SetPoint("TOPLEFT", 3, -3)
 	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+	gear.icon:SetTexture(GEAR_GLYPH)
+	local function tintGear(color)
+		gear.icon:SetVertexColor(color[1], color[2], color[3])
+	end
+	tintGear(UI.TOKENS.textMuted)
 	gear:SetScript("OnEnter", function(self)
+		tintGear(UI.TOKENS.accent)
 		UI.ShowTooltip(self, "ANCHOR_BOTTOM", { { "Settings" } })
 	end)
-	gear:SetScript("OnLeave", UI.HideTooltip)
+	gear:SetScript("OnLeave", function()
+		tintGear(UI.TOKENS.textMuted)
+		UI.HideTooltip()
+	end)
+	frame.gear = gear
 
 	-- who else has the addon; a click opens the troubleshooting report
 	frame.pill = UI.MakeButton(frame, 170, function()

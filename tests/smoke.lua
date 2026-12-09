@@ -71,6 +71,12 @@ end
 function Frame:CreateTexture()
 	return setmetatable({ scripts = {}, events = {}, parent = self }, Frame)
 end
+function Frame:SetTexture(path)
+	rawset(self, "texPath", path)
+end
+function Frame:SetVertexColor(r, g, b)
+	rawset(self, "tint", { r, g, b })
+end
 function Frame:SetAlpha(a)
 	self.alpha = a
 end

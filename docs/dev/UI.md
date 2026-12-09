@@ -16,7 +16,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Settings
 
-- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
+- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title (flat white `Media/ui-gear.tga`, made by `scripts/gear-glyph.js`, tinted `textMuted`, `accent` on hover) or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
 - Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes.
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.
