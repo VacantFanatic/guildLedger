@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Colours that bypassed the design tokens now use them: the chat prefix, launcher tooltips (accent, no longer a second green), the schedule warning, the blocklist join alert, sign-up tooltip text, and one new `hover` token for row hover overlays and the roster scrollbar track. A test fails if a view adds a raw colour literal.
 - The header peer pill now reads "3 peers" / "1 peer" / "No peers" instead of a long sentence, and is narrower. Its tooltip says it counts other online GuildLedger users and that clicking opens the troubleshooting report.
 - The settings gear in the window title is now a flat glyph tinted to the look's muted text colour (accent on hover) instead of the painted item icon.
+- Settings > Windows now says "Takes effect after /reload" beside the look button and adds a "Reload now" button (not used in combat), so a new look no longer looks like it did nothing.
 
 ### Fixed
 

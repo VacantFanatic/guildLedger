@@ -342,7 +342,29 @@ local function buildWindows()
 			end,
 		},
 	})
+	local note = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	note:SetPoint("TOPLEFT", 16, y + 2)
+	note:SetWidth(INNER)
+	note:SetJustifyH("LEFT")
+	note:SetText("Takes effect after /reload.")
+	UI.SetColor(note, T.textHint)
+	ui.lookNote = note
+	y = y - 18
 	buttons({
+		{
+			key = "reload",
+			text = "Reload now",
+			width = 120,
+			tip = "Reloads the interface so a new look reaches every window.",
+			onClick = function()
+				if InCombatLockdown() then
+					SettingsView.message = "Reload after combat ends."
+					paint()
+					return
+				end
+				ReloadUI()
+			end,
+		},
 		{
 			key = "reset",
 			text = "Reset appearance",
