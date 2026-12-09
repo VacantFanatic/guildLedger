@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-09
+
 ### Added
 
 - Economy > Market > Craft and sell: profit and margin now use the median of your recent auction scans (up to two weeks, one sample per day) instead of only the latest scan, so one undercut or odd listing no longer swings the list. A "Price: median / latest" button beside the search box switches back to the last scan. With fewer than three samples the latest scan is used. The history stays on your machine and is not shared with the guild.
@@ -290,7 +292,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...v0.30.0
