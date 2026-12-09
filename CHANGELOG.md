@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Text boxes now use the font and text size you chose in Settings even when their window is built after the change, instead of always starting on Friz Quadrata (#33).
+- The header settings gear and peer pill now sit on the 4/8/12/16 spacing scale (offsets from `UI.GUTTER`), share one vertical centre, are 8px apart and no longer touch the close button.
 
 ## [0.33.0] - 2026-12-09
 
