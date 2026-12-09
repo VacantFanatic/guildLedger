@@ -667,7 +667,7 @@ local function buildHelp()
 			key = "report",
 			text = "Troubleshooting report",
 			width = 180,
-			tip = "Opens a copyable report (version, build, rank, recent errors). It never includes character, guild or member names.",
+			tip = "Opens a copyable report with no character, guild or member names.",
 			onClick = function()
 				GL.Report.Open()
 			end,
