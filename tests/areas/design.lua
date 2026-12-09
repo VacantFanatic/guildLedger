@@ -56,7 +56,53 @@ function RunDesignTests()
 			"textHint reads at 4.5:1 in the " .. look.key .. " look"
 		)
 	end
+	-- Disabled text is lifted to 3:1 in every look, and stays apart from the
+	-- normal text so a disabled button still reads as switched off.
+	for _, look in ipairs(ns.Settings.LOOKS) do
+		ns.Settings.SetLook(look.key)
+		local c = U.COLORS
+		check(
+			contrast(c.textDisabled, c.bg) >= 3
+				and contrast(c.textDisabled, c.bgDown) >= 3,
+			"disabled text reads at 3:1 in the " .. look.key .. " look"
+		)
+		check(
+			contrast(c.text, c.bg) - contrast(c.textDisabled, c.bg) >= 2,
+			"disabled text stays dimmer than normal text in " .. look.key
+		)
+	end
 	ns.Settings.SetLook("dark")
+
+	-- A button disabled for a reason says why on hover.
+	local real, lines = GameTooltip, nil
+	GameTooltip = setmetatable({
+		SetOwner = function() end,
+		AddLine = function(_, text)
+			lines = lines or {}
+			lines[#lines + 1] = text
+		end,
+		Show = function() end,
+	}, { __index = real })
+	local on = true
+	local btn = {
+		IsEnabled = function()
+			return on
+		end,
+	}
+	U.SetDisabledReason(btn, "Officers only.")
+	check(U.ShowDisabledReason(btn) == false, "no reason tip while enabled")
+	on = false
+	check(
+		U.ShowDisabledReason(btn) == true and lines[1] == "Officers only.",
+		"a disabled button shows its reason"
+	)
+	lines = nil
+	U.SetDisabledReason(btn, nil)
+	check(
+		U.ShowDisabledReason(btn) == false and lines == nil,
+		"a cleared reason shows nothing"
+	)
+	GameTooltip = real
 	check(U.FOCUS_RING == 2, "a focused text box gets a 2px ring")
 
 	local seen

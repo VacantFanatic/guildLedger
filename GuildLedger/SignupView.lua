@@ -189,6 +189,9 @@ local function paintDelete()
 	ui.editBtn:Show()
 	ui.deleteBtn:Show()
 	local allowed = state.canEdit and true or false
+	local why = "You need permission to edit calendar events."
+	UI.SetDisabledReason(ui.editBtn, why)
+	UI.SetDisabledReason(ui.deleteBtn, not state.removing and why or nil)
 	local asked = state.confirm:Pending("delete")
 	if state.removing then
 		ui.deleteBtn:SetText("Deleting...")
