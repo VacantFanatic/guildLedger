@@ -102,5 +102,60 @@ function RunOverviewTests()
 	local panel = V.Build(CreateFrame("Frame"))
 	panel:Show()
 	check(V.GetModel() ~= nil, "tab builds its model when shown")
+
+	-- the chart: legend, baseline, dates, and a shape for each series
+	db.history = { days = {}, order = {} }
+	H.Record(list(10, 3, 0), base)
+	H.Record(list(12, 5, 0), base + 2 * DAY)
+	local cm = V.Model(list(12, 5, 0), base + 2 * DAY)
+	local dayNo = tonumber(date("%d", base))
+	check(
+		cm.firstLabel == dayNo .. " " .. date("%b", base),
+		"the model names the earliest recorded day, day then month"
+	)
+	V.Show(cm)
+	local ch = V.Chart()
+	check(ch.axisZero:GetText() == "0", "the baseline is labelled 0")
+	check(
+		ch.axisFirst:GetText() == cm.firstLabel,
+		"the earliest day sits under the first point"
+	)
+	check(ch.axisLast:GetText() == "today", "the right end reads today")
+	check(
+		ch.legend.members.label:GetText() == "Members"
+			and ch.legend.online.label:GetText() == "Online",
+		"the legend names both series"
+	)
+	check(
+		ch.legend.members.swatch:GetWidth()
+				> ch.legend.members.swatch:GetHeight()
+			and ch.legend.online.swatch:GetHeight()
+				> ch.legend.online.swatch:GetWidth(),
+		"the legend swatches are shaped like the series: a line and a bar"
+	)
+	check(
+		ch.line[30].h.shown == true and ch.line[29].h.shown ~= true,
+		"members is a line: a segment on days with a reading only"
+	)
+	check(
+		ch.bars[30].total == nil and ch.bars[30].online.shown == true,
+		"online stays as bars"
+	)
+	db.history = { days = {}, order = {} }
+	H.Record(list(5, 1, 0), base + 2 * DAY)
+	local solo = V.Model(list(5, 1, 0), base + 2 * DAY)
+	V.Show(solo)
+	check(
+		ch.axisFirst:GetText() == "" and ch.axisLast:GetText() == "",
+		"no dates until there are two readings"
+	)
+	check(
+		ch.axisZero:GetText() == "0",
+		"the baseline label stays on an empty chart"
+	)
+	check(
+		solo.firstLabel ~= nil,
+		"the model still has a first label with one reading"
+	)
 end
 RunOverviewTests()

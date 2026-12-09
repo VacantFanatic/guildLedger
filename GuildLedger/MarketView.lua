@@ -530,6 +530,7 @@ function MarketView.Build(parent)
 	ui.note:SetJustifyH("LEFT")
 	UI.SetColor(ui.note, T.textMuted)
 	tbl = UI.MakeTable(panel, {
+		flexText = { ui.note, 8 },
 		columns = COLUMNS,
 		rowHeight = 26,
 		top = -170 - TOP,

@@ -180,6 +180,7 @@ function LootView.Build(parent)
 	UI.SetColor(ui.note, T.textMuted)
 
 	tbl = UI.MakeTable(panel, {
+		flexText = { ui.note, 8 },
 		columns = COLUMNS,
 		rowHeight = 26,
 		top = -96,

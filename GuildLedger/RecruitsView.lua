@@ -375,6 +375,7 @@ function RecruitsView.Build(parent)
 	UI.SetColor(ui.needs, T.textMuted)
 
 	tbl = UI.MakeTable(panel, {
+		flexText = { ui.needs, 150 },
 		columns = COLUMNS,
 		rowHeight = 28,
 		top = -96,

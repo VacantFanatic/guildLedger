@@ -18,6 +18,11 @@ local function dayKey(t)
 end
 History.DayKey = dayKey
 
+-- "12 Nov": day then month, no leading zero (month in the client's language).
+function History.ShortDate(t)
+	return string.format("%d %s", tonumber(date("%d", t)), date("%b", t))
+end
+
 -- Notes today's numbers from a roster list. The busiest online count of the
 -- day is kept; total and inactive are the latest.
 function History.Record(list, now)

@@ -357,6 +357,7 @@ end
 --   base      the width the columns are laid out for (default 608)
 --   bottom    pixels kept free under the rows (default 24)
 --   maxRows   rows built (default 40); defaultRows when the size is unknown
+--   flexText  { fontString, margin }: kept as wide as the panel less margin
 --   bar       true for a coloured bar at each row's left edge (row.bar)
 --   onClick(rec, row), onEnter(rec, row), onLeave(rec, row)
 -- Returns a table object: tbl:Paint(list, fill) shows list[offset + i] in
@@ -462,13 +463,26 @@ function UI.MakeTable(panel, spec)
 			tbl.onScroll()
 		end
 	end)
+	local function flexText()
+		local ft = spec.flexText
+		if not ft then
+			return
+		end
+		local w = panel:GetWidth()
+		if type(w) ~= "number" or w <= 0 then
+			w = UI.CONTENT_W
+		end
+		ft[1]:SetWidth(w - ft[2])
+	end
 	-- Follow the panel when the window is resized.
 	panel:SetScript("OnSizeChanged", function()
+		flexText()
 		tbl:Relayout()
 		if tbl.fill then
 			tbl:Paint()
 		end
 	end)
+	flexText()
 	tbl:Relayout()
 	return tbl
 end

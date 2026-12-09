@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The window title is just "GuildLedger"; the version sits beside it, small and muted (#70).
 - Settings shows a colour preview of the chosen look and says in plain words ("reload the UI") that open windows need a reload to use it; the existing "Reload now" button now sits on its own "Apply to open windows" row (not in combat).
 - Settings has a section list on the left and shows one section at a time instead of one long scroll. Every setting has a name and a line saying what it does. Choices such as group size, active days, level and the review rules are now `<` value `>` steppers that show their unit and range and stop at either end instead of cycling; toggles read On or Off, with clearer names (Floating button, Minimap button, Lock floating button); the look is picked from a list.
+- Overview chart: a legend (Members as a line, Online as bars, so the two read apart without colour), a "0" baseline label, the first recorded day and "today" under the chart, and the peak labelled. Unverified in game.
+- Overview columns now widen with the window and keep room for long class names at the largest text size; the "Needs a look" and "Away" blocks are as tall as their text. Unverified in game.
+- The notes above the Bank, Craft, Loot, Market and Recruits tables now fill the window width instead of wrapping at the narrowest size. Unverified in game.
 
 ## [0.34.0] - 2026-12-09
 
