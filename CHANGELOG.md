@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crafting: recipe names are coloured by item quality.
 - Crafting: recipes are grouped under the profession-window headings (Legs, Enchant Weapon, Stamina Food...); click a heading to fold it. Recipes not scanned on this character sit under "Other".
 - Crafting: hovering a recipe shows the item tooltip at the cursor; right-click offers "View materials needed".
+- Crafting: a request can be asked of one crafter (click a crafter, then "Ask <name>"). Requests waiting on you show "For you" first in the Requests view, the button and summary count them, and you get a chat line and sound, including for recipes on your alts (#90).
 
 ### Fixed
 

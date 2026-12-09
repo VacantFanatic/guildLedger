@@ -150,6 +150,72 @@ said = {}
 db.crafting.members[ME] = nil
 incoming("12@" .. BOB, BOB, "open", "", 310, "Bob")
 check(#said == 0, "a request I cannot make is not announced")
+
+-- routing to one crafter
+local function routed(id, by, to, at, sender)
+	ch.Handle(Comm.Pack("Q", id, 1000, by, 0, "open", "", at, to), sender, at)
+end
+said = {}
+routed("13@" .. BOB, BOB, ME, 312, "Bob")
+check(
+	db.crafting.requests["13@" .. BOB].to == ME,
+	"the crafter asked arrives with the request"
+)
+check(
+	said[1] and said[1]:find("asked you to make", 1, true),
+	"a request asked of me is announced even if I have not scanned it"
+)
+said = {}
+db.crafting.members[ME] = {
+	profs = {
+		Blacksmithing = { skill = 1, max = 1, recipes = { 1000 }, at = 1 },
+	},
+}
+routed("14@" .. BOB, BOB, EVE, 313, "Bob")
+check(#said == 0, "a request asked of someone else is not announced to me")
+check(not C.ForMe(db.crafting.requests["14@" .. BOB]), "and it is not for me")
+check(C.ForMe(db.crafting.requests["11@" .. BOB]), "an open ask I can make is")
+db.crafting.members[ME] = nil
+ch.Handle(
+	Comm.Pack("Q", "13@" .. BOB, 1000, BOB, 0, "cancelled", "", 314),
+	"Bob",
+	314
+)
+check(
+	db.crafting.requests["13@" .. BOB].to == ME,
+	"an update from an older version keeps the crafter"
+)
+sent = {}
+local mine = C.CreateRequest(1000, false, 315, BOB)
+drain()
+check(mine.to == BOB, "I can ask Bob by name")
+check(
+	sent[#sent] and Comm.Unpack(sent[#sent])[9] == BOB,
+	"the message names the crafter"
+)
+check(not C.CreateRequest(1000, false, 316, ME), "I cannot ask myself")
+
+-- an alt's recipes count as mine
+local ALT = "Player-3-ALT"
+db.members[ALT] = { name = "Alt", rank = "Member", rankIndex = 4 }
+local realMainOf = ns.Alts.MainOf
+ns.Alts.MainOf = function(guid)
+	return guid == ALT and ME or nil
+end
+db.crafting.members[ALT] = {
+	profs = {
+		Blacksmithing = { skill = 1, max = 1, recipes = { 1000 }, at = 1 },
+	},
+}
+said = {}
+incoming("15@" .. BOB, BOB, "open", "", 317, "Bob")
+check(#said == 1, "a recipe on my alt counts as one I can make")
+said = {}
+routed("16@" .. BOB, BOB, ALT, 318, "Bob")
+check(#said == 1, "a request asked of my alt is for me")
+check(C.ForMeCount() >= 2, "requests for me are counted")
+ns.Alts.MainOf = realMainOf
+db.crafting.members[ALT], db.members[ALT] = nil, nil
 ns.Print = realPrint
 
 -- the list and cleaning up
