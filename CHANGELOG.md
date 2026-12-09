@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-09
+
 ### Changed
 
 - Buttons and text boxes now have an edge that reaches 3:1 contrast against the panel in every look (it was 1.7:1 in Dark and 1.4:1 in Horde, so an idle input or button nearly vanished). It uses a new `borderControl` colour; dividers and panel borders stay faint.
@@ -307,7 +309,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...v0.31.0
