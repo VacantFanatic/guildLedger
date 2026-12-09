@@ -4,11 +4,12 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Design and layout
 
-- Tailwind palette translated to tokens in `UI.lua` (`UI.TOKENS`, `UI.COLORS`); views never hard-code colours. Flat panels and inputs, one amber accent.
+- Tailwind palette translated to tokens in `UI.lua` (`UI.TOKENS`, `UI.COLORS`); views never hard-code colours (`tests/colors.test.js` scans for literals; chat colour codes use `UI.ColorCode(T.x)`; `T.hover` is the row hover overlay). Flat panels and inputs, one amber accent. Button and input edges use `COLORS.borderControl` (3:1 against panel and bg in every look, tested); `COLORS.border` is for dividers and panels.
 - Text colours: `T.text`, `T.textMuted`, `T.textHint` for hints and empty states (4.5:1 in every look; a test checks it). `T.textFaint` is decorative only. `UI.FOCUS_RING` (2px) is the ring on a focused text box.
 - `UI.MakePanel`: three-ring boundary (grey, dark, faint amber), top level, resize handle (sizes in `db.ui.sizes`, `/gl reset` clears). Main window opens 740 wide.
 - `UI.OpenSidecar`/`UI.DockBeside` dock on the side with room (`UI.SidecarSide`) and Raise the panel. The open row is highlighted: `UI.AddSelection`/`UI.RowSelect`, `MakeTable` `spec.isSelected`, repaint via `UI.OnSidecarChange`.
 - Lists: `UI.MakeTable` (Log, Schedule, Recruits, Polls, Craft), `UI.FitRows`/`ResizeList` (other lists) show as many rows as fit. `UI.Stripe` (alternate band), `UI.BoxAround` (border and fill). Use these, not inline textures.
+- Disabled buttons: darker face, `textDisabled` at 3:1 in every look; `UI.SetDisabledReason(btn, text)` shows why on hover while disabled (rank, selection, permission cases).
 - Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.Label/PanelTitle/PanelMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
 - Roster, Alts, Roles, Attendance, Review keep their own row code (rows with buttons).
 - Navigation: `Window.lua` `TABS`/`GROUPS`; main buttons (Guild, Members, Events, Economy) over a left menu (`UI.NAV_W`). A main button reopens the last tab (`db.ui.groupTab`). Rank-hidden tabs drop out; a button with no tabs hides.
@@ -17,7 +18,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 ## Settings
 
 - `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
-- Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes.
+- Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes. Edit boxes start on Friz Quadrata 12 and `styleInput` applies the current font settings at once, so a box built later (lazy windows) matches; `ApplyFonts` also restyles existing ones (tests in `tests/areas/settings.lua`).
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.
 
