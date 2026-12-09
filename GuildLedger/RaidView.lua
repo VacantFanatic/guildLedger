@@ -206,7 +206,12 @@ function RaidView.Delete()
 	if not raid then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paint()
+		end)
+	then
 		Attendance.Delete(state.raidId)
 		GL.Print("Deleted the raid record for " .. raid.title .. ".")
 		frame:Hide()

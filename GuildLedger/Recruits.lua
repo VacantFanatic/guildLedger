@@ -323,7 +323,11 @@ end
 -- Adds a player unit ("target", "mouseover", a nameplate...) as a prospect.
 function Recruits.AddFromUnit(unit, now)
 	if not GL.Permissions.Can("tabRecruits") then
-		GL.Print("The prospect list is for officers.")
+		GL.Print(
+			"Only "
+				.. GL.Permissions.RankNeeded()
+				.. " can add prospects. Ask an officer."
+		)
 		return nil, "not allowed"
 	end
 	local info = Recruits.UnitInfo(unit)

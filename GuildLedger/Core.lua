@@ -155,6 +155,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	end
 	GL.version = readVersion()
 	initDB()
+	GL.Prices.Prune()
 	GL.Launcher.Init()
 	GL.Changelog.Init()
 	GL.Schedule.Init()

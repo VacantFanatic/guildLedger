@@ -724,6 +724,53 @@ check(
 	#V.GetShown() == 1 and V.GetShown()[1].name == "Larien Fallwind",
 	"view search narrows the list"
 )
+-- header: freshness text, and Refresh/Export grouped top right
+check(
+	V.FreshnessText(nil, 1000) == "Not scanned yet",
+	"freshness: before the first scan"
+)
+check(
+	V.FreshnessText(1000, 1030) == "Updated just now",
+	"freshness: under a minute"
+)
+check(
+	V.FreshnessText(1000, 1000 + 5 * 60) == "Updated 5 min ago",
+	"freshness: minutes"
+)
+check(
+	V.FreshnessText(1000, 1000 + 3 * 3600) == "Updated 3 h ago",
+	"freshness: hours"
+)
+check(
+	V.FreshnessText(1000, 1000 + 2 * 86400) == "Updated 2 d ago",
+	"freshness: days"
+)
+check(
+	V.ScannedAt() ~= nil
+		and V.FreshnessText(V.ScannedAt()) == "Updated just now",
+	"freshness: Reload records the scan time"
+)
+do
+	local header = V.Build(CreateFrame("Frame"))
+	local h = V.Header()
+	check(header ~= nil and h.freshness ~= nil, "header has a freshness label")
+	check(
+		h.exportBtn.anchor[1] == "TOPRIGHT"
+			and h.refreshBtn.anchor[1] == "TOPRIGHT",
+		"Export and Refresh both sit top right"
+	)
+	check(
+		h.refreshBtn.anchor[2] == h.exportBtn
+			and h.freshness.anchor[2] == h.refreshBtn,
+		"header reads right to left: Export, Refresh, freshness"
+	)
+	h.freshness:SetText("stale")
+	header.scripts.OnUpdate(header, 61)
+	check(
+		h.freshness:GetText() == "Updated just now",
+		"freshness ticks on a timer"
+	)
+end
 V.SetSearch("")
 V.ToggleOnlineOnly()
 check(#V.GetShown() == 1, "view online-only toggle")
@@ -4234,6 +4281,8 @@ RunArea("announce")
 
 RunArea("util")
 
+RunArea("copy")
+
 RunArea("confirm")
 
 RunArea("emptystate")
@@ -4251,6 +4300,8 @@ RunArea("welcome")
 RunArea("permission")
 
 RunArea("poll")
+
+RunArea("nav")
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

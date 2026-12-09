@@ -53,14 +53,31 @@ local function record(itemID, price)
 	end
 end
 
--- Latest auction price in copper, or nil. Each read also feeds the history.
+-- Drops stale samples and empty lists for every item; called once at login so
+-- items that are never read again do not keep old samples in SavedVariables.
+function Prices.Prune()
+	local prices = GL.db and GL.db.prices
+	if not prices then
+		return
+	end
+	local cutoff = today() - HISTORY_DAYS
+	for id, list in pairs(prices) do
+		while #list > 0 and list[1].d <= cutoff do
+			table.remove(list, 1)
+		end
+		if #list == 0 then
+			prices[id] = nil
+		end
+	end
+end
+
+-- Latest auction price in copper, or nil. A plain read: it records nothing.
 function Prices.Auction(itemID)
 	if not Prices.Available() then
 		return nil
 	end
 	local ok, price = pcall(api().GetAuctionPriceByItemID, CALLER, itemID)
 	if ok and type(price) == "number" and price > 0 then
-		record(itemID, price)
 		return price
 	end
 	return nil
@@ -88,6 +105,9 @@ end
 -- history exists, otherwise the latest scan. Nil when there is no scan price.
 function Prices.Smoothed(itemID, mode)
 	local latest = Prices.Auction(itemID)
+	if latest then
+		record(itemID, latest) -- only the planning price feeds the history
+	end
 	if latest and mode ~= "latest" then
 		return Prices.Median(itemID) or latest
 	end

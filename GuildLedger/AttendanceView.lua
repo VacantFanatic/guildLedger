@@ -32,7 +32,13 @@ local RAID_COLS = {
 	{ x = 530, w = 70, label = "Recorded" },
 }
 
-local state = { members = {}, raids = {}, offset = 0, message = "" }
+local state = {
+	members = {},
+	raids = {},
+	offset = 0,
+	message = "",
+	focus = nil,
+}
 local ui = { memberRows = {}, raidRows = {}, headers = {} }
 
 local classColor = UI.ClassColor
@@ -135,6 +141,7 @@ local function paintHeaders(cols)
 end
 
 local function paintMemberRow(row, r)
+	UI.RowSelect(row, state.focus ~= nil and r.key == state.focus)
 	row.name:SetText(r.name)
 	row.name:SetTextColor(classColor(r.classFile))
 	row.attended:SetText(string.format("%d/%d", r.attended, r.eligible))
@@ -226,6 +233,26 @@ function AttendanceView.Reload()
 	compute()
 	state.offset = math.min(state.offset, maxOffset())
 	paint()
+end
+
+-- Opens the member list scrolled to (and marking) one member; an alt shows
+-- as their main. Used by the roster profile's "Attendance" link.
+function AttendanceView.FocusMember(guid)
+	state.focus = GL.db.alts[guid] or guid
+	Attendance.SetView("members")
+	compute()
+	state.offset = 0
+	for i, m in ipairs(state.members) do
+		if m.key == state.focus then
+			state.offset = i - 1
+		end
+	end
+	state.offset = math.min(state.offset, maxOffset())
+	paint()
+end
+
+function AttendanceView.FocusedGuid()
+	return state.focus
 end
 
 function AttendanceView.SetView(name)

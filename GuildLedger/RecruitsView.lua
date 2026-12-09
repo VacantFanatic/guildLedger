@@ -228,7 +228,12 @@ function RecruitsView.Delete()
 	if not rec then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paintForm()
+		end)
+	then
 		Recruits.Delete(state.editId)
 		form:Hide()
 		return

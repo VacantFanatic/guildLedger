@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Window shortcuts (only while the main window is open): Ctrl+1 to Ctrl+4 open Guild, Members, Events and Economy, and Ctrl+F focuses the search box of the open tab (Roster, Bank, Craft, Loot, Market). The group buttons and search boxes show the shortcut in their tooltip. The key handling is unverified in game.
+- The roster member profile now has Attendance and Alts buttons that open those tabs scrolled to, and marking, that member (#60, #68).
+
 ### Changed
 
+- Click-again confirmations are now explicit: while one is pending the button turns red and says so ("Confirm: <rank>" for promote and demote, "Click again to remove/reset/delete"), and it goes back to normal by itself when the 5 seconds run out, along with its prompt message.
+- Roster tab header: Export now sits next to Refresh at the top right, with a freshness label beside them ("Updated just now", "Updated 5 min ago", "Updated 3 h ago", "Updated 2 d ago", or "Not scanned yet") that keeps counting while the tab is open. Search stays top left and the filters stay on the second row. Unverified in game.
+- Settings buttons that step through values on each click (Look, Group of, Active in, Officers and the rest) now end in an arrow, so they read as buttons and not as labels.
+- Messages no longer tell you to type `/reload`; they say to reload the UI. Refusals for polls and the prospect list now name the rank you need ("Only Officer and above can create polls. Ask an officer.").
+- Clearer tab names (#60): Raids is now Attendance (still right after Schedule in Events), Roles is Role fit and Review is Member review. The same names show in the rank permission list and settings text.
 - The header peer count is now a plain status label, not a button: "3 guildmates synced" / "1 guildmate synced" / "No guildmates online". Clicking it no longer opens the troubleshooting report; use the new "Troubleshooting report" button in Settings (or `/gl report`) (#63).
 - The header close and settings gear buttons are now 28x28 (were 32 and 24) with 6px between the status chip, the gear and the close button, so they are harder to mis-click. The fit is unverified in game (#64).
 - Buttons now come in two heights: `UI.BTN_H` (24, primary) and `UI.BTN_H_SMALL` (20, list rows and Export). The left-menu tab buttons were 26 and are now 24 (#70).
