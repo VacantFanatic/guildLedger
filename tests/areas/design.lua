@@ -34,6 +34,31 @@ function RunDesignTests()
 		"tokens map to the Tailwind palette"
 	)
 
+	-- Hints and empty states stay readable in every look (WCAG 4.5:1).
+	local function luminance(c)
+		local function lin(v)
+			return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+		end
+		return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
+	end
+	local function contrast(a, b)
+		local x, y = luminance(a), luminance(b)
+		if x < y then
+			x, y = y, x
+		end
+		return (x + 0.05) / (y + 0.05)
+	end
+	for _, look in ipairs(ns.Settings.LOOKS) do
+		ns.Settings.SetLook(look.key)
+		check(
+			contrast(U.TOKENS.textHint, U.COLORS.panel) >= 4.5
+				and contrast(U.TOKENS.textHint, U.COLORS.bg) >= 4.5,
+			"textHint reads at 4.5:1 in the " .. look.key .. " look"
+		)
+	end
+	ns.Settings.SetLook("dark")
+	check(U.FOCUS_RING == 2, "a focused text box gets a 2px ring")
+
 	local seen
 	U.SetColor({
 		SetTextColor = function(_, r, g, b)

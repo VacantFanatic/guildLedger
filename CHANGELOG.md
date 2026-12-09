@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Hints, empty states and notes use a new `textHint` colour that reaches 4.5:1 contrast in every look. The old `textFaint` was 3.7:1 in Dark and Slate.
+- A focused text box now shows a 2px ring in the active colour instead of a 1px edge.
+
 ## [0.32.0] - 2026-12-08
 
 ### Added

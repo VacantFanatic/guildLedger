@@ -267,7 +267,7 @@ local function build()
 		tagArea:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.noTags:SetPoint("TOPLEFT", 2, -4)
 	ui.noTags:SetText("No tags yet")
-	UI.SetColor(ui.noTags, T.textFaint)
+	UI.SetColor(ui.noTags, T.textHint)
 
 	ui.tagBox = UI.MakeEditBox(frame, 180)
 	ui.tagBox:SetPoint("TOPLEFT", tagArea, "BOTTOMLEFT", 0, -6)

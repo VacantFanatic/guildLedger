@@ -127,7 +127,7 @@ local function build()
 	ui.empty:SetWidth(INNER - 8)
 	ui.empty:SetJustifyH("LEFT")
 	ui.empty:SetText("Nobody listed. Add a name above.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 16)
 

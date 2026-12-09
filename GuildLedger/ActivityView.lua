@@ -177,7 +177,7 @@ local function buildHeader(panel)
 
 	ui.top = small(panel, "GameFontHighlightSmall")
 	ui.top:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -20)
-	UI.SetColor(ui.top, T.textFaint)
+	UI.SetColor(ui.top, T.textHint)
 end
 
 local function buildLabels(panel)

@@ -175,7 +175,7 @@ local function buildRow(parent, index)
 	row.source:SetPoint("LEFT", 220, 0)
 	row.source:SetWidth(90)
 	row.source:SetJustifyH("LEFT")
-	UI.SetColor(row.source, T.textFaint)
+	UI.SetColor(row.source, T.textHint)
 
 	row.buttons = {}
 	local anchor
@@ -268,7 +268,7 @@ function RolesView.Build(parent)
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", ui.listBtn, "RIGHT", 10, 0)
 	hint:SetText("Click a role to tag a member. Click it again to clear.")
-	UI.SetColor(hint, T.textFaint)
+	UI.SetColor(hint, T.textHint)
 
 	local rows = CreateFrame("Frame", nil, panel)
 	rows:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -198)
@@ -280,7 +280,7 @@ function RolesView.Build(parent)
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -210)
 	ui.empty:SetText("Nobody here with the current settings.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	panel:SetScript("OnSizeChanged", function()
 		visible =
