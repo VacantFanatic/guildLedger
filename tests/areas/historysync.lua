@@ -167,6 +167,43 @@ check(
 	"answer: only the days the peer lacks are sent"
 )
 
+-- digests are validated and rate-limited
+reset()
+for i = 1, 6 do
+	H.Merge({ [key(i)] = day(50, i, 1) }, NOW)
+end
+drain()
+for _, bad in ipairs({ "garbage!!", "2023-1-1", "2023-11-1x", "" }) do
+	ch.Handle(Comm.Pack("D", bad, "9999-99-99", ""), "Peer-Realm")
+	ch.Handle(Comm.Pack("D", "0000-00-00", bad, ""), "Peer-Realm")
+end
+ch.Handle(
+	Comm.Pack("D", "0000-00-00", "9999-99-99", "junk,2023-11-14"),
+	"Peer-Realm"
+)
+check(#drain() == 0, "digest: bad bounds or has-list keys are ignored")
+ch.Handle(Comm.Pack("D", "0000-00-00", "9999-99-99", key(1)), "Peer-Realm")
+check(#drain() > 0, "digest: well-formed bounds are answered")
+S.ResetSync()
+for i = 7, 30 do
+	H.Merge({ [key(i)] = day(50, 1, 1) }, NOW)
+end
+drain()
+for i = 1, 30 do
+	local upTo = H.DayKey(NOW - (i - 1) * DAY)
+	ch.Handle(Comm.Pack("D", key(i), upTo, ""), "Peer-Realm")
+end
+msgs = drain()
+check(
+	#msgs > 0 and #msgs <= 20,
+	"digest: only a budget of digests is answered per minute"
+)
+ch.Handle(Comm.Pack("H", key(40) .. ":50:6:3"), "Peer-Realm")
+check(
+	db.history.days[key(40)] ~= nil,
+	"digest: the digest budget does not starve data"
+)
+
 -- receiving days
 reset()
 local f = {

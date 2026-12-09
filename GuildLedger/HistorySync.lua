@@ -41,6 +41,7 @@ local FIELDS_PER_ENTRY = 6
 local RESEND_HOLD = 120
 local FOLLOW_UP = 30
 local MAX_DATA_PER_MINUTE = 40
+local MAX_DIGEST_PER_MINUTE = 20
 
 local ch = Comm.New(HistorySync.PREFIX)
 local jitter = function()
@@ -50,6 +51,7 @@ local pendingDays, pendingLog = {}, nil
 local heardDay, sentDay = {}, {}
 local heardLogAt, sentLog = 0, {}
 local budget = { minute = 0, used = 0 }
+local digestBudget = { minute = 0, used = 0 }
 local followUp = false
 
 function HistorySync.Channel()
@@ -73,6 +75,7 @@ function HistorySync.ResetSync()
 	heardDay, sentDay = {}, {}
 	heardLogAt, sentLog = 0, {}
 	budget = { minute = 0, used = 0 }
+	digestBudget = { minute = 0, used = 0 }
 	followUp = false
 end
 
@@ -90,6 +93,22 @@ local function allow(now)
 	end
 	budget.used = budget.used + 1
 	return budget.used <= MAX_DATA_PER_MINUTE
+end
+
+-- Digests (D/K) have their own per-minute budget, so a digest flood cannot
+-- starve data messages and the other way round.
+local function allowDigest(now)
+	local minute = math.floor(now / 60)
+	if digestBudget.minute ~= minute then
+		digestBudget = { minute = minute, used = 0 }
+	end
+	digestBudget.used = digestBudget.used + 1
+	return digestBudget.used <= MAX_DIGEST_PER_MINUTE
+end
+
+-- A day key (YYYY-MM-DD) or one of the range sentinels.
+local function validBound(v)
+	return type(v) == "string" and v:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil
 end
 
 ------------------------------------------------------------------------
@@ -176,17 +195,18 @@ local function onDigest(f, sender)
 		return
 	end
 	local first, upTo = f[2], f[3]
-	if
-		type(first) ~= "string"
-		or type(upTo) ~= "string"
-		or #first > 10
-		or #upTo > 10
-	then
+	if not (validBound(first) and validBound(upTo)) then
 		return
 	end
 	local has = {}
 	for key in (f[4] or ""):gmatch("[^,]+") do
+		if not validBound(key) then
+			return
+		end
 		has[key] = true
+	end
+	if not allowDigest(HistorySync.Now()) then
+		return
 	end
 	local now, any = HistorySync.Now(), false
 	for _, key in ipairs(GL.History.Keys()) do
@@ -242,7 +262,7 @@ local function onLogDigest(f, sender)
 		return
 	end
 	local newest = tonumber(f[2])
-	if not newest then
+	if not newest or not allowDigest(HistorySync.Now()) then
 		return
 	end
 	local shared = GL.Changelog.Shareable()
