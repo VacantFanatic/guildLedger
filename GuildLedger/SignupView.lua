@@ -638,7 +638,7 @@ local function build()
 	for i, answer in ipairs(ANSWERS) do
 		local b = UI.MakeButton(frame, 130, function()
 			respond(answer.kind)
-		end, 24)
+		end, UI.BTN_H)
 		b:SetText(answer.label)
 		if i == 1 then
 			b:SetPoint("TOPLEFT", ui.mine, "BOTTOMLEFT", 0, -8)
@@ -691,10 +691,10 @@ local function build()
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 
-	ui.editBtn = UI.MakeButton(frame, 70, SignupView.Edit, 26)
+	ui.editBtn = UI.MakeButton(frame, 70, SignupView.Edit, UI.BTN_H)
 	ui.editBtn:SetText("Edit")
 	ui.editBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
-	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, 26)
+	ui.deleteBtn = UI.MakeButton(frame, 150, SignupView.Delete, UI.BTN_H)
 	ui.deleteBtn:SetPoint("LEFT", ui.editBtn, "RIGHT", 6, 0)
 	for _, b in ipairs({ ui.editBtn, ui.deleteBtn }) do
 		b:SetScript("OnEnter", function(self)
@@ -710,7 +710,7 @@ local function build()
 		end)
 	end
 	local startBtn =
-		UI.MakeButton(frame, 100, SignupView.StartRaid, 26, "primary")
+		UI.MakeButton(frame, 100, SignupView.StartRaid, UI.BTN_H, "primary")
 	startBtn:SetText("Start raid")
 	startBtn:SetPoint("LEFT", ui.deleteBtn, "RIGHT", 6, 0)
 	ui.startBtn = startBtn
@@ -719,7 +719,7 @@ local function build()
 	ui.announceBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -12)
 	local refresh = UI.MakeButton(frame, 70, function()
 		reread(true)
-	end, 26)
+	end, UI.BTN_H)
 	refresh:SetText("Refresh")
 	refresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
 

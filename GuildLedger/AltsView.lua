@@ -214,7 +214,7 @@ local function buildRow(parent, index, width)
 		elseif m.kind == "link" then
 			Alts.Unlink(m.alt.guid)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.primary:SetPoint("RIGHT", row, "RIGHT", -78, 0)
 
 	row.secondary = UI.MakeButton(row, 70, function()
@@ -222,7 +222,7 @@ local function buildRow(parent, index, width)
 		if m and m.kind == "suggestion" then
 			Alts.Dismiss(m.s.alt.guid, m.s.main.guid)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.secondary:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row

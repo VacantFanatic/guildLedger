@@ -360,10 +360,10 @@ local function buildDetail()
 
 	ui.dMessage = UI.PanelMessage(detail, INNER, 52)
 
-	ui.closeBtn = UI.MakeButton(detail, 110, PollsView.Close, 26)
+	ui.closeBtn = UI.MakeButton(detail, 110, PollsView.Close, UI.BTN_H)
 	ui.closeBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 16, 16)
 	ui.closeBtn:SetText("Close poll")
-	ui.deleteBtn = UI.MakeButton(detail, 170, PollsView.Delete, 26)
+	ui.deleteBtn = UI.MakeButton(detail, 170, PollsView.Delete, UI.BTN_H)
 	ui.deleteBtn:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -16, 16)
 end
 
@@ -494,7 +494,7 @@ local function buildCreate()
 
 	c.message = UI.PanelMessage(create, INNER, 52)
 
-	c.send = UI.MakeButton(create, 140, PollsView.Create, 26, "primary")
+	c.send = UI.MakeButton(create, 140, PollsView.Create, UI.BTN_H, "primary")
 	c.send:SetPoint("BOTTOMLEFT", create, "BOTTOMLEFT", 16, 16)
 	c.send:SetText("Send to guild")
 end
@@ -534,7 +534,7 @@ function PollsView.Build(parent)
 	ui.newBtn:SetText("New poll")
 	ui.rankBtn = UI.MakeButton(panel, 150, function()
 		Polls.CycleOfficerRank()
-	end, 24)
+	end, UI.BTN_H)
 	ui.rankBtn:SetPoint("RIGHT", ui.newBtn, "LEFT", -8, 0)
 
 	tbl = UI.MakeTable(panel, {

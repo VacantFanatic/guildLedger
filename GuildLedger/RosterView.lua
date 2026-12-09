@@ -640,14 +640,14 @@ local function buildSearchRow(panel)
 		self:ClearFocus()
 	end)
 	-- Right group, read right to left: Export, Refresh, freshness.
-	ui.exportBtn = UI.MakeButton(panel, 80, View.Export, 24)
+	ui.exportBtn = UI.MakeButton(panel, 80, View.Export, UI.BTN_H)
 	ui.exportBtn:SetText("Export")
 	ui.exportBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 	ui.refreshBtn = UI.MakeButton(panel, 80, function()
 		ui.lastRequest = nil
 		requestRoster()
 		View.Reload()
-	end, 24)
+	end, UI.BTN_H)
 	ui.refreshBtn:SetText("Refresh")
 	ui.refreshBtn:SetPoint("TOPRIGHT", ui.exportBtn, "TOPLEFT", -6, 0)
 	ui.freshness =

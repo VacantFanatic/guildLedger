@@ -488,7 +488,7 @@ local function buildControls(panel)
 	for i, v in ipairs(VIEWS) do
 		local b = UI.MakeButton(panel, 130, function()
 			MarketView.SetView(v.key)
-		end, 26)
+		end, UI.BTN_H)
 		b:SetText(v.label)
 		b:SetPoint("TOPLEFT", panel, "TOPLEFT", (i - 1) * 134, 0)
 		ui.views[i] = b
@@ -514,7 +514,7 @@ local function buildControls(panel)
 	for name in pairs(OPTIONS) do
 		local b = UI.MakeButton(panel, CYCLE_W, function()
 			MarketView.Cycle(name)
-		end, 26)
+		end, UI.BTN_H)
 		ui.cycles[name] = b
 	end
 end

@@ -13,7 +13,7 @@ Version history lives in `CHANGELOG.md`. Forever API facts: guild bank calls exi
 - `Craft.ItemClass` uses `C_Item.GetItemInfoInstant` (class 0 = consumable).
 - **Requests** (`db.crafting.requests[id]`, `{id, key, by, mats, status, claimedBy, at}`, id `seq@guid`; message `Q`): open, claimed, done or cancelled. Newest `at` wins; authorised by sender guid: requester opens, claimer claims (not own), done by requester/claimer/officer, cancel by requester/officer (`Polls.IsOfficer`). Future-dated and unknown-member records dropped. Owners resend active ones at login and hourly; finished pruned at 3 days, any at 14. Holders of the recipe get a chat line; requester told on claim. `CraftView.RequestMenu`.
 
-## Bank & gold (`Bank.lua`, `BankView.lua`, `/gl bank`)
+## Bank and gold (`Bank.lua`, `BankView.lua`, `/gl bank`)
 
 - Captured at the bank (`GUILDBANKFRAME_OPENED`, `GUILDBANKLOG_UPDATE`, `GUILDBANK_UPDATE_MONEY`): balance, tab names, daily snapshots, money and item logs. Log times are hours-ago: bucketed by hour, de-duplicated with hour either side. Only balance is shared (`M`, officers only, newest wins); logs stay local. `Bank.NetChange(days)` needs a snapshot between `days` and `2*days` old.
 - Views Overview (contributors; click opens log filtered to them), Log (searchable), Goals, Requests; New button `BankView.NewKind()`, `BankView.RowMenu`, `BankForm.lua` (frame `GuildLedgerBankForm`; gold typed in gold, stored in copper).

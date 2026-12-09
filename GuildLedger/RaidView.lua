@@ -248,7 +248,7 @@ local function buildRow(parent, index)
 		if row.model then
 			RaidView.Toggle(row.model)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row
@@ -301,7 +301,7 @@ local function build()
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 
-	ui.deleteBtn = UI.MakeButton(frame, 170, RaidView.Delete, 26)
+	ui.deleteBtn = UI.MakeButton(frame, 170, RaidView.Delete, UI.BTN_H)
 	ui.deleteBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
 
 	Attendance.Subscribe(function()

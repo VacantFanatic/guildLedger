@@ -11,7 +11,8 @@ local WIDTH, HEIGHT = 740 + UI.NAV_W, 520
 local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
-local NAV_BUTTON_H, NAV_GAP = 26, 4
+local NAV_BUTTON_H, NAV_GAP = UI.BTN_H, 4
+local CHIP_W = 150
 local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
@@ -53,7 +54,7 @@ local TABS = {
 	{ key = "polls", label = "Polls", group = "events" },
 	{ key = "loot", label = "Loot", group = "events" },
 	{ key = "crafting", label = "Crafting", group = "economy" },
-	{ key = "bank", label = "Bank & gold", group = "economy" },
+	{ key = "bank", label = "Bank and gold", group = "economy" },
 	{ key = "market", label = "Market", group = "economy" },
 }
 
@@ -213,12 +214,18 @@ local function build()
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
-	frame.title:SetText("GuildLedger " .. (GL.version or ""))
+	frame.title:SetText("GuildLedger")
+	-- the version rides small and muted beside the name
+	frame.version =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.version:SetPoint("BOTTOMLEFT", frame.title, "BOTTOMRIGHT", 6, 1)
+	frame.version:SetText(GL.version or "")
+	UI.SetColor(frame.version, UI.TOKENS.textMuted)
 
 	for i, group in ipairs(GROUPS) do
 		local b = UI.MakeButton(frame, GROUP_W, function()
 			selectGroup(group.key)
-		end, 24)
+		end, UI.BTN_H)
 		b:SetText(group.label)
 		b:SetScript("OnEnter", function(self)
 			UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
@@ -246,18 +253,19 @@ local function build()
 
 	GL.Chrome.Dress(frame, navFrame)
 
-	-- header buttons: both 24 high on one y, 8px apart, clear of the close
-	-- button (TOPRIGHT -2,-2, 32 wide)
-	local headerX = -(2 * UI.GUTTER + 8)
-	local headerY = -(UI.GUTTER - 4)
-	local gear = UI.MakeButton(frame, 24, function()
+	-- header: close (28, TOPRIGHT -2,-2), gear (28) and the status chip, 6px
+	-- apart and centred on the close button's line
+	local size, gap = UI.HEADER_BTN, UI.HEADER_GAP
+	local headerX = -(2 + size + gap)
+	local headerY = -2
+	local gear = UI.MakeButton(frame, size, function()
 		GL.SettingsView.Toggle()
-	end, 24)
+	end, size)
 	frame.gear = gear
 	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
-	gear.icon:SetPoint("TOPLEFT", 3, -3)
-	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	gear.icon:SetPoint("TOPLEFT", 4, -4)
+	gear.icon:SetPoint("BOTTOMRIGHT", -4, 4)
 	gear.icon:SetTexture(GEAR_GLYPH)
 	local function tintGear(color)
 		gear.icon:SetVertexColor(color[1], color[2], color[3])
@@ -272,17 +280,24 @@ local function build()
 		UI.HideTooltip()
 	end)
 
-	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 80, function()
-		GL.Report.Open()
-	end, 24)
+	-- who else has the addon ("3 guildmates synced"): a plain status label,
+	-- not a button; the troubleshooting report lives in Settings
+	frame.pill = CreateFrame("Frame", nil, frame)
+	frame.pill:SetSize(CHIP_W, UI.BTN_H)
 	frame.pill:SetPoint(
 		"TOPRIGHT",
 		frame,
 		"TOPRIGHT",
-		headerX - 24 - 8,
-		headerY
+		headerX - size - gap,
+		headerY - (size - UI.BTN_H) / 2
 	)
+	frame.pill:EnableMouse(true)
+	frame.pill.label =
+		frame.pill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.pill.label:SetAllPoints()
+	frame.pill.label:SetJustifyH("RIGHT")
+	UI.SetColor(frame.pill.label, UI.TOKENS.textMuted)
+	frame.pill.label:SetText(GL.Craft.PeerText())
 	frame.pill:SetScript("OnEnter", function(self)
 		local lines = {}
 		for i, text in ipairs(GL.Craft.PeerTip()) do
@@ -292,7 +307,7 @@ local function build()
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 	end)
 
 	panels.overview = GL.OverviewView.Build(frame)
@@ -332,7 +347,7 @@ end
 function Window.Refresh()
 	if frame then
 		GL.Settings.Apply()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 		layoutTabs()
 		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 		GL.ScheduleView.ApplyPermissions()
@@ -381,6 +396,11 @@ function Window.OpenTab(key)
 	end
 	GL.Launcher.StopPulse()
 	Window.Refresh()
+end
+
+-- The left-menu button of a tab (tests read its label and height).
+function Window.NavButton(key)
+	return navButtons[key]
 end
 
 function Window.IsShown()

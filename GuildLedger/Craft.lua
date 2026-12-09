@@ -833,20 +833,20 @@ function Craft.KnownKey(key)
 	return false
 end
 
--- Others running the addon, as the header pill labels it.
+-- Others running the addon, as the header status chip labels it.
 function Craft.PeerText()
 	local n = ch.Peers(PEER_SECONDS)
 	if n == 0 then
-		return "No peers"
+		return "No guildmates online"
 	end
-	return n == 1 and "1 peer" or n .. " peers"
+	return n == 1 and "1 guildmate synced" or n .. " guildmates synced"
 end
 
--- Tooltip lines for the header pill: what it counts, and what a click does.
+-- Tooltip lines for the header chip: what it counts, and where the report is.
 function Craft.PeerTip()
 	return {
-		"Other players running GuildLedger who are online now.",
-		"Click to open the troubleshooting report.",
+		"Other guildmates running GuildLedger who are online now.",
+		"The troubleshooting report is in Settings.",
 	}
 end
 

@@ -103,7 +103,7 @@ local function buildRow(parent, index)
 		if row.rec then
 			ReviewView.Dismiss(row.rec)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.button:SetText("Dismiss")
 	row.button:SetPoint("RIGHT", row, "RIGHT", -4, 0)
 	row:SetScript("OnEnter", function(self)

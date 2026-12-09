@@ -70,3 +70,20 @@ check(type(ui.buttons.reload) == "table", "a Reload now button is offered")
 ui.buttons.reload.scripts.OnClick(ui.buttons.reload)
 check(reloads == 1, "Reload now reloads the UI")
 ReloadUI = realReload
+
+-- the troubleshooting report is a Settings button (it left the header chip)
+check(
+	ui.buttons.report ~= nil
+		and ui.buttons.report:GetText() == "Troubleshooting report",
+	"Settings has a Troubleshooting report button"
+)
+do
+	local opened = false
+	local real = ns.Report.Open
+	ns.Report.Open = function()
+		opened = true
+	end
+	ui.buttons.report.scripts.OnClick(ui.buttons.report)
+	ns.Report.Open = real
+	check(opened, "the button opens the troubleshooting report")
+end

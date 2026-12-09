@@ -15,6 +15,10 @@ local unpack = table.unpack or unpack -- luacheck: ignore 143
 -- not the panel width. Content starts 80px below the top (title and tab row
 -- take the first 68, leaving a 12px gap).
 UI.GUTTER = 16
+-- Button heights: one primary, one compact (list rows, Export).
+UI.BTN_H, UI.BTN_H_SMALL = 24, 20
+-- Header buttons (close, gear) are 28 square, 6px apart.
+UI.HEADER_BTN, UI.HEADER_GAP = 28, 6
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
 -- Width in pixels of the ring around a focused text box.
@@ -853,7 +857,7 @@ end
 -- A flat dark button with a quiet edge. style: nil, "primary" or "danger".
 function UI.MakeButton(parent, width, onClick, height, style)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(width, height or 24)
+	b:SetSize(width, height or UI.BTN_H)
 	b.style, b.active, b.hover, b.down = style, false, false, false
 	b.border = b:CreateTexture(nil, "BACKGROUND")
 	b.border:SetAllPoints()
@@ -1200,7 +1204,9 @@ function UI.MakePanel(name, width, height, opts)
 		UI.NotifySidecar()
 	end)
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetSize(UI.HEADER_BTN, UI.HEADER_BTN)
 	close:SetPoint("TOPRIGHT", -2, -2)
+	frame.close = close
 	if name then
 		tinsert(UISpecialFrames, name)
 	end
@@ -1328,7 +1334,7 @@ function UI.OpenTextWindow(title, formats, getText)
 	for i, f in ipairs(formats) do
 		local b = w.formatBtns[i]
 		if not b then
-			b = UI.MakeButton(w, 100, nil, 24)
+			b = UI.MakeButton(w, 100, nil, UI.BTN_H)
 			w.formatBtns[i] = b
 			b:SetPoint("TOPLEFT", 16 + (i - 1) * 104, -44)
 		end
@@ -1638,7 +1644,7 @@ end
 -- Without getItems it only looks like a dropdown; set OnClick yourself.
 -- Set button.selectedValue and use button:SetText to show the current choice.
 function UI.MakeDropdown(parent, width, getItems, onSelect)
-	local b = UI.MakeButton(parent, width, nil, 24)
+	local b = UI.MakeButton(parent, width, nil, UI.BTN_H)
 	local fs = b:GetFontString()
 	fs:ClearAllPoints()
 	fs:SetPoint("LEFT", 8, 0)
