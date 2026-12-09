@@ -90,6 +90,13 @@ S.View.Next()
 check(S.View.GetState().page == 2, "Next goes to page 2")
 S.View.Back()
 check(S.View.GetState().page == 1, "Back returns")
+S.View.Next()
+local choices = S.View.GetState().choices
+choices.reminders = true
+S.View.Toggle("reminders")
+check(not choices.reminders, "Toggle flips an option")
+S.View.Toggle("reminders")
+check(choices.reminders, "Toggle flips it back")
 _G.GuildLedgerSetup:Hide()
 ns.Commands.Run("setup")
 check(_G.GuildLedgerSetup:IsShown(), "/gl setup reopens the setup")

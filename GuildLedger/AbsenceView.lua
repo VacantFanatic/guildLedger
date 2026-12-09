@@ -173,7 +173,7 @@ local function build()
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No notices yet.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 16)
 

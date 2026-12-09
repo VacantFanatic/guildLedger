@@ -178,26 +178,33 @@ function Signups.Build(data, ctx)
 		away = {},
 	}
 	local answered = {}
+	local myGuid = UnitGUID and UnitGUID("player")
+	local myName = UnitName and UnitName("player")
 	for _, inv in ipairs(data.invites or {}) do
 		local statusText, group = Signups.StatusInfo(inv.inviteStatus)
-		local role, source = Signups.RoleOf(
-			inv.classFilename,
-			tagText(profiles, inv.guid),
-			inv.notes
-		)
+		-- A sign-up made in the game's own calendar can reach us before the
+		-- client has resolved the character: fill the gaps from the roster.
+		local member = inv.guid and byGuid[inv.guid]
+		local classFile = inv.classFilename or (member and member.classFile)
+		local role, source =
+			Signups.RoleOf(classFile, tagText(profiles, inv.guid), inv.notes)
+		local name = inv.name or (member and member.name) or "?"
+		local isMine = inv.inviteIsMine
+			or (myGuid ~= nil and inv.guid == myGuid)
+			or (myName ~= nil and inv.name == myName)
 		local row = {
-			name = inv.name or "?",
+			name = name,
 			guid = inv.guid,
-			classFile = inv.classFilename,
+			classFile = classFile,
 			className = inv.className,
-			level = inv.level or 0,
+			level = inv.level or (member and member.level) or 0,
 			status = inv.inviteStatus,
 			statusText = statusText,
 			group = group,
 			role = role,
 			roleSource = source,
 			notes = inv.notes or "",
-			mine = inv.inviteIsMine and true or false,
+			mine = isMine and true or false,
 			inGuild = byGuid[inv.guid] ~= nil,
 		}
 		model.rows[#model.rows + 1] = row

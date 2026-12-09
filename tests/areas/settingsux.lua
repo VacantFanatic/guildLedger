@@ -49,3 +49,24 @@ check(
 	not ui.buttons.reset:GetText():find("again", 1, true),
 	"the button returns to its name"
 )
+
+-- the look needs /reload: say so beside the picker, offer a reload button
+check(
+	ui.lookNote and ui.lookNote:GetText():find("/reload", 1, true),
+	"the look picker says it takes effect after /reload"
+)
+check(
+	ui.lookNote.textColor
+		and ui.lookNote.textColor[1] == ns.UI.TOKENS.textHint[1]
+		and ui.lookNote.textColor[3] == ns.UI.TOKENS.textHint[3],
+	"the reload note uses the textHint colour"
+)
+local reloads = 0
+local realReload = ReloadUI
+ReloadUI = function()
+	reloads = reloads + 1
+end
+check(type(ui.buttons.reload) == "table", "a Reload now button is offered")
+ui.buttons.reload.scripts.OnClick(ui.buttons.reload)
+check(reloads == 1, "Reload now reloads the UI")
+ReloadUI = realReload

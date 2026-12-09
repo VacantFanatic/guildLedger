@@ -151,6 +151,8 @@ local function paintRank()
 		state.demoteTo and ("Demote: " .. state.demoteTo) or "Demote",
 		"Confirm: " .. tostring(state.demoteTo)
 	)
+	UI.SetDisabledReason(ui.promoteBtn, state.reason)
+	UI.SetDisabledReason(ui.demoteBtn, state.reason)
 	if state.canPromote then
 		ui.promoteBtn:Enable()
 	else
@@ -192,6 +194,7 @@ local function refresh()
 	end
 	paintRank()
 	ui.unlinkBtn:SetShown(model.mainName ~= nil)
+	UI.SetDisabledReason(ui.linkBtn, "This member is not in the roster.")
 	if model.inRoster then
 		ui.linkBtn:Enable()
 	else
@@ -287,7 +290,7 @@ local function build()
 		tagArea:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.noTags:SetPoint("TOPLEFT", 2, -4)
 	ui.noTags:SetText("No tags yet")
-	UI.SetColor(ui.noTags, T.textFaint)
+	UI.SetColor(ui.noTags, T.textHint)
 
 	ui.tagBox = UI.MakeEditBox(frame, 180)
 	ui.tagBox:SetPoint("TOPLEFT", tagArea, "BOTTOMLEFT", 0, -6)
