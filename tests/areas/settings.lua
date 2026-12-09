@@ -138,6 +138,43 @@ function RunSettingsTests()
 	check(St.SetFont("default"), "back to default")
 	UIParent.CreateFontString = nil
 
+	-- edit boxes follow the chosen face and size (issue 33)
+	local eb = ns.UI.MakeEditBox(UIParent, 100)
+	check(
+		eb:GetFont() == "Fonts\\FRIZQT__.TTF",
+		"edit box starts on the default face"
+	)
+	accept = function()
+		return true
+	end
+	UIParent.CreateFontString = function()
+		return {
+			SetFont = function()
+				return true
+			end,
+		}
+	end
+	St.SetFont("arial")
+	St.SetScale("textScale", 1.2)
+	St.ApplyTo(eb)
+	local face, size = eb:GetFont()
+	check(face == "Fonts\\ARIALN.TTF", "edit box changes face with the setting")
+	check(size == 14, "edit box scales with the text size")
+	local late = ns.UI.MakeTextArea(UIParent, 100, 100)
+	face, size = late:GetFont()
+	check(
+		face == "Fonts\\ARIALN.TTF" and size == 14,
+		"an edit box made after the change uses the chosen font"
+	)
+	St.SetFont("default")
+	St.SetScale("textScale", 1)
+	St.ApplyTo(eb)
+	check(
+		eb:GetFont() == "Fonts\\FRIZQT__.TTF",
+		"default keeps the original face"
+	)
+	UIParent.CreateFontString = nil
+
 	St.Reset()
 	check(
 		db.settings.textScale == 1 and db.settings.windowScale == 1,

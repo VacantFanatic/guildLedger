@@ -17,7 +17,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 ## Settings
 
 - `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
-- Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes.
+- Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes. Edit boxes start on Friz Quadrata 12 and `styleInput` applies the current font settings at once, so a box built later (lazy windows) matches; `ApplyFonts` also restyles existing ones (tests in `tests/areas/settings.lua`).
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.
 
