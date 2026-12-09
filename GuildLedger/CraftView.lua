@@ -16,6 +16,7 @@ local CHIP_W, CHIP_H, CHIP_GAP, CHIPS_PER_ROW = 96, 24, 4, 6
 local state = {
 	mode = "recipes",
 	list = {},
+	display = {},
 	search = "",
 	chips = {},
 	binding = "hidebop",
@@ -81,9 +82,38 @@ local function requestStatus(r)
 	return r.status:sub(1, 1):upper() .. r.status:sub(2)
 end
 
+-- The item's quality colour as { r, g, b }, or nil to keep the default.
+function CraftView.NameColor(r)
+	local quality = r.key and Craft.ItemFacts(r.key)
+	if not quality then
+		return nil
+	end
+	local colors = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+	if colors then
+		return { colors.r, colors.g, colors.b }
+	end
+	if GetItemQualityColor then
+		local red, green, blue = GetItemQualityColor(quality)
+		return red and { red, green, blue } or nil
+	end
+	return nil
+end
+
+local function fillHeader(row, h)
+	local c = row.cells
+	c.c1:SetText((h.collapsed and "+ " or "- ") .. h.label)
+	c.c2:SetText("")
+	c.c3:SetText(tostring(h.count))
+	c.c4:SetText("")
+	UI.SetColor(c.c1, T.accent)
+	UI.SetColor(c.c3, T.textMuted)
+end
+
 local function fill(row, r)
 	local c = row.cells
-	if state.mode == "requests" then
+	if r.header then
+		fillHeader(row, r)
+	elseif state.mode == "requests" then
 		c.c1:SetText(r.itemName)
 		c.c2:SetText(r.requesterName)
 		c.c3:SetText(requestStatus(r))
@@ -92,6 +122,7 @@ local function fill(row, r)
 		UI.SetColor(c.c4, T.textMuted)
 	elseif state.mode == "recipes" then
 		c.c1:SetText(r.name)
+		UI.SetColor(c.c1, CraftView.NameColor(r) or T.text)
 		c.c2:SetText(r.prof)
 		c.c3:SetText(crafterText(r))
 		c.c4:SetText(sellsText(r))
@@ -177,13 +208,13 @@ local function paint()
 	if state.mode == "recipes" and not Prices.Available() then
 		tbl.headers.c4:SetText("")
 	end
-	tbl:Paint(state.list, fill)
+	tbl:Paint(state.display, fill)
 	ui.search:SetShown(state.mode == "recipes")
 	ui.binding:SetShown(state.mode == "recipes")
 	ui.rarity:SetShown(state.mode == "recipes")
 	ui.binding:SetText("Binding: " .. BINDING_TEXT[state.binding])
 	ui.rarity:SetText("Quality: " .. RARITY_TEXT[state.rarity or 0])
-	ui.empty:SetShown(#state.list == 0)
+	ui.empty:SetShown(#state.display == 0)
 	local sharing = GL.db.settings.shareRecipes ~= false
 	ui.note:SetText(
 		CraftView.Summary()
@@ -192,6 +223,45 @@ local function paint()
 				or "  You are not sharing your recipes (Settings)."
 			)
 	)
+end
+
+local function prefs()
+	GL.db.ui.craft = GL.db.ui.craft or {}
+	return GL.db.ui.craft
+end
+
+local function groupKey(r)
+	return r.prof .. "\n" .. r.heading
+end
+
+-- The table's rows: a header before each profession heading, then its
+-- recipes unless the heading is collapsed.
+local function buildDisplay(list)
+	if state.mode ~= "recipes" then
+		return list
+	end
+	local collapsed = prefs().collapsed or {}
+	local out, last = {}, nil
+	for _, r in ipairs(list) do
+		local key = groupKey(r)
+		if key ~= last then
+			last = key
+			out[#out + 1] = {
+				header = true,
+				key = key,
+				label = state.prof and r.heading
+					or (r.prof .. " - " .. r.heading),
+				count = 0,
+				collapsed = collapsed[key] and true or false,
+			}
+		end
+		local head = out[#out]
+		head.count = head.count + 1
+		if not head.collapsed then
+			out[#out + 1] = r
+		end
+	end
+	return out
 end
 
 local function refresh()
@@ -205,7 +275,31 @@ local function refresh()
 	else
 		state.list = Craft.Requests()
 	end
+	state.display = buildDisplay(state.list)
 	paint()
+end
+
+-- Folds or unfolds a heading; the choice is remembered.
+function CraftView.ToggleHeading(h)
+	local saved = prefs()
+	saved.collapsed = saved.collapsed or {}
+	saved.collapsed[h.key] = (not saved.collapsed[h.key]) or nil
+	refresh()
+end
+
+-- The item's tooltip at the cursor; headings have none.
+function CraftView.RowTooltip(r, row)
+	if r.header or state.mode ~= "recipes" then
+		return
+	end
+	GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
+	if r.key > 0 and GameTooltip.SetItemByID then
+		GameTooltip:SetItemByID(r.key)
+	else
+		GameTooltip:AddLine(r.name, 1, 1, 1)
+		GameTooltip:AddLine(r.prof .. " - " .. r.heading, 0.7, 0.7, 0.7)
+	end
+	GameTooltip:Show()
 end
 
 function CraftView.SetMode(mode)
@@ -230,11 +324,6 @@ end
 
 local function whisper(name)
 	GL.Util.OpenWhisper(name)
-end
-
-local function prefs()
-	GL.db.ui.craft = GL.db.ui.craft or {}
-	return GL.db.ui.craft
 end
 
 -- Steps the binding or quality filter and remembers the choice.
@@ -338,7 +427,27 @@ function CraftView.RequestMenu(r)
 end
 
 -- Clicking a recipe: ask for it, or a menu of the people who can make it.
-function CraftView.OpenCrafters(r)
+function CraftView.OpenCrafters(r, _, button)
+	if r and r.header then
+		if button ~= "RightButton" then
+			CraftView.ToggleHeading(r)
+		end
+		return
+	end
+	if state.mode == "recipes" and r and button == "RightButton" then
+		UI.OpenMenu({
+			CraftView.MaterialLines(r) and {
+				text = "View materials needed",
+				onClick = function()
+					openMaterials(r)
+				end,
+			} or {
+				text = "Materials not known yet",
+				onClick = function() end,
+			},
+		})
+		return
+	end
 	if state.mode == "requests" and r then
 		local items = CraftView.RequestMenu(r)
 		if #items > 0 then
@@ -457,6 +566,7 @@ function CraftView.Build(parent)
 		headerY = -116,
 		ruleY = -132,
 		onClick = CraftView.OpenCrafters,
+		onEnter = CraftView.RowTooltip,
 	})
 	ui.empty = UI.EmptyMessage(
 		panel,

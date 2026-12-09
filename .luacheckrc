@@ -112,6 +112,8 @@ read_globals = {
 	"ChatFrameUtil",
 	"C_TradeSkillUI",
 	"C_Item",
+	"GetItemQualityColor",
+	"ITEM_QUALITY_COLORS",
 	"C_Spell",
 	"ChatFrame_OpenChat",
 	"debugprofilestop",

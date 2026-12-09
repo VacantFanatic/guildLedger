@@ -5,6 +5,8 @@ Version history lives in `CHANGELOG.md`. Forever API facts: guild bank calls exi
 ## Crafting (`Craft.lua`, `CraftView.lua`, `/gl crafting`)
 
 - `ScanOwn` reads `C_TradeSkillUI` (`GetAllRecipeIDs` returns every recipe of the open profession, so filter on `learned`); keys are item ids or minus recipe id. `db.crafting.members[guid].profs[prof]`.
+- Headings: `ScanOwn` stores `C_TradeSkillUI.GetCategoryInfo(ri.categoryID).name` in `db.crafting.cats[key]` (local only, not in the `R` message), so recipes only known from guildmates fall under "Other" until scanned here. `GetCategoryInfo` on the Forever client is unverified. `RecipeRows` sorts by prof, heading, name; `CraftView` builds `state.display` (header rows plus recipes; `state.list` stays recipes only); collapsed headings in `db.ui.craft.collapsed`.
+- Row polish: name coloured by `Craft.ItemFacts` quality (nil keeps default; `GET_ITEM_INFO_RECEIVED` refreshes), `ANCHOR_CURSOR` item tooltip on hover, right-click menu "View materials needed" (`UI.MakeTable` passes the button to `onClick`).
 - Sync on `GuildLedgerEco` via `Comm`: `V` version, `N` need, `R` chunks (base-36 keys); newest `at` wins; answers jittered and cancelled when someone answers first; only guids in `db.members`. "Share my recipes" (default on) stops `V/R`.
 - Queries: `RecipeRows(online, search, prof, {binding, rarity})`, `Coverage()` (alt and main count once), `Counts()`. Binding hidebop (default)/all/boe/bop/unknown, min quality; uncached items stay visible; stored in `db.ui.craft`.
 - View: profession chips (All, then one per profession with crafter count, amber when one crafter, up to 12 in two rows), Recipes list, Requests button. `CraftView.Summary()`. Recipe click opens whisper menu; "Sells for" only with Auctionator.

@@ -34,7 +34,15 @@ C_TradeSkillUI = {
 		return { 10, 11, 12 }
 	end,
 	GetRecipeInfo = function(id)
-		return { recipeID = id, name = "Recipe " .. id, learned = id ~= 12 }
+		return {
+			recipeID = id,
+			name = "Recipe " .. id,
+			learned = id ~= 12,
+			categoryID = id == 10 and 500 or nil,
+		}
+	end,
+	GetCategoryInfo = function(id)
+		return id == 500 and { name = "Legs" } or nil
 	end,
 	GetRecipeItemLink = function(id)
 		if id == 11 then
@@ -62,6 +70,9 @@ check(
 	"the scan is stored under my guid"
 )
 check(C.RecipeName(1000) == "Recipe 10", "the scan remembers recipe names")
+check(C.RecipeHeading(1000) == "Legs", "the scan remembers the heading")
+check(C.RecipeHeading(-11) == "Other", "no category falls under Other")
+check(C.RecipeHeading(99999) == "Other", "an unscanned recipe is Other")
 C_TradeSkillUI.IsTradeSkillReady = function()
 	return false
 end

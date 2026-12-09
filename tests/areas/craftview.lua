@@ -26,6 +26,7 @@ db.crafting = {
 		},
 	},
 	names = { ["1000"] = "Iron Sword", ["1001"] = "Iron Helm" },
+	cats = { ["1000"] = "Weapons", ["1001"] = "Helms" },
 }
 
 ns.Window.OpenTab("crafting")
@@ -63,6 +64,100 @@ V.SetSearch("helm")
 check(#V.GetState().list == 1, "search works inside a profession")
 V.SetSearch("")
 V.SetProfession(nil)
+
+-- grouping under the profession-window headings
+local disp = V.GetState().display
+check(
+	#disp == 4 and disp[1].header and disp[3].header,
+	"each heading gets a header row"
+)
+check(
+	disp[1].label == "Blacksmithing - Helms" and disp[2].key == 1001,
+	"headers sort first and name the profession when All is shown"
+)
+V.SetProfession("Blacksmithing")
+check(
+	V.GetState().display[1].label == "Helms",
+	"one profession drops the prefix"
+)
+V.ToggleHeading(V.GetState().display[1])
+check(#V.GetState().display == 3, "collapsing a heading hides its recipes")
+check(V.GetState().display[1].collapsed, "the header shows it is collapsed")
+V.ToggleHeading(V.GetState().display[1])
+check(#V.GetState().display == 4, "expanding shows them again")
+V.SetSearch("helm")
+check(#V.GetState().display == 2, "search leaves no empty heading")
+V.SetSearch("")
+V.SetProfession(nil)
+V.ResetFilters()
+
+-- quality colors
+local realInfo = C_Item
+C_Item = {
+	GetItemInfo = function(key)
+		if key == 1000 then
+			return "x", "l", 4, 1, 1, "t", "s", 1, "e", 1, 1, 2, 1, 2
+		end
+	end,
+}
+ITEM_QUALITY_COLORS = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+local epic = V.NameColor({ key = 1000 })
+check(epic and epic[1] > 0.5 and epic[2] < 0.5, "an epic recipe is purple")
+check(V.NameColor({ key = 1001 }) == nil, "an uncached item keeps the default")
+check(
+	V.NameColor({ key = -5 }) == nil,
+	"a recipe with no item keeps the default"
+)
+C_Item = realInfo
+
+-- hover tooltip at the cursor
+local owner, anchor, shown
+GameTooltip = {
+	SetOwner = function(_, o, a)
+		owner, anchor = o, a
+	end,
+	SetItemByID = function(_, id)
+		shown = id
+	end,
+	AddLine = function() end,
+	Show = function() end,
+	Hide = function() end,
+}
+local rowFrame = {}
+V.RowTooltip({ key = 1000, name = "Iron Sword", heading = "Weapons" }, rowFrame)
+check(
+	owner == rowFrame and anchor == "ANCHOR_CURSOR",
+	"the tooltip sits at the cursor"
+)
+check(shown == 1000, "the tooltip shows the item")
+shown = nil
+V.RowTooltip({ header = true, label = "Helms" }, rowFrame)
+check(shown == nil, "a heading row has no tooltip")
+
+-- right click
+local rc
+local savedMenu = ns.UI.OpenMenu
+ns.UI.OpenMenu = function(items)
+	rc = items
+end
+local realMats = ns.Market.Mats
+ns.Market.Mats = function(key)
+	return key == 1000 and { { id = 2589, n = 2 } } or nil
+end
+V.OpenCrafters(V.GetState().list[2], nil, "RightButton")
+check(
+	rc and #rc == 1 and rc[1].text:find("materials", 1, true),
+	"right click offers the materials"
+)
+rc = nil
+V.OpenCrafters(V.GetState().list[1], nil, "RightButton")
+check(rc and #rc == 1, "right click on an unknown recipe still answers")
+rc = nil
+V.OpenCrafters(V.GetState().display[1], nil, "LeftButton")
+check(rc == nil, "clicking a heading opens no menu")
+ns.UI.OpenMenu = savedMenu
+ns.Market.Mats = realMats
+ITEM_QUALITY_COLORS = nil
 
 -- clicking a recipe offers a whisper to each crafter
 local menu
