@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings buttons that step through values on each click (Look, Group of, Active in, Officers and the rest) now end in an arrow, so they read as buttons and not as labels.
+- Messages no longer tell you to type `/reload`; they say to reload the UI. Refusals for polls and the prospect list now name the rank you need ("Only Officer and above can create polls. Ask an officer.").
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

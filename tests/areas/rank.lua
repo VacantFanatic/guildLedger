@@ -102,6 +102,11 @@ check(
 	#sent == 0 and PV.RankMessage():find("again", 1, true),
 	"the first click only asks"
 )
+check(
+	PV.RankMessage():find("Great Mog", 1, true)
+		and PV.RankMessage():find("Veteran", 1, true),
+	"the confirmation names the member and the new rank"
+)
 PV.ChangeRank("promote")
 check(
 	sent[1] == "promote Great Mog" and PV.RankMessage():find("Veteran", 1, true),

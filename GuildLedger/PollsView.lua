@@ -134,7 +134,12 @@ local function paintList()
 		"Officers: " .. Polls.RankName(Polls.OfficerRank()) .. "+"
 	)
 	ui.hint:SetText(
-		officer and "" or "Only officers can create polls. Everyone can vote."
+		officer and ""
+			or (
+				"Only "
+				.. GL.Permissions.RankNeeded()
+				.. " can create polls. Everyone can vote."
+			)
 	)
 end
 

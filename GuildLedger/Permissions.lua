@@ -52,6 +52,12 @@ function Permissions.SetEnabled(on)
 	settings().enabled = on and true or false
 end
 
+-- "Officer and above": the rank a locked feature needs, for messages that
+-- tell the player what to do next.
+function Permissions.RankNeeded()
+	return GL.Polls.RankName(GL.Roster.OfficerRank()) .. " and above"
+end
+
 -- Can the current character use this feature?
 function Permissions.Can(feature)
 	local f = Permissions.FEATURES[feature]
