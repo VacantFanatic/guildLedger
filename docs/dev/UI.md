@@ -9,7 +9,8 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 - `UI.MakePanel`: three-ring boundary (grey, dark, faint amber), top level, resize handle (sizes in `db.ui.sizes`, `/gl reset` clears). Main window opens 740 wide.
 - `UI.OpenSidecar`/`UI.DockBeside` dock on the side with room (`UI.SidecarSide`) and Raise the panel. The open row is highlighted: `UI.AddSelection`/`UI.RowSelect`, `MakeTable` `spec.isSelected`, repaint via `UI.OnSidecarChange`.
 - Lists: `UI.MakeTable` (Log, Schedule, Recruits, Polls, Craft), `UI.FitRows`/`ResizeList` (other lists) show as many rows as fit. `UI.Stripe` (alternate band), `UI.BoxAround` (border and fill). Use these, not inline textures.
-- Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.Label/PanelTitle/PanelMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
+- Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.Label/PanelTitle/PanelMessage/EmptyMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
+- `UI.EmptyMessage(panel, tbl.holder, text)`: the empty-state text of a `MakeTable` list, pinned to both sides of the holder at `UI.EMPTY_Y`, so it is in one place on every tab and follows resizing. No fixed widths or per-tab offsets.
 - Roster, Alts, Roles, Attendance, Review keep their own row code (rows with buttons).
 - Navigation: `Window.lua` `TABS`/`GROUPS`; main buttons (Guild, Members, Events, Economy) over a left menu (`UI.NAV_W`). A main button reopens the last tab (`db.ui.groupTab`). Rank-hidden tabs drop out; a button with no tabs hides.
 - `Util.OpenWhisper`: on Forever opening the chat box taints, so it prints a clickable `|Hplayer|h` link when `ChatFrameUtil` exists; older clients use `ChatFrame_OpenChat`. Never call `C_GuildInfo.GetMOTD/SetMOTD/SetNote` (blocked, `pcall` cannot stop it).

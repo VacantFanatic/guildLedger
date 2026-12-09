@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Empty-list messages (Log, Schedule, Bank, Craft, Loot, Market) now sit in one place under the column headings and fill the panel width, so they follow window resizing instead of using fixed offsets and a 560 pixel width.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

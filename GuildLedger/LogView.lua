@@ -150,6 +150,11 @@ local function showTooltip(e, row)
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
 
+-- The widgets, for tests.
+function LogView.GetUI()
+	return ui
+end
+
 function LogView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
@@ -178,16 +183,13 @@ function LogView.Build(parent)
 	})
 	tbl.onScroll = paint
 
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -72)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	ui.empty:SetText(
+	ui.empty = UI.EmptyMessage(
+		panel,
+		tbl.holder,
 		"Nothing recorded yet. The first roster scan is only a baseline; "
 			.. "joins, leaves, rank changes, level-ups and note edits are "
 			.. "recorded from then on, even while this window is closed."
 	)
-	UI.SetColor(ui.empty, T.textMuted)
 
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)

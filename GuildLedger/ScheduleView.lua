@@ -684,6 +684,11 @@ local function showReminderTooltip(chip, reminder)
 	})
 end
 
+-- The widgets, for tests.
+function ScheduleView.GetUI()
+	return ui
+end
+
 function ScheduleView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
@@ -775,18 +780,15 @@ function ScheduleView.Build(parent)
 	end)
 	tbl.onScroll = paint
 
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -112)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	UI.SetColor(ui.empty, T.textMuted)
-	ui.empty:SetText(
+	ui.empty = UI.EmptyMessage(
+		panel,
+		tbl.holder,
 		"No guild events in the next 30 days. Click + New event to create one, "
 			.. "or Refresh if you just opened the game."
 	)
 	ui.scan = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
-	ui.scan:SetWidth(560)
+	ui.scan:SetPoint("TOPRIGHT", ui.empty, "BOTTOMRIGHT", 0, -10)
 	ui.scan:SetJustifyH("LEFT")
 	UI.SetColor(ui.scan, T.textHint)
 

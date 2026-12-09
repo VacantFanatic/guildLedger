@@ -483,6 +483,24 @@ function UI.PanelMessage(frame, width, y, colour)
 	return fs
 end
 
+-- Where a list's empty-state text starts, below the top of the list.
+UI.EMPTY_Y = -8
+
+-- The empty-state text of a list (a UI.MakeTable holder): pinned to both
+-- sides of `holder` so it sits in the same place on every tab, fills the
+-- panel width and follows resizing. Wraps; not a fixed width.
+function UI.EmptyMessage(frame, holder, text, colour)
+	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	fs:SetPoint("TOPLEFT", holder, "TOPLEFT", 4, UI.EMPTY_Y)
+	fs:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -4, UI.EMPTY_Y)
+	fs:SetJustifyH("LEFT")
+	if text then
+		fs:SetText(text)
+	end
+	UI.SetColor(fs, colour or T.textMuted)
+	return fs
+end
+
 -- A one pixel line `width` wide.
 function UI.Divider(parent, x, y, width)
 	local rule = parent:CreateTexture(nil, "ARTWORK")

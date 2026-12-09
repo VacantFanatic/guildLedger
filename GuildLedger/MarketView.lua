@@ -541,11 +541,7 @@ function MarketView.Build(parent)
 			end
 		end,
 	})
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	UI.SetColor(ui.empty, T.textMuted)
+	ui.empty = UI.EmptyMessage(panel, tbl.holder)
 	panel:SetScript("OnShow", refresh)
 	local function again()
 		if panel:IsShown() then
