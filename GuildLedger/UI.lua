@@ -883,6 +883,10 @@ local function styleInput(box)
 	bg:SetPoint("BOTTOMRIGHT", -1, 1)
 	UI.Fill(bg, alpha(TW.gray950, 0.6))
 	box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	if GL.Settings then
+		-- a box built after a font change still uses the chosen face and size
+		GL.Settings.ApplyTo(box)
+	end
 	box:SetTextColor(T.text[1], T.text[2], T.text[3])
 	box:SetAutoFocus(false)
 	-- Focus ring: the edge turns the active colour and grows to 2px.
