@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Click-again confirmations are now explicit: while one is pending the button turns red and says so ("Confirm: <rank>" for promote and demote, "Click again to remove/reset/delete"), and it goes back to normal by itself when the 5 seconds run out, along with its prompt message.
+- Roster tab header: Export now sits next to Refresh at the top right, with a freshness label beside them ("Updated just now", "Updated 5 min ago", "Updated 3 h ago", "Updated 2 d ago", or "Not scanned yet") that keeps counting while the tab is open. Search stays top left and the filters stay on the second row. Unverified in game.
 
 ## [0.34.0] - 2026-12-09
 

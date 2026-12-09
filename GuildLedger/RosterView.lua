@@ -59,7 +59,9 @@ local state = {
 	offset = 0,
 	all = {},
 	shown = {},
+	scannedAt = nil,
 }
+local FRESH_TICK = 15 -- seconds between freshness label updates
 local ui = { rows = {}, headers = {} }
 
 local function saveState()
@@ -266,8 +268,32 @@ function View.Export()
 	)
 end
 
+-- "Updated 5 min ago" for the last completed scan, or "Not scanned yet".
+function View.FreshnessText(at, now)
+	if not at then
+		return "Not scanned yet"
+	end
+	return "Updated " .. GL.Util.Ago(math.max(0, (now or time()) - at))
+end
+
+function View.ScannedAt()
+	return state.scannedAt
+end
+
+function View.UpdateFreshness()
+	if ui.freshness then
+		ui.freshness:SetText(View.FreshnessText(state.scannedAt))
+	end
+end
+
+function View.Header()
+	return ui
+end
+
 function View.Reload()
 	state.all = Roster.Scan()
+	state.scannedAt = time()
+	View.UpdateFreshness()
 	Alts.Annotate(state.all)
 	Profile.Annotate(state.all)
 	-- Drop a rank filter whose rank no longer exists in the guild.
@@ -596,7 +622,7 @@ local function requestRoster()
 end
 
 local function buildSearchRow(panel)
-	-- Row 1: search and refresh
+	-- Row 1: search left; freshness, Refresh and Export right
 	local searchLabel =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	searchLabel:SetPoint("TOPLEFT", 0, -7)
@@ -612,13 +638,22 @@ local function buildSearchRow(panel)
 	ui.search:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
 	end)
+	-- Right group, read right to left: Export, Refresh, freshness.
+	ui.exportBtn = UI.MakeButton(panel, 80, View.Export, 24)
+	ui.exportBtn:SetText("Export")
+	ui.exportBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 	ui.refreshBtn = UI.MakeButton(panel, 80, function()
 		ui.lastRequest = nil
 		requestRoster()
 		View.Reload()
 	end, 24)
 	ui.refreshBtn:SetText("Refresh")
-	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+	ui.refreshBtn:SetPoint("TOPRIGHT", ui.exportBtn, "TOPLEFT", -6, 0)
+	ui.freshness =
+		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.freshness:SetPoint("RIGHT", ui.refreshBtn, "LEFT", -8, 0)
+	UI.SetColor(ui.freshness, T.textMuted)
+	View.UpdateFreshness()
 end
 
 local function buildFilterRow(panel)
@@ -693,10 +728,6 @@ local function watchResize(panel, rows, rowsWidth)
 end
 
 local function buildFooter(panel)
-	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, 20)
-	ui.exportBtn:SetText("Export")
-	ui.exportBtn:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
-
 	ui.footer = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
 	UI.SetColor(ui.footer, T.textMuted)
@@ -765,6 +796,15 @@ function View.Build(parent)
 	panel:SetScript("OnShow", function()
 		requestRoster()
 		View.Reload()
+	end)
+	-- Keep "Updated N min ago" current while the tab is open.
+	local waited = 0
+	panel:SetScript("OnUpdate", function(_, elapsed)
+		waited = waited + (elapsed or 0)
+		if waited >= FRESH_TICK then
+			waited = 0
+			View.UpdateFreshness()
+		end
 	end)
 	ui.panel = panel
 	return panel
