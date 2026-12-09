@@ -251,6 +251,91 @@ check(
 		and names[3] == "Cy",
 	"log answer: names arrive whole; an entry too long on its own is skipped"
 )
+
+-- entries sharing the peer's newest second are still sent
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 100)
+C.Add("joined", "G2", "Bob", nil, nil, NOW - 100)
+C.Add("joined", "G3", "Cid", nil, nil, NOW - 100)
+drain()
+ch.Handle(Comm.Pack("K", NOW - 100, 1), "Peer-Realm")
+local same = {}
+for _, m in ipairs(drain()) do
+	if m:sub(1, 1) == "L" then
+		same[#same + 1] = Comm.Unpack(m)
+	end
+end
+check(
+	#same == 2 and #same[1] + #same[2] == 2 + 6 * 3,
+	"log answer: entries sharing the peer's newest time are sent"
+)
+S.ResetSync()
+ch.Handle(Comm.Pack("K", NOW - 100, 3), "Peer-Realm")
+check(#drain() == 0, "log answer: same newest time and count gets nothing")
+
+-- overlapping log digests inside the jitter window
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 300)
+C.Add("left", "G2", "Bob", nil, nil, NOW - 200)
+C.Add("note", "G1", "Ann", "a", "b", NOW - 100)
+drain()
+local realAfter, queued, clock = C_Timer.After, {}, NOW
+C_Timer.After = function(_, fn)
+	queued[#queued + 1] = fn
+end
+S.Now = function()
+	return clock
+end
+local function flush()
+	local q = queued
+	queued = {}
+	for _, fn in ipairs(q) do
+		fn()
+	end
+end
+local function entriesSent()
+	local n = 0
+	for _, m in ipairs(drain()) do
+		if m:sub(1, 1) == "L" then
+			n = n + (#Comm.Unpack(m) - 1) / 6
+		end
+	end
+	return n
+end
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-A")
+ch.Handle(Comm.Pack("K", NOW - 250, 1), "Peer-B")
+flush()
+check(
+	entriesSent() == 2,
+	"log overlap: two digests in one window are answered once, from the oldest"
+)
+ch.Handle(Comm.Pack("K", NOW - 250, 1), "Peer-C")
+flush()
+check(
+	entriesSent() == 0,
+	"log answer: entries just sent are held per entry, not per request"
+)
+-- a request that arrives after someone else's answer is not dropped by it
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 300)
+drain()
+clock = NOW
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-A")
+clock = NOW + 1
+ch.Handle(Comm.Pack("L", NOW - 300, "joined", "G1", "Ann", "", ""), "Peer-X")
+clock = NOW + 2
+ch.Handle(Comm.Pack("K", NOW - 400, 0), "Peer-B")
+clock = NOW + 3
+flush()
+check(
+	entriesSent() == 1,
+	"log overlap: a later request survives an earlier one's cancel"
+)
+C_Timer.After = realAfter
+S.Now = function()
+	return NOW
+end
+
 reset()
 local packed = Comm.Pack(
 	"L",
