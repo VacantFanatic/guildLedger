@@ -197,6 +197,27 @@ local function paintChips()
 	end
 end
 
+-- Why the list is empty: the filters hid everything, the search found
+-- nothing, or nothing has been scanned yet.
+function CraftView.EmptyText()
+	if state.mode == "requests" then
+		return L["No craft requests yet. Click a recipe to ask a crafter."]
+	end
+	local n = state.hidden or 0
+	if n > 0 then
+		return string.format(
+			L["%d %s hidden by the filters. Set Quality: any and Binding: all to see them."],
+			n,
+			n == 1 and L["recipe"] or L["recipes"]
+		)
+	end
+	if state.search ~= "" then
+		return L["No recipes match your search."]
+	end
+	return L["Nothing here yet. Open a profession window to scan yours; "]
+		.. L["other members appear as they open theirs."]
+end
+
 local function paint()
 	state.chips = buildChips()
 	paintChips()
@@ -214,6 +235,7 @@ local function paint()
 	ui.rarity:SetShown(state.mode == "recipes")
 	ui.binding:SetText("Binding: " .. BINDING_TEXT[state.binding])
 	ui.rarity:SetText("Quality: " .. RARITY_TEXT[state.rarity or 0])
+	ui.empty:SetText(CraftView.EmptyText())
 	ui.empty:SetShown(#state.display == 0)
 	local sharing = GL.db.settings.shareRecipes ~= false
 	ui.note:SetText(
@@ -265,8 +287,9 @@ local function buildDisplay(list)
 end
 
 local function refresh()
+	state.hidden = 0
 	if state.mode == "recipes" then
-		state.list = Craft.RecipeRows(
+		state.list, state.hidden = Craft.RecipeRows(
 			onlineMap(),
 			state.search,
 			state.prof,
@@ -568,12 +591,7 @@ function CraftView.Build(parent)
 		onClick = CraftView.OpenCrafters,
 		onEnter = CraftView.RowTooltip,
 	})
-	ui.empty = UI.EmptyMessage(
-		panel,
-		tbl.holder,
-		L["Nothing here yet. Open a profession window to scan yours; "]
-			.. L["other members appear as they open theirs."]
-	)
+	ui.empty = UI.EmptyMessage(panel, tbl.holder, CraftView.EmptyText())
 
 	panel:SetScript("OnShow", refresh)
 	Craft.Subscribe(function()
