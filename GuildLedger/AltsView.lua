@@ -112,7 +112,7 @@ local function paint()
 			if m.kind == "header" then
 				UI.SetColor(row.label, T.accent)
 			elseif m.kind == "note" then
-				UI.SetColor(row.label, T.textFaint)
+				UI.SetColor(row.label, T.textHint)
 			else
 				UI.SetColor(row.label, T.text)
 			end

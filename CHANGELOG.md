@@ -9,7 +9,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Click-again confirmations are now explicit: while one is pending the button turns red and says so ("Confirm: <rank>" for promote and demote, "Click again to remove/reset/delete"), and it goes back to normal by itself when the 5 seconds run out, along with its prompt message.
 - Roster tab header: Export now sits next to Refresh at the top right, with a freshness label beside them ("Updated just now", "Updated 5 min ago", "Updated 3 h ago", "Updated 2 d ago", or "Not scanned yet") that keeps counting while the tab is open. Search stays top left and the filters stay on the second row. Unverified in game.
+
+## [0.34.0] - 2026-12-09
+
+### Changed
+
+- Buttons and text boxes now have an edge that reaches 3:1 contrast against the panel in every look (it was 1.7:1 in Dark and 1.4:1 in Horde, so an idle input or button nearly vanished). It uses a new `borderControl` colour; dividers and panel borders stay faint.
+- Disabled buttons are easier to tell apart: the text is lighter (3:1 contrast in every look, was about 2:1) and the face sits darker than an enabled button. Buttons disabled for a reason (poll voting and creation, promote and demote, link to main, edit and delete event) now say why in a tooltip. New `UI.SetDisabledReason` helper.
+- Colours that bypassed the design tokens now use them: the chat prefix, launcher tooltips (accent, no longer a second green), the schedule warning, the blocklist join alert, sign-up tooltip text, and one new `hover` token for row hover overlays and the roster scrollbar track. A test fails if a view adds a raw colour literal.
+- The header peer pill now reads "3 peers" / "1 peer" / "No peers" instead of a long sentence, and is narrower. Its tooltip says it counts other online GuildLedger users and that clicking opens the troubleshooting report.
+- The settings gear in the window title is now a flat glyph tinted to the look's muted text colour (accent on hover) instead of the painted item icon.
+- Settings > Windows now says "Takes effect after /reload" beside the look button and adds a "Reload now" button (not used in combat), so a new look no longer looks like it did nothing.
+
+### Fixed
+
+- Text boxes now use the font and text size you chose in Settings even when their window is built after the change, instead of always starting on Friz Quadrata (#33).
+- The header settings gear and peer pill now sit on the 4/8/12/16 spacing scale (offsets from `UI.GUTTER`), share one vertical centre, are 8px apart and no longer touch the close button.
+- Empty-list messages (Log, Schedule, Bank, Craft, Loot, Market) now sit in one place under the column headings and fill the panel width, so they follow window resizing instead of using fixed offsets and a 560 pixel width.
+
+## [0.33.0] - 2026-12-09
+
+### Added
+
+- Economy > Market > Craft and sell: profit and margin now use the median of your recent auction scans (up to two weeks, one sample per day) instead of only the latest scan, so one undercut or odd listing no longer swings the list. A "Price: median / latest" button beside the search box switches back to the last scan. With fewer than three samples the latest scan is used. The history stays on your machine and is not shared with the guild.
+
+### Changed
+
+- Hints, empty states and notes use a new `textHint` colour that reaches 4.5:1 contrast in every look. The old `textFaint` was 3.7:1 in Dark and Slate.
+- A focused text box now shows a 2px ring in the active colour instead of a 1px edge.
+
+## [0.32.0] - 2026-12-08
+
+### Added
+
+- Guild history is now shared between members running GuildLedger: the daily guild counts behind the trends and the join, leave and rank-change log. A new member fills in the history from whoever is online, in a few rounds after login. Notes are never shared. Settings > Guild history > "Share guild history" turns sending off (you still receive).
+
+### Fixed
+
+- Economy > Market: on the Market tab the empty message no longer shows twice, and the search box now has a "Search items" hint (other search boxes get a hint too).
+- The setup wizard's options now say "On" or "Off" in their label, so you no longer have to tell them apart by the colour of the edge.
+- Sign-ups made in the game's own calendar now show as your answer in the sign-up panel, and people the game has not resolved yet get their name and class from the guild roster instead of "?". ([#12](https://github.com/VacantFanatic/guildLedger/issues/12))
+- The sign-ups panel no longer stays open beside the Raids tab (or any other tab) after you switch tabs. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
+- Choosing the answer you already have now says so instead of reporting that the game did not accept it. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
+- Refresh in the sign-ups panel loads the event again if the first load failed, so the answer buttons work again. ([#11](https://github.com/VacantFanatic/guildLedger/issues/11))
 
 ## [0.31.0] - 2026-12-08
 
@@ -270,7 +314,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Roster, change log, member profiles, scheduler and sign-ups, attendance, officer polls, guild overview, do-not-invite list, away notices, announcements and recruitment tracker. Earlier versions (0.1 to 0.13) are in the git history.
 
-[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/VacantFanatic/guildLedger/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.33.0...v0.34.0
+[0.33.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.32.0...v0.33.0
+[0.32.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/VacantFanatic/guildLedger/compare/v0.29.0...v0.29.1

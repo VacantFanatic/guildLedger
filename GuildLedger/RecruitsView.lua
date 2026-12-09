@@ -31,7 +31,7 @@ local COLUMNS = {
 		label = "Updated",
 		x = 366,
 		w = 70,
-		color = T.textFaint,
+		color = T.textHint,
 	},
 	{
 		key = "notes",
@@ -47,7 +47,7 @@ local STATUS_COLOURS = {
 	contacted = T.info,
 	trial = T.warning,
 	accepted = T.success,
-	declined = T.textFaint,
+	declined = T.textHint,
 }
 
 -- Filter tabs: everything, then each status.
@@ -228,7 +228,12 @@ function RecruitsView.Delete()
 	if not rec then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paintForm()
+		end)
+	then
 		Recruits.Delete(state.editId)
 		form:Hide()
 		return

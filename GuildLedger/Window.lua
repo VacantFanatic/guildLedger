@@ -12,6 +12,7 @@ local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
 local NAV_BUTTON_H, NAV_GAP = 26, 4
+local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
 local groupButtons = {}
@@ -120,11 +121,18 @@ local function visibleKey(key)
 	return DEFAULT_TAB
 end
 
+local shownTab
+
 local function selectTab(key)
 	key = visibleKey(key)
 	if not panels[key] then
 		key = DEFAULT_TAB
 	end
+	-- a sidecar belongs to the tab that opened it
+	if shownTab and shownTab ~= key then
+		UI.CloseSidecar()
+	end
+	shownTab = key
 	local group = tabByKey(key).group
 	for _, tab in ipairs(TABS) do
 		local panel = panels[tab.key]
@@ -200,29 +208,49 @@ local function build()
 
 	GL.Chrome.Dress(frame, navFrame)
 
+	-- header buttons: both 24 high on one y, 8px apart, clear of the close
+	-- button (TOPRIGHT -2,-2, 32 wide)
+	local headerX = -(2 * UI.GUTTER + 8)
+	local headerY = -(UI.GUTTER - 4)
 	local gear = UI.MakeButton(frame, 24, function()
 		GL.SettingsView.Toggle()
 	end, 24)
-	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -10)
+	frame.gear = gear
+	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
 	gear.icon:SetPoint("TOPLEFT", 3, -3)
 	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+	gear.icon:SetTexture(GEAR_GLYPH)
+	local function tintGear(color)
+		gear.icon:SetVertexColor(color[1], color[2], color[3])
+	end
+	tintGear(UI.TOKENS.textMuted)
 	gear:SetScript("OnEnter", function(self)
+		tintGear(UI.TOKENS.accent)
 		UI.ShowTooltip(self, "ANCHOR_BOTTOM", { { "Settings" } })
 	end)
-	gear:SetScript("OnLeave", UI.HideTooltip)
+	gear:SetScript("OnLeave", function()
+		tintGear(UI.TOKENS.textMuted)
+		UI.HideTooltip()
+	end)
 
-	-- who else has the addon; a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 170, function()
+	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
+	frame.pill = UI.MakeButton(frame, 80, function()
 		GL.Report.Open()
-	end, 22)
-	frame.pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -12)
+	end, 24)
+	frame.pill:SetPoint(
+		"TOPRIGHT",
+		frame,
+		"TOPRIGHT",
+		headerX - 24 - 8,
+		headerY
+	)
 	frame.pill:SetScript("OnEnter", function(self)
-		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
-			{ "Other players running GuildLedger" },
-			{ "Click for the troubleshooting report." },
-		})
+		local lines = {}
+		for i, text in ipairs(GL.Craft.PeerTip()) do
+			lines[i] = { text }
+		end
+		UI.ShowTooltip(self, "ANCHOR_BOTTOM", lines)
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()

@@ -135,7 +135,7 @@ local function paintRow(row, e)
 	cells.role:SetText(e.role or "?")
 	setColor(
 		cells.role,
-		ROLE_COLORS[e.role] or T.textFaint,
+		ROLE_COLORS[e.role] or T.textHint,
 		factor * (e.roleSource == "class" and GUESS_DIM or 1)
 	)
 	cells.alts:SetText(altsText(e))
@@ -679,7 +679,7 @@ local function buildScrollbar(panel, rows)
 	slider:SetValueStep(1)
 	local track = slider:CreateTexture(nil, "BACKGROUND")
 	track:SetAllPoints()
-	track:SetColorTexture(1, 1, 1, 0.08)
+	UI.Fill(track, T.hover)
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
 	thumb:SetSize(10, 28)
 	thumb:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 0.8)

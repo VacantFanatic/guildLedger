@@ -50,6 +50,7 @@ local function paint()
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	setToggle(ui.toggles.shiftMove, s.shiftToMove)
 	setToggle(ui.toggles.share, s.shareRecipes ~= false)
+	setToggle(ui.toggles.shareHistory, s.shareHistory ~= false)
 	setToggle(ui.toggles.requestSound, s.requestSound ~= false)
 	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
 	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
@@ -96,9 +97,11 @@ local function paint()
 	)
 	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
 	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
-	ui.buttons.reset:SetText(
-		confirm:Pending("reset") and "Click again to reset"
-			or "Reset appearance"
+	UI.PaintConfirmButton(
+		ui.buttons.reset,
+		confirm:Pending("reset"),
+		"Reset appearance",
+		"Click again to reset"
 	)
 	ui.message:SetText(SettingsView.message or "")
 end
@@ -268,7 +271,7 @@ end
 -- Two clicks: the first asks, the second resets fonts, sizes and looks.
 function SettingsView.ResetAppearance()
 	SettingsView.message = ""
-	if confirm:Ask("reset") then
+	if confirm:Ask("reset", paint) then
 		Settings.Reset()
 	end
 	paint()
@@ -341,7 +344,29 @@ local function buildWindows()
 			end,
 		},
 	})
+	local note = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	note:SetPoint("TOPLEFT", 16, y + 2)
+	note:SetWidth(INNER)
+	note:SetJustifyH("LEFT")
+	note:SetText("Takes effect after /reload.")
+	UI.SetColor(note, T.textHint)
+	ui.lookNote = note
+	y = y - 18
 	buttons({
+		{
+			key = "reload",
+			text = "Reload now",
+			width = 120,
+			tip = "Reloads the interface so a new look reaches every window.",
+			onClick = function()
+				if InCombatLockdown() then
+					SettingsView.message = "Reload after combat ends."
+					paint()
+					return
+				end
+				ReloadUI()
+			end,
+		},
 		{
 			key = "reset",
 			text = "Reset appearance",
@@ -434,6 +459,27 @@ local function buildCrafting()
 			tip = "Your professions and recipes are sent to guild members who run GuildLedger.",
 			onClick = function()
 				Settings.SetShareRecipes(Settings.Get().shareRecipes == false)
+			end,
+		},
+	})
+end
+
+local function buildHistory()
+	heading(
+		"Guild history",
+		"Trends and the join, leave and rank log, shared between members."
+	)
+	buttons({
+		{
+			key = "shareHistory",
+			text = "Share guild history",
+			width = 170,
+			toggle = true,
+			tip = "Daily guild counts and joins, leaves and rank changes go to guild members "
+				.. "who run GuildLedger, so newcomers get the history too. Notes are never "
+				.. "shared. You still receive history when this is off.",
+			onClick = function()
+				Settings.SetShareHistory(Settings.Get().shareHistory == false)
 			end,
 		},
 	})
@@ -644,6 +690,7 @@ local function build()
 	buildFloating()
 	buildPermissions()
 	buildCrafting()
+	buildHistory()
 	buildLoot()
 	buildReminders()
 	buildAttendance()

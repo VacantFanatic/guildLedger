@@ -189,6 +189,9 @@ local function paintDelete()
 	ui.editBtn:Show()
 	ui.deleteBtn:Show()
 	local allowed = state.canEdit and true or false
+	local why = "You need permission to edit calendar events."
+	UI.SetDisabledReason(ui.editBtn, why)
+	UI.SetDisabledReason(ui.deleteBtn, not state.removing and why or nil)
 	local asked = state.confirm:Pending("delete")
 	if state.removing then
 		ui.deleteBtn:SetText("Deleting...")
@@ -308,9 +311,34 @@ end
 -- Actions
 ------------------------------------------------------------------------
 
+-- Asks the game for the panel's event. Used by Open and by Refresh after a
+-- load that failed, so the panel never stays stuck without its event.
+local function load()
+	state.loading, state.message = true, ""
+	Schedule.LoadEvent(state.eventId, function(data, err)
+		state.loading = false
+		if data then
+			state.data = data
+			state.message = ""
+			rebuild()
+		else
+			state.message = err or "Could not load the event."
+		end
+		update()
+	end)
+end
+
 -- Reads the open event again (after someone signed up or you answered).
-local function reread()
-	if not (frame and frame:IsShown() and state.data) then
+-- retry: when the event never loaded, load it again instead of giving up.
+local function reread(retry)
+	if not (frame and frame:IsShown()) then
+		return
+	end
+	if not state.data then
+		if retry == true and state.eventId and not state.loading then
+			load()
+			paint()
+		end
 		return
 	end
 	local data = Schedule.ReadOpenEvent()
@@ -332,6 +360,12 @@ local function respond(kind)
 			group = answer.group
 		end
 	end
+	local mine = state.model and state.model.mine
+	if mine and mine.group == group then
+		state.message = "You already answered: " .. mine.statusText
+		paint()
+		return
+	end
 	state.message = "Answer sent. Waiting for the game..."
 	local ok, err = Schedule.TrackResponse(
 		state.eventId,
@@ -346,9 +380,9 @@ local function respond(kind)
 				return
 			end
 			if status == "saved" then
-				local mine = state.model and state.model.mine
+				local now = state.model and state.model.mine
 				state.message = "Answer saved: "
-					.. (mine and mine.statusText or "done")
+					.. (now and now.statusText or "done")
 			else
 				state.message =
 					"The game did not accept your new answer. Change it in the game calendar, then press Refresh."
@@ -366,8 +400,6 @@ function SignupView.Respond(kind)
 	respond(kind)
 end
 
--- Records the people in your group as this event's attendance, keeping who
--- had signed up so the raid record can show no-shows.
 -- Hides Start raid for ranks that may not record raids.
 function SignupView.ApplyPermissions()
 	if ui.announceBtn then
@@ -437,9 +469,6 @@ function SignupView.CycleFilter()
 	SignupView.SetFilter(state.filter % #FILTERS + 1)
 end
 
--- Two clicks: the first asks (the button turns red and says so), the second
--- sends the delete and then checks that the game really removed the event.
--- If it did not, the next attempt uses the other delete method.
 function SignupView.Edit()
 	if not state.data then
 		return
@@ -473,7 +502,12 @@ function SignupView.Delete()
 		return
 	end
 	local title = state.data.info.title or "this event"
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paint()
+		end)
+	then
 		local method = state.removeMethod
 		local ok, err = Schedule.RemoveOpenEvent(method, state.data.event.ref)
 		if not ok then
@@ -518,7 +552,7 @@ local function showRowTooltip(row)
 	end
 	local lines = { { r.name, { classColor(r.classFile) } } }
 	for _, line in ipairs(r.tooltip or {}) do
-		lines[#lines + 1] = { line, { 0.8, 0.8, 0.8 }, true }
+		lines[#lines + 1] = { line, T.textMuted, true }
 	end
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
@@ -653,7 +687,7 @@ local function build()
 	end)
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 
@@ -684,7 +718,7 @@ local function build()
 	ui.announceBtn:SetText("Announce")
 	ui.announceBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -12)
 	local refresh = UI.MakeButton(frame, 70, function()
-		reread()
+		reread(true)
 	end, 26)
 	refresh:SetText("Refresh")
 	refresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
@@ -705,17 +739,12 @@ function SignupView.Open(eventId)
 	state.filter, state.offset, state.rows = 1, 0, {}
 	UI.OpenSidecar(frame)
 	paint()
-	Schedule.LoadEvent(eventId, function(data, err)
-		state.loading = false
-		if data then
-			state.data = data
-			state.message = ""
-			rebuild()
-		else
-			state.message = err or "Could not load the event."
-		end
-		update()
-	end)
+	load()
+end
+
+-- The Refresh button: reads the event again, or loads it if it never loaded.
+function SignupView.Refresh()
+	reread(true)
 end
 
 function SignupView.Current()
