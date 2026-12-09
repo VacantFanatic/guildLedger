@@ -9,7 +9,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 - `UI.OpenSidecar`/`UI.DockBeside` dock on the side with room (`UI.SidecarSide`) and Raise the panel. The open row is highlighted: `UI.AddSelection`/`UI.RowSelect`, `MakeTable` `spec.isSelected`, repaint via `UI.OnSidecarChange`.
 - Lists: `UI.MakeTable` (Log, Schedule, Recruits, Polls, Craft), `UI.FitRows`/`ResizeList` (other lists) show as many rows as fit. `UI.Stripe` (alternate band), `UI.BoxAround` (border and fill). Use these, not inline textures.
 - Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.Label/PanelTitle/PanelMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
-- Roster, Alts, Roles, Attendance, Review keep their own row code (rows with buttons).
+- Roster, Alts, Roles, Attendance, Review keep their own row code (rows with buttons). Roster header actions are grouped top right (freshness label, Refresh, Export); see MEMBERS.md.
 - Navigation: `Window.lua` `TABS`/`GROUPS`; main buttons (Guild, Members, Events, Economy) over a left menu (`UI.NAV_W`). A main button reopens the last tab (`db.ui.groupTab`). Rank-hidden tabs drop out; a button with no tabs hides.
 - `Util.OpenWhisper`: on Forever opening the chat box taints, so it prints a clickable `|Hplayer|h` link when `ChatFrameUtil` exists; older clients use `ChatFrame_OpenChat`. Never call `C_GuildInfo.GetMOTD/SetMOTD/SetNote` (blocked, `pcall` cannot stop it).
 
