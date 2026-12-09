@@ -13,8 +13,12 @@ local function store()
 	return GL.db.history
 end
 
+-- Days are keyed by the UTC date so members in different timezones file one
+-- moment under the same day when history is shared. Keys written before this
+-- used local time and are left as they are.
 local function dayKey(t)
-	return date("%Y-%m-%d", t)
+	local d = date("!*t", t)
+	return string.format("%04d-%02d-%02d", d.year, d.month, d.day)
 end
 History.DayKey = dayKey
 

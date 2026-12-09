@@ -22,6 +22,13 @@ local function day(total, online, inactive)
 	return { total = total, online = online, inactive = inactive }
 end
 
+-- day keys use the UTC date, whatever the local timezone
+check(
+	H.DayKey(1700000000 - 1700000000 % DAY + DAY - 1) == "2023-11-14"
+		and H.DayKey(1700000000 - 1700000000 % DAY + DAY) == "2023-11-15",
+	"history: day keys roll over at UTC midnight, not local midnight"
+)
+
 -- merging days
 reset()
 local n = H.Merge({ [key(1)] = day(50, 8, 3), [key(2)] = day(49, 6, 3) }, NOW)

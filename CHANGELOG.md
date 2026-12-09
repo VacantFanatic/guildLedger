@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Shared guild history now files each day under the UTC date, so members in different timezones no longer put the same snapshot on neighbouring days. Days you already stored keep their old keys.
+
 ## [0.34.0] - 2026-12-09
 
 ### Changed
