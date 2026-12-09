@@ -184,35 +184,23 @@ function RunSettingsTests()
 	-- the panel
 	sv.Open()
 	check(GuildLedgerSettings.shown == true, "panel opens")
-	local function button(label)
-		for _, f in ipairs(frames) do
-			local text = tostring(f.text)
-			if
-				(text == label or text:sub(1, #label + 2) == label .. ": ")
-				and f.scripts.OnClick
-			then
-				return f
-			end
-		end
-	end
+	local ui = sv.GetUI()
 	local rem = ns.Schedule.ReminderEnabled("h1")
-	button("1h before").scripts.OnClick(button("1h before"))
-	check(ns.Schedule.ReminderEnabled("h1") ~= rem, "reminder chip toggles")
+	ui.toggles.remh1.scripts.OnClick()
+	check(ns.Schedule.ReminderEnabled("h1") ~= rem, "reminder toggles")
 	local auto = ns.Attendance.Settings().auto
-	button("Record automatically").scripts.OnClick()
+	ui.toggles.auto.scripts.OnClick()
 	check(ns.Attendance.Settings().auto ~= auto, "auto-record toggles")
 	local locked = db.launcher.locked
-	button("Locked").scripts.OnClick()
+	ui.toggles.locked.scripts.OnClick()
 	check(db.launcher.locked ~= locked, "lock toggles")
-	local size = ns.Roles.Settings().size
-	for _, f in ipairs(frames) do
-		if f.text and tostring(f.text):find("^Group of") then
-			f.scripts.OnClick()
-		end
-	end
-	check(ns.Roles.Settings().size ~= size, "group size cycles")
-	button("Reset appearance").scripts.OnClick()
-	check(db.settings.textScale == 1, "reset appearance button")
+	ui.steppers.size.next.scripts.OnClick()
+	ui.steppers.size.prev.scripts.OnClick()
+	check(ns.Roles.Settings().size == 10, "group size steps up and back")
+	ns.Settings.SetOpacity(0.5)
+	ui.buttons.reset.scripts.OnClick()
+	ui.buttons.reset.scripts.OnClick()
+	check(db.settings.opacity == 1, "reset appearance button")
 	GuildLedgerSettings:Hide()
 	SlashCmdList["GUILDLEDGER"]("settings")
 	check(GuildLedgerSettings.shown == true, "/gl settings opens the panel")

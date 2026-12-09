@@ -91,8 +91,8 @@ check(
 check(Loot.CycleMinQuality() and Loot.MinQuality() == 3, "then back to rare")
 ns.SettingsView.Open()
 check(
-	type(ns.SettingsView.GetUI().buttons.lootQuality) == "table",
-	"settings has a loot quality button"
+	type(ns.SettingsView.GetUI().steppers.lootQuality) == "table",
+	"settings has a loot quality stepper"
 )
 
 -- listing

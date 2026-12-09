@@ -22,17 +22,19 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Settings
 
-- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title (flat white `Media/ui-gear.tga`, made by `scripts/gear-glyph.js`, tinted `textMuted`, `accent` on hover) or `/gl settings`. A last Troubleshooting section holds the "Troubleshooting report" button (`GL.Report.Open`, also `/gl report`). Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); cycling buttons (`CHOOSERS`) get a trailing " >" at the end of `paint` (arrow glyph and button widths unverified in game); every button has a tooltip (`tip`). Reset appearance asks twice.
+- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title (flat white `Media/ui-gear.tga`, made by `scripts/gear-glyph.js`, tinted `textMuted`, `accent` on hover) or `/gl settings`. The panel is 540 wide: a list of twelve sections on the left (`ui.nav`, `ShowSection(i)`, the last one stays chosen), one section pane on the right (`ui.panes`), each pane opening with `heading(title, desc)` (`SettingsView.Sections()`). A Guild history section holds the "Share guild history" toggle and a last Troubleshooting section holds the "Troubleshooting report" button (`GL.Report.Open`, also `/gl report`).
+- Every control is a `row(key, kind, label, desc, place)`: name on the left, the control on the right, a muted line under it saying what it does (`SettingsView.Controls()` lists them; the tests require a label and description for each). Kinds: `toggle` (On/Off button, active edge too), `stepper` (`<` value with unit `>`, `SettingsView.Step(key, dir)`, stops at both ends and shows its range after the description), `slider` (text, heading, window size, opacity, value beside it), `dropdown` (font, look), `action` (Reset buttons; reset appearance asks twice).
+- Steppers walk the owning module's choice list with `Util.stepIn`: `Roles.SIZES/ACTIVE_STEPS/LEVEL_STEPS`, `Review.STEPS`, `Attendance.WINDOWS`, `Polls.Ranks()`, record-drops qualities 2 to 4. Writers: `Roles.SetSize/SetActive/SetLevel`, `Review.SetRule/SetPromoteFrom`, `Attendance.SetWindow`, `Loot.SetMinQuality`, `Polls.SetOfficerRank`. The old `Cycle*` functions remain for the tab buttons (Roles, Attendance).
 - Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes. Edit boxes start on Friz Quadrata 12 and `styleInput` applies the current font settings at once, so a box built later (lazy windows) matches; `ApplyFonts` also restyles existing ones (tests in `tests/areas/settings.lua`).
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.
 
 ## Looks and chrome
 
-- `UI.LOOKS` (dark, contrast, slate, horde, pixel) mutate `UI.COLORS`/`UI.TOKENS` via `UI.ApplyLook`; built windows keep colours until /reload (no live repaint). Settings > Windows shows a "Takes effect after /reload" note (`textHint`) and a "Reload now" button (`ReloadUI`, refused in combat). Setup has no look picker. Horde is the default for new installs.
+- `UI.LOOKS` (dark, contrast, slate, horde, pixel) mutate `UI.COLORS`/`UI.TOKENS` via `UI.ApplyLook`; built windows keep colours until the UI reloads. Settings shows a preview of the chosen look (`UI.LookColors(key)` reads a look without applying it; six swatches in `ui.preview`) and a "Reload now" button (`SettingsView.ReloadNow`, refused in combat; unverified in game). User-facing text says "reload the UI", not `/reload`. Horde is the default for new installs.
 - `Chrome.lua` dresses the main window for horde/pixel from its `STYLES` table: spikes crown, sigil, corner brackets, banner. Art is TGA in `GuildLedger/Media/` (`hd-*` smooth, `px-*` pixel with `NEAREST` via pcall), keyed magenta to transparent, from `docs/ART_BRIEF.md`. Horde sigil is cut from the banner medallion (Gemini's separate sigil was Blizzard's emblem, not shipped); Pixel sigil is used as is.
 - `Chrome.Pieces(frame)` holds textures (test stub frames return a function for unknown keys; never test `frame.chrome`).
-- `node scripts/media.js` (CI) checks every named texture exists. A new look needs /reload.
+- `node scripts/media.js` (CI) checks every named texture exists. A new look needs a UI reload.
 
 ## Support systems
 

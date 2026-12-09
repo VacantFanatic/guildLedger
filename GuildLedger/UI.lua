@@ -828,6 +828,23 @@ function UI.ApplyLook(key)
 	end
 end
 
+-- The main colours of a look, read from its definition without applying it
+-- (for the Settings preview): panel, bg, border, text, accent, primary.
+function UI.LookColors(key)
+	local look = UI.LOOKS[key] or UI.LOOKS.dark
+	local function pick(group, base, name)
+		return look[group][name] or base[name]
+	end
+	return {
+		panel = pick("colors", BASE, "panel"),
+		bg = pick("colors", BASE, "bg"),
+		border = pick("colors", BASE, "borderStrong"),
+		text = pick("tokens", BASE_TOKENS, "text"),
+		accent = pick("tokens", BASE_TOKENS, "accent"),
+		primary = pick("colors", BASE, "primary"),
+	}
+end
+
 ------------------------------------------------------------------------
 -- Buttons
 ------------------------------------------------------------------------

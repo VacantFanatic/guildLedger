@@ -1,27 +1,28 @@
--- Settings panel: opened from the gear button. Every control calls the module
--- that owns the setting, so the tabs and this panel always agree.
+-- Settings panel: opened from the gear button. A list of sections on the
+-- left, one section's controls on the right. Every control has a name and a
+-- line saying what it does, and calls the module that owns the setting, so
+-- the tabs and this panel always agree.
 local _, GL = ...
 
 local Settings = GL.Settings
 local UI = GL.UI
-local L = GL.L
 local T = UI.TOKENS
 
 local SettingsView = {}
 GL.SettingsView = SettingsView
 
-local WIDTH, HEIGHT, INNER = 380, 560, 340
-local ROW = 30
+local WIDTH, HEIGHT = 540, 560
+local NAV_W = 140
+local BODY_W = WIDTH - NAV_W
+local INNER = BODY_W - 40
+SettingsView.WIDTH, SettingsView.HEIGHT = WIDTH, HEIGHT
+SettingsView.NAV_W, SettingsView.BODY_W = NAV_W, BODY_W
 
 local frame
-local ui = { toggles = {}, buttons = {} }
+local ui = { toggles = {}, buttons = {}, steppers = {}, nav = {}, panes = {} }
 
 local function percent(value)
 	return string.format("%d%%", math.floor(value * 100 + 0.5))
-end
-
-local function windowLabel(n)
-	return n == 0 and "All raids" or ("Last " .. n .. " raids")
 end
 
 ------------------------------------------------------------------------
@@ -31,103 +32,78 @@ end
 -- A toggle shows its state in words as well as by its edge.
 local function setToggle(btn, on)
 	UI.SetButtonActive(btn, on)
-	btn:SetText(btn.baseText .. (on and ": On" or ": Off"))
+	btn:SetText(on and "On" or "Off")
 end
 
 local confirm = UI.MakeConfirm()
 
--- Buttons that cycle through values on each click.
-local CHOOSERS = {
-	"look",
-	"lootQuality",
-	"rank",
-	"window",
-	"size",
-	"active",
-	"level",
-	"rvFrom",
-	"rvActive",
-	"rvLevel",
-	"rvPct",
-	"rvTenure",
-	"rvWindow",
-	"rvInactive",
-	"rvLow",
-}
+local controls = {} -- { section, key, kind, label, desc }
+local toggleDefs = {} -- key -> { get }
+local stepDefs = {} -- key -> { choices, get, set, fmt, desc }
 
-local function paint()
-	local s = Settings.Get()
+-- The range a stepper covers, from its first to its last choice.
+local function rangeText(def)
+	local list = def.choices()
+	if #list < 2 or def.unordered then
+		return ""
+	end
+	return " From " .. def.fmt(list[1]) .. " to " .. def.fmt(list[#list]) .. "."
+end
+
+local function paintStepper(key, def)
+	local st = ui.steppers[key]
+	local list = def.choices()
+	local v = def.get()
+	st.value:SetText(def.fmt(v))
+	st.hint:SetText(def.desc .. rangeText(def))
+	st.atStart = #list == 0 or v == list[1]
+	st.atEnd = #list == 0 or v == list[#list]
+	st.prev:SetEnabled(not st.atStart)
+	st.next:SetEnabled(not st.atEnd)
+end
+
+local PREVIEW_ORDER = { "panel", "bg", "border", "text", "accent", "primary" }
+
+-- Paints the preview swatches from a look's own definition.
+local function paintPreview(key)
+	local colors = UI.LookColors(key)
+	ui.preview.colors = colors
+	for i, name in ipairs(PREVIEW_ORDER) do
+		UI.Fill(ui.preview.swatches[i], colors[name])
+	end
+	UI.Fill(ui.preview.backdrop, colors.border)
+end
+
+local function paintAppearance(s)
 	ui.font:SetText(Settings.FontInfo(s.font).label)
 	ui.font.selectedValue = s.font
 	ui.file:SetText(s.customFont or "")
-	ui.text:Set(s.textScale)
-	ui.text.value:SetText(percent(s.textScale))
-	ui.heading:Set(s.headingScale)
-	ui.heading.value:SetText(percent(s.headingScale))
-	ui.window:Set(s.windowScale)
-	ui.window.value:SetText(percent(s.windowScale))
+	for _, k in ipairs({ "text", "heading", "window" }) do
+		local v = s[k .. "Scale"]
+		ui[k]:Set(v)
+		ui[k].value:SetText(percent(v))
+	end
 	ui.opacity:Set(Settings.Opacity())
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
-	setToggle(ui.toggles.shiftMove, s.shiftToMove)
-	setToggle(ui.toggles.share, s.shareRecipes ~= false)
-	setToggle(ui.toggles.shareHistory, s.shareHistory ~= false)
-	setToggle(ui.toggles.requestSound, s.requestSound ~= false)
-	setToggle(ui.toggles.reduceMotion, s.reduceMotion)
-	ui.buttons.look:SetText("Look: " .. Settings.LookLabel(s.look))
-	ui.buttons.lootQuality:SetText(
-		"Record drops: " .. GL.Loot.QualityLabel(GL.Loot.MinQuality())
-	)
-
-	local launcher = GL.db.launcher
-	setToggle(ui.toggles.shown, not launcher.hidden)
-	setToggle(ui.toggles.minimap, not launcher.minimapHidden)
-	setToggle(ui.toggles.locked, launcher.locked)
-	setToggle(ui.toggles.perms, GL.Permissions.Enabled())
-	ui.buttons.rank:SetText(
-		"Officers: " .. GL.Polls.RankName(GL.Roster.OfficerRank()) .. "+"
-	)
-	for _, r in ipairs(GL.Schedule.REMINDERS) do
-		UI.SetButtonActive(
-			ui.toggles["rem" .. r.key],
-			GL.Schedule.ReminderEnabled(r.key)
-		)
-	end
-	local at = GL.Attendance.Settings()
-	setToggle(ui.toggles.auto, at.auto)
-	ui.buttons.window:SetText(windowLabel(at.window))
-	local roles = GL.Roles.Settings()
-	ui.buttons.size:SetText("Group of " .. roles.size)
-	ui.buttons.active:SetText("Active in " .. roles.activeDays .. " days")
-	ui.buttons.level:SetText(
-		roles.minLevel > 0 and ("Level " .. roles.minLevel .. "+")
-			or "Any level"
-	)
-	setToggle(ui.toggles.alts, roles.includeAlts)
-	setToggle(ui.toggles.skipAway, roles.skipAway)
-	local rv = GL.Review.Rules()
-	ui.buttons.rvFrom:SetText(
-		"Promote from " .. GL.Polls.RankName(rv.promoteFrom)
-	)
-	ui.buttons.rvActive:SetText("Active in " .. rv.activeDays .. " days")
-	ui.buttons.rvLevel:SetText("Level " .. rv.minLevel .. "+")
-	ui.buttons.rvPct:SetText("Attend " .. rv.minPct .. "%+")
-	ui.buttons.rvTenure:SetText("In guild " .. rv.minTenure .. "d+")
-	ui.buttons.rvWindow:SetText(
-		rv.window == 0 and "All raids" or ("Last " .. rv.window .. " raids")
-	)
-	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
-	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
-	-- a button that steps through values ends in an arrow, so it reads as
-	-- something to click and not as a label
-	for _, key in ipairs(CHOOSERS) do
-		ui.buttons[key]:SetText(ui.buttons[key]:GetText() .. " >")
-	end
+	ui.look:SetText(Settings.LookLabel(s.look))
+	ui.look.selectedValue = s.look
+	paintPreview(s.look)
 	UI.PaintConfirmButton(
 		ui.buttons.reset,
 		confirm:Pending("reset"),
-		"Reset appearance",
-		"Click again to reset"
+		"Reset",
+		"Click again"
 	)
+end
+
+local function paint()
+	paintAppearance(Settings.Get())
+	for key, def in pairs(toggleDefs) do
+		setToggle(ui.toggles[key], def.get())
+	end
+	for key, def in pairs(stepDefs) do
+		paintStepper(key, def)
+	end
 	ui.message:SetText(SettingsView.message or "")
 end
 
@@ -138,13 +114,13 @@ function SettingsView.Refresh()
 end
 
 ------------------------------------------------------------------------
--- Building
+-- Rows
 ------------------------------------------------------------------------
 
 local y
-local host -- the scrolling body that holds the controls
-local rowDefs = {}
-
+local host -- the scrolling body that holds the section panes
+local pane -- the section being built
+local scroll
 local sections = {}
 
 function SettingsView.Sections()
@@ -155,121 +131,145 @@ function SettingsView.GetUI()
 	return ui
 end
 
--- A section: a rule above (after the first), its title and one line on what
--- it covers.
+-- Every control: { section, key, kind, label, desc }.
+function SettingsView.Controls()
+	return controls
+end
+
+local function muted(parent)
+	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	UI.SetColor(fs, T.textMuted)
+	return fs
+end
+
+-- A section is its own pane; only the chosen one shows. Its title and one
+-- line on what it covers come first.
 local function heading(text, desc)
-	if #sections > 0 then
-		y = y - 6
-		UI.Divider(host, 16, y, INNER)
-		y = y - 8
+	if pane then
+		pane.height = -y + 16
 	end
+	pane = CreateFrame("Frame", nil, host)
+	pane:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+	pane:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+	ui.panes[#ui.panes + 1] = pane
 	sections[#sections + 1] = { title = text, desc = desc }
-	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	y = -10
+	local fs = pane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	fs:SetPoint("TOPLEFT", 16, y)
 	fs:SetText(text)
 	y = y - 18
-	local d = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	local d = muted(pane)
 	d:SetPoint("TOPLEFT", 16, y)
 	d:SetWidth(INNER)
 	d:SetJustifyH("LEFT")
 	d:SetText(desc)
-	UI.SetColor(d, T.textMuted)
-	y = y - 20
+	y = y - 28
 end
 
--- A row of buttons: { key, text, width, onClick, toggle }. Toggles show
--- on or off with the active edge.
-local function buttons(list)
-	local def = { y = y, buttons = {}, widths = {} }
-	for _, b in ipairs(list) do
-		local width = b.width + (b.toggle and 34 or 0)
-		local btn = UI.MakeButton(host, width, b.onClick, UI.BTN_H)
-		btn.baseText = b.text
-		btn:SetText(b.text or "")
-		local tip = b.tip
-			or (b.toggle and "Click to turn this on or off.")
-			or "Click to step through the choices."
-		btn:HookScript("OnEnter", function(self)
-			UI.ShowTooltip(self, "ANCHOR_TOP", { { tip, nil, true } })
-		end)
-		btn:HookScript("OnLeave", UI.HideTooltip)
-		ui[b.toggle and "toggles" or "buttons"][b.key] = btn
-		def.buttons[#def.buttons + 1] = btn
-		def.widths[#def.widths + 1] = width
+-- Lines a description needs at the body width.
+local function linesFor(text)
+	return math.max(1, math.ceil(#text / 62))
+end
+
+-- One control: its name on the left, the control on the right (made by
+-- place(pane, y)), and a line under them on what it does. Returns the
+-- description text object so a stepper can add its range to it.
+local function row(key, kind, label, desc, place)
+	controls[#controls + 1] = {
+		section = #sections,
+		key = key,
+		kind = kind,
+		label = label,
+		desc = desc,
+	}
+	local name = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	name:SetPoint("TOPLEFT", 16, y - 7)
+	name:SetText(label)
+	place(pane, y)
+	local d = muted(pane)
+	d:SetPoint("TOPLEFT", 16, y - 28)
+	d:SetWidth(INNER)
+	d:SetJustifyH("LEFT")
+	d:SetText(desc)
+	local room = kind == "stepper" and " From 000 to 000." or ""
+	y = y - 28 - linesFor(desc .. room) * 12 - 12
+	return d
+end
+
+-- An On/Off button for a setting; get() reads it, set(on) writes it.
+local function toggle(key, label, desc, get, set)
+	toggleDefs[key] = { get = get }
+	row(key, "toggle", label, desc, function(p, top)
+		local b = UI.MakeButton(p, 60, function()
+			set(not get())
+			paint()
+		end, UI.BTN_H)
+		b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+		ui.toggles[key] = b
+	end)
+end
+
+-- A button for an action (not a setting).
+local function action(key, label, desc, text, onClick)
+	row(key, "action", label, desc, function(p, top)
+		local b = UI.MakeButton(p, 110, onClick, UI.BTN_H)
+		b:SetText(text)
+		b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+		ui.buttons[key] = b
+	end)
+end
+
+-- Moves a stepper one choice in direction dir; it stops at either end.
+function SettingsView.Step(key, dir)
+	local def = stepDefs[key]
+	if not def then
+		return false
 	end
-	rowDefs[#rowDefs + 1] = def
-	y = y - ROW
-end
-
--- Places every button row so it fits the body width (UI.FitWidths).
-local function layoutRows(width)
-	for _, def in ipairs(rowDefs) do
-		local widths = UI.FitWidths(def.widths, width - 32, 4, 56)
-		local x = 16
-		for i, btn in ipairs(def.buttons) do
-			btn:SetWidth(widths[i])
-			btn:ClearAllPoints()
-			btn:SetPoint("TOPLEFT", host, "TOPLEFT", x, def.y)
-			x = x + widths[i] + 4
-		end
+	local list = def.choices()
+	local v = #list > 0 and GL.Util.stepIn(list, def.get(), dir) or nil
+	if v == nil or v == def.get() then
+		return false
 	end
-end
-SettingsView.LayoutRows = layoutRows
-
--- Each button row's total width after layout (the tests check they fit).
-function SettingsView.RowWidths()
-	local out = {}
-	for _, def in ipairs(rowDefs) do
-		local sum = 4 * (#def.buttons - 1)
-		for _, b in ipairs(def.buttons) do
-			sum = sum + b:GetWidth()
-		end
-		out[#out + 1] = sum
-	end
-	return out
+	def.set(v)
+	paint()
+	return true
 end
 
-local function sliderRow(label, key, scaleKey)
-	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	fs:SetPoint("TOPLEFT", 16, y - 4)
-	fs:SetText(label)
-	UI.SetColor(fs, T.textMuted)
-	local s = UI.MakeSlider(
-		host,
-		170,
-		Settings.MIN_SCALE,
-		Settings.MAX_SCALE,
-		Settings.STEP,
-		function(value)
-			Settings.SetScale(scaleKey, value)
-		end
-	)
-	s:SetPoint("TOPLEFT", 130, y - 4)
-	s.value = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
-	ui[key] = s
-	y = y - ROW
+-- `< value >`: the value with its unit between two arrows. def: choices(),
+-- get(), set(v), fmt(v); unordered lists show no "from .. to" range.
+local function stepper(key, label, desc, def)
+	def.desc = desc
+	stepDefs[key] = def
+	local d = row(key, "stepper", label, desc, function(p, top)
+		local st = {}
+		st.next = UI.MakeButton(p, 24, function()
+			SettingsView.Step(key, 1)
+		end, UI.BTN_H)
+		st.next:SetText(">")
+		st.next:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+		st.value = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		st.value:SetWidth(112)
+		st.value:SetJustifyH("CENTER")
+		st.value:SetPoint("RIGHT", st.next, "LEFT", -4, 0)
+		st.prev = UI.MakeButton(p, 24, function()
+			SettingsView.Step(key, -1)
+		end, UI.BTN_H)
+		st.prev:SetText("<")
+		st.prev:SetPoint("RIGHT", st.value, "LEFT", -4, 0)
+		ui.steppers[key] = st
+	end)
+	ui.steppers[key].hint = d
 end
 
--- Window opacity: 15% to 100%.
-local function opacityRow()
-	local fs = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	fs:SetPoint("TOPLEFT", 16, y - 4)
-	fs:SetText("Window opacity")
-	UI.SetColor(fs, T.textMuted)
-	local s = UI.MakeSlider(
-		host,
-		170,
-		Settings.MIN_OPACITY,
-		1,
-		0.05,
-		Settings.SetOpacity
-	)
-	s:SetPoint("TOPLEFT", 130, y - 4)
-	s.value = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
-	ui.opacity = s
-	y = y - ROW
+-- A slider with its value beside it.
+local function slider(key, label, desc, min, max, onChange)
+	row(key, "slider", label, desc, function(p, top)
+		local s = UI.MakeSlider(p, 150, min, max, Settings.STEP, onChange)
+		s:SetPoint("TOPRIGHT", p, "TOPRIGHT", -60, top - 3)
+		s.value = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
+		ui[key] = s
+	end)
 end
 
 local function fontItems()
@@ -280,10 +280,35 @@ local function fontItems()
 	return items
 end
 
+local function lookItems()
+	local items = {}
+	for i, l in ipairs(Settings.LOOKS) do
+		items[i] = { text = l.label, value = l.key }
+	end
+	return items
+end
+
 function SettingsView.PickFont(key)
 	local ok, err = Settings.SetFont(key)
 	SettingsView.message = ok and "" or err
 	paint()
+end
+
+function SettingsView.PickLook(key)
+	Settings.SetLook(key)
+	SettingsView.message =
+		"Reload the UI to apply the new look to windows that are open."
+	paint()
+end
+
+-- Reloads the interface so every window picks up the look. Not in combat.
+function SettingsView.ReloadNow()
+	if InCombatLockdown() then
+		SettingsView.message = "Reload after combat ends."
+		paint()
+		return
+	end
+	ReloadUI()
 end
 
 -- Loads the font file named in the box from GuildLedger\\Fonts.
@@ -302,108 +327,141 @@ function SettingsView.ResetAppearance()
 	paint()
 end
 
+------------------------------------------------------------------------
+-- Sections
+------------------------------------------------------------------------
+
+local function scaleSlider(key, label, desc, scaleKey)
+	slider(key, label, desc, Settings.MIN_SCALE, Settings.MAX_SCALE, function(v)
+		Settings.SetScale(scaleKey, v)
+	end)
+end
+
 local function buildText()
 	heading("Text and fonts", "Pick a font and how large text is.")
-	local label =
-		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	label:SetPoint("TOPLEFT", 16, y - 6)
-	label:SetText("Font")
-	UI.SetColor(label, T.textMuted)
-	ui.font = UI.MakeDropdown(host, 210, fontItems, function(item)
-		SettingsView.PickFont(item.value)
-	end)
-	ui.font:SetPoint("TOPLEFT", 130, y)
-	y = y - ROW
-	local fileLabel =
-		host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	fileLabel:SetPoint("TOPLEFT", 16, y - 6)
-	fileLabel:SetText("Your font file")
-	UI.SetColor(fileLabel, T.textMuted)
-	ui.file = UI.MakeEditBox(host, 140)
-	ui.file:SetMaxLetters(60)
-	ui.file:SetPoint("TOPLEFT", 130, y)
-	ui.file:SetScript("OnEnterPressed", function()
-		SettingsView.LoadFile()
-	end)
-	local load = UI.MakeButton(host, 64, SettingsView.LoadFile, UI.BTN_H)
-	load:SetText("Load")
-	load:SetPoint("LEFT", ui.file, "RIGHT", 6, 0)
-	y = y - ROW
-	sliderRow("Text size", "text", "textScale")
-	sliderRow("Heading size", "heading", "headingScale")
+	row(
+		"font",
+		"dropdown",
+		"Font",
+		"The typeface used for all GuildLedger text.",
+		function(p, top)
+			ui.font = UI.MakeDropdown(p, 190, fontItems, function(item)
+				SettingsView.PickFont(item.value)
+			end)
+			ui.font:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+		end
+	)
+	row(
+		"file",
+		"text",
+		"Your font file",
+		"A font file you put in GuildLedger\\Fonts. Type its name, then Load.",
+		function(p, top)
+			local load = UI.MakeButton(p, 56, SettingsView.LoadFile, UI.BTN_H)
+			load:SetText("Load")
+			load:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+			ui.file = UI.MakeEditBox(p, 126)
+			ui.file:SetMaxLetters(60)
+			ui.file:SetPoint("RIGHT", load, "LEFT", -6, 0)
+			ui.file:SetScript("OnEnterPressed", SettingsView.LoadFile)
+		end
+	)
+	scaleSlider(
+		"text",
+		"Text size",
+		"How large text is in every window, from 80% to 130%.",
+		"textScale"
+	)
+	scaleSlider(
+		"heading",
+		"Heading size",
+		"How large titles and headings are, from 80% to 130%.",
+		"headingScale"
+	)
 end
 
 local function buildWindows()
-	heading(
-		L["Windows"],
-		L["How windows look and move. A new look needs a UI reload."]
+	heading("Windows", "How windows look and move.")
+	scaleSlider(
+		"window",
+		"Window size",
+		"Scales every GuildLedger window, from 80% to 130%.",
+		"windowScale"
 	)
-	sliderRow("Window size", "window", "windowScale")
-	opacityRow()
-	buttons({
-		{
-			key = "shiftMove",
-			text = "Move windows with Shift",
-			width = 190,
-			toggle = true,
-			onClick = function()
-				Settings.SetShiftToMove(not Settings.Get().shiftToMove)
-			end,
-		},
-	})
-	buttons({
-		{
-			key = "reduceMotion",
-			text = "Reduce motion",
-			width = 120,
-			toggle = true,
-			onClick = function()
-				Settings.SetReduceMotion(not Settings.Get().reduceMotion)
-			end,
-		},
-		{
-			key = "look",
-			width = 190,
-			onClick = function()
-				Settings.CycleLook()
-				SettingsView.message =
-					L["Reload the UI to give every window the new look."]
-				paint()
-			end,
-		},
-	})
-	local note = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	note:SetPoint("TOPLEFT", 16, y + 2)
-	note:SetWidth(INNER)
-	note:SetJustifyH("LEFT")
-	note:SetText("Takes effect after /reload.")
-	UI.SetColor(note, T.textHint)
-	ui.lookNote = note
-	y = y - 18
-	buttons({
-		{
-			key = "reload",
-			text = "Reload now",
-			width = 120,
-			tip = "Reloads the interface so a new look reaches every window.",
-			onClick = function()
-				if InCombatLockdown() then
-					SettingsView.message = "Reload after combat ends."
-					paint()
-					return
-				end
-				ReloadUI()
-			end,
-		},
-		{
-			key = "reset",
-			text = "Reset appearance",
-			width = 150,
-			onClick = function()
-				SettingsView.ResetAppearance()
-			end,
-		},
-	})
+	slider(
+		"opacity",
+		"Window opacity",
+		"How see-through windows are, from "
+			.. percent(Settings.MIN_OPACITY)
+			.. " to 100%.",
+		Settings.MIN_OPACITY,
+		1,
+		Settings.SetOpacity
+	)
+	toggle(
+		"shiftMove",
+		"Move with Shift",
+		"Windows only move while Shift is held, so a stray click never drags them.",
+		function()
+			return Settings.Get().shiftToMove
+		end,
+		Settings.SetShiftToMove
+	)
+	toggle(
+		"reduceMotion",
+		"Reduce motion",
+		"Turns off fades and glows.",
+		function()
+			return Settings.Get().reduceMotion
+		end,
+		Settings.SetReduceMotion
+	)
+	row(
+		"look",
+		"dropdown",
+		"Look",
+		"The colours and frame art of every window.",
+		function(p, top)
+			ui.look = UI.MakeDropdown(p, 160, lookItems, function(item)
+				SettingsView.PickLook(item.value)
+			end)
+			ui.look:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+		end
+	)
+	row(
+		"lookPreview",
+		"preview",
+		"Preview",
+		"Panel, button, border, text and accent colours of the chosen look.",
+		function(p, top)
+			local box = CreateFrame("Frame", nil, p)
+			box:SetSize(158, 24)
+			box:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+			local back = box:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints(box)
+			ui.preview = { swatches = {}, backdrop = back }
+			for i = 1, #PREVIEW_ORDER do
+				local t = box:CreateTexture(nil, "ARTWORK")
+				t:SetSize(22, 20)
+				t:SetPoint("LEFT", box, "LEFT", 2 + (i - 1) * 26, 0)
+				ui.preview.swatches[i] = t
+			end
+		end
+	)
+	action(
+		"reloadNow",
+		"Apply to open windows",
+		"Reload the UI so open windows use the new look. Not possible in combat.",
+		"Reload now",
+		SettingsView.ReloadNow
+	)
+	action(
+		"reset",
+		"Reset appearance",
+		"Puts fonts, sizes, opacity and look back to their defaults. Asks twice.",
+		"Reset",
+		SettingsView.ResetAppearance
+	)
 end
 
 local function buildFloating()
@@ -411,85 +469,90 @@ local function buildFloating()
 		"Floating button",
 		"The buttons that open GuildLedger: floating and minimap."
 	)
-	buttons({
-		{
-			key = "shown",
-			text = "Shown",
-			width = 100,
-			toggle = true,
-			onClick = function()
-				GL.Launcher.ToggleHidden()
-				paint()
-			end,
-		},
-		{
-			key = "minimap",
-			text = "Minimap",
-			width = 100,
-			toggle = true,
-			onClick = function()
-				GL.Launcher.ToggleMinimap()
-				paint()
-			end,
-		},
-		{
-			key = "locked",
-			text = "Locked",
-			width = 100,
-			toggle = true,
-			onClick = function()
-				GL.Launcher.SetLocked(not GL.db.launcher.locked)
-				paint()
-			end,
-		},
-		{
-			key = "resetPos",
-			text = "Reset position",
-			width = 120,
-			onClick = GL.Launcher.ResetPosition,
-		},
-	})
+	toggle(
+		"shown",
+		"Floating button",
+		"Show a button on the screen that opens GuildLedger.",
+		function()
+			return not GL.db.launcher.hidden
+		end,
+		function()
+			GL.Launcher.ToggleHidden()
+		end
+	)
+	toggle(
+		"minimap",
+		"Minimap button",
+		"Show a button on the minimap. Drag it around the minimap edge.",
+		function()
+			return not GL.db.launcher.minimapHidden
+		end,
+		function()
+			GL.Launcher.ToggleMinimap()
+		end
+	)
+	toggle(
+		"locked",
+		"Lock floating button",
+		"Stops the floating button being dragged by accident.",
+		function()
+			return GL.db.launcher.locked
+		end,
+		GL.Launcher.SetLocked
+	)
+	action(
+		"resetPos",
+		"Button position",
+		"Puts the floating button back where it started.",
+		"Reset",
+		GL.Launcher.ResetPosition
+	)
 end
 
 local function buildPermissions()
 	heading("Who sees what", "Limit tabs and tools by guild rank.")
-	buttons({
+	toggle(
+		"perms",
+		"Hide by rank",
+		"Hides officer tabs and tools from members below the officer rank.",
+		GL.Permissions.Enabled,
+		function(on)
+			GL.Permissions.SetEnabled(on)
+			GL.Window.Refresh()
+		end
+	)
+	stepper(
+		"rank",
+		"Officer rank",
+		"Members at this rank or higher count as officers.",
 		{
-			key = "perms",
-			text = "Hide by rank",
-			width = 120,
-			toggle = true,
-			onClick = function()
-				GL.Permissions.SetEnabled(not GL.Permissions.Enabled())
-				GL.Window.Refresh()
-				paint()
+			choices = GL.Polls.Ranks,
+			get = function()
+				return GL.Roster.OfficerRank()
 			end,
-		},
-		{
-			key = "rank",
-			width = 200,
-			onClick = function()
-				GL.Polls.CycleOfficerRank()
+			set = function(v)
+				GL.Polls.SetOfficerRank(v)
 				GL.Window.Refresh()
 			end,
-		},
-	})
+			fmt = function(v)
+				return GL.Polls.RankName(v) .. " and up"
+			end,
+			unordered = true,
+		}
+	)
 end
 
 local function buildCrafting()
 	heading("Crafting", "Which recipes you share with the guild.")
-	buttons({
-		{
-			key = "share",
-			text = "Share my recipes",
-			width = 170,
-			toggle = true,
-			tip = "Your professions and recipes are sent to guild members who run GuildLedger.",
-			onClick = function()
-				Settings.SetShareRecipes(Settings.Get().shareRecipes == false)
-			end,
-		},
-	})
+	toggle(
+		"share",
+		"Share my recipes",
+		"Your professions and recipes are sent to guild members who run GuildLedger.",
+		function()
+			return Settings.Get().shareRecipes ~= false
+		end,
+		Settings.SetShareRecipes
+	)
 end
 
 local function buildHistory()
@@ -497,112 +560,190 @@ local function buildHistory()
 		"Guild history",
 		"Trends and the join, leave and rank log, shared between members."
 	)
-	buttons({
-		{
-			key = "shareHistory",
-			text = "Share guild history",
-			width = 170,
-			toggle = true,
-			tip = "Daily guild counts and joins, leaves and rank changes go to guild members "
-				.. "who run GuildLedger, so newcomers get the history too. Notes are never "
-				.. "shared. You still receive history when this is off.",
-			onClick = function()
-				Settings.SetShareHistory(Settings.Get().shareHistory == false)
-			end,
-		},
-	})
+	toggle(
+		"shareHistory",
+		"Share guild history",
+		"Daily guild counts and joins, leaves and rank changes go to guild members "
+			.. "who run GuildLedger, so newcomers get the history too. Notes are "
+			.. "never shared. You still receive history when this is off.",
+		function()
+			return Settings.Get().shareHistory ~= false
+		end,
+		Settings.SetShareHistory
+	)
 end
 
 local function buildLoot()
-	heading(
-		"Loot and bank alerts",
-		"What the Loot tab records and when to beep."
+	heading("Loot and bank", "What the Loot tab records and when to beep.")
+	toggle(
+		"requestSound",
+		"Bank request sound",
+		"A sound when a request needs an officer, and when yours is decided.",
+		function()
+			return Settings.Get().requestSound ~= false
+		end,
+		Settings.SetRequestSound
 	)
-	buttons({
+	stepper(
+		"lootQuality",
+		"Record drops",
+		"Guild members' drops at or above this quality are kept for 90 days.",
 		{
-			key = "requestSound",
-			text = "Sound for bank requests",
-			width = 190,
-			toggle = true,
-			tip = "A sound when a request needs an officer, and when yours is decided.",
-			onClick = function()
-				Settings.SetRequestSound(Settings.Get().requestSound == false)
+			choices = function()
+				return { 2, 3, 4 }
 			end,
-		},
-	})
-	buttons({
-		{
-			key = "lootQuality",
-			width = 240,
-			tip = "Guild members' drops at or above this quality are kept for 90 days.",
-			onClick = function()
-				GL.Loot.CycleMinQuality()
-				paint()
-			end,
-		},
-	})
+			get = GL.Loot.MinQuality,
+			set = GL.Loot.SetMinQuality,
+			fmt = GL.Loot.QualityLabel,
+			unordered = true,
+		}
+	)
 end
 
 local function buildReminders()
-	heading(
-		"Schedule reminders",
-		"A chat reminder before events you signed up for."
-	)
-	local chips = {}
+	heading("Reminders", "A chat reminder before events you signed up for.")
 	for _, r in ipairs(GL.Schedule.REMINDERS) do
-		chips[#chips + 1] = {
-			key = "rem" .. r.key,
-			text = r.label .. " before",
-			width = 100,
-			toggle = true,
-			onClick = function()
-				GL.Schedule.ToggleReminder(r.key)
+		toggle(
+			"rem" .. r.key,
+			r.label .. " before",
+			"Remind you in chat "
+				.. r.label
+				.. " before a signed-up event starts.",
+			function()
+				return GL.Schedule.ReminderEnabled(r.key)
 			end,
-		}
+			function()
+				GL.Schedule.ToggleReminder(r.key)
+			end
+		)
 	end
-	buttons(chips)
+end
+
+local function raids(n)
+	return n == 0 and "All raids" or ("Last " .. n .. " raids")
+end
+
+local function days(n)
+	return n .. " days"
+end
+
+local function levelText(n)
+	return n > 0 and (n .. "+") or "Any level"
 end
 
 local function buildAttendance()
 	heading("Raid attendance", "How raids are recorded.")
-	buttons({
+	toggle(
+		"auto",
+		"Record automatically",
+		"Records your group ten minutes after a scheduled event starts.",
+		function()
+			return GL.Attendance.Settings().auto
+		end,
+		GL.Attendance.SetAuto
+	)
+	stepper(
+		"window",
+		"Raids counted",
+		"How many recent raids the attendance percentages cover.",
 		{
-			key = "auto",
-			text = "Record automatically",
-			width = 170,
-			toggle = true,
-			onClick = GL.Attendance.ToggleAuto,
-		},
-		{
-			key = "window",
-			width = 150,
-			onClick = GL.Attendance.CycleWindow,
-		},
+			choices = function()
+				return GL.Attendance.WINDOWS
+			end,
+			get = function()
+				return GL.Attendance.Settings().window
+			end,
+			set = GL.Attendance.SetWindow,
+			fmt = raids,
+			unordered = true,
+		}
+	)
+end
+
+-- A Roles setting stepped through its list.
+local function roleStepper(key, name, label, desc, list, set, fmt)
+	stepper(key, label, desc, {
+		choices = function()
+			return list
+		end,
+		get = function()
+			return GL.Roles.Settings()[name]
+		end,
+		set = set,
+		fmt = fmt,
 	})
 end
 
 local function buildRoleFit()
 	heading("Role fit", "How the Role fit tab judges a group.")
-	buttons({
-		{ key = "size", width = 120, onClick = GL.Roles.CycleSize },
-		{ key = "active", width = 150, onClick = GL.Roles.CycleActive },
-	})
-	buttons({
-		{ key = "level", width = 120, onClick = GL.Roles.CycleLevel },
-		{
-			key = "alts",
-			text = "Count alts",
-			width = 120,
-			toggle = true,
-			onClick = GL.Roles.ToggleAlts,
-		},
-		{
-			key = "skipAway",
-			text = "Skip away members",
-			width = 150,
-			toggle = true,
-			onClick = GL.Roles.ToggleSkipAway,
-		},
+	roleStepper(
+		"size",
+		"size",
+		"Group size",
+		"The group size the Role fit tab plans for.",
+		GL.Roles.SIZES,
+		GL.Roles.SetSize,
+		function(n)
+			return n .. " players"
+		end
+	)
+	roleStepper(
+		"active",
+		"activeDays",
+		"Active within",
+		"Members seen this recently count as active.",
+		GL.Roles.ACTIVE_STEPS,
+		GL.Roles.SetActive,
+		days
+	)
+	roleStepper(
+		"level",
+		"minLevel",
+		"Lowest level",
+		"Members below this level are left out.",
+		GL.Roles.LEVEL_STEPS,
+		GL.Roles.SetLevel,
+		levelText
+	)
+	toggle(
+		"alts",
+		"Count alts",
+		"Count alts as well as mains in the totals.",
+		function()
+			return GL.Roles.Settings().includeAlts
+		end,
+		function()
+			GL.Roles.ToggleAlts()
+		end
+	)
+	toggle(
+		"skipAway",
+		"Skip away members",
+		"Leave out members who are marked as away.",
+		function()
+			return GL.Roles.Settings().skipAway
+		end,
+		function()
+			GL.Roles.ToggleSkipAway()
+		end
+	)
+end
+
+-- A Review rule stepped through Review.STEPS.
+local function ruleStepper(key, label, desc, fmt)
+	local id = "rv" .. key:sub(1, 1):upper() .. key:sub(2)
+	stepper(id, label, desc, {
+		choices = function()
+			return GL.Review.STEPS[key]
+		end,
+		get = function()
+			return GL.Review.Rules()[key]
+		end,
+		set = function(v)
+			GL.Review.SetRule(key, v)
+		end,
+		fmt = fmt,
+		unordered = key == "window",
 	})
 end
 
@@ -611,98 +752,139 @@ local function buildReview()
 		"Review rules",
 		"When the Member review tab suggests promotions or removals."
 	)
-	buttons({
+	stepper(
+		"rvFrom",
+		"Promote from",
+		"Members at this rank or lower are considered for promotion.",
 		{
-			key = "rvFrom",
-			width = 180,
-			onClick = GL.Review.CyclePromoteFrom,
-		},
-		{
-			key = "rvActive",
-			width = 150,
-			onClick = function()
-				GL.Review.Cycle("activeDays")
+			choices = GL.Polls.Ranks,
+			get = function()
+				return GL.Review.Rules().promoteFrom
 			end,
-		},
-	})
-	buttons({
-		{
-			key = "rvLevel",
-			width = 100,
-			onClick = function()
-				GL.Review.Cycle("minLevel")
-			end,
-		},
-		{
-			key = "rvPct",
-			width = 120,
-			onClick = function()
-				GL.Review.Cycle("minPct")
-			end,
-		},
-		{
-			key = "rvTenure",
-			width = 110,
-			onClick = function()
-				GL.Review.Cycle("minTenure")
-			end,
-		},
-	})
-	buttons({
-		{
-			key = "rvWindow",
-			width = 100,
-			onClick = function()
-				GL.Review.Cycle("window")
-			end,
-		},
-		{
-			key = "rvInactive",
-			width = 120,
-			onClick = function()
-				GL.Review.Cycle("inactiveDays")
-			end,
-		},
-		{
-			key = "rvLow",
-			width = 110,
-			onClick = function()
-				GL.Review.Cycle("lowPct")
-			end,
-		},
-	})
-	buttons({
-		{
-			key = "rvReset",
-			text = "Reset review rules",
-			width = 160,
-			onClick = GL.Review.ResetRules,
-		},
-		{
-			key = "rvClear",
-			text = "Show dismissed",
-			width = 130,
-			onClick = GL.Review.ClearDismissed,
-		},
-	})
+			set = GL.Review.SetPromoteFrom,
+			fmt = GL.Polls.RankName,
+			unordered = true,
+		}
+	)
+	ruleStepper(
+		"activeDays",
+		"Active within",
+		"Candidates must have been seen this recently.",
+		days
+	)
+	ruleStepper(
+		"minLevel",
+		"Lowest level",
+		"Candidates must be at least this level.",
+		levelText
+	)
+	ruleStepper(
+		"minPct",
+		"Attendance needed",
+		"The attendance a candidate must have.",
+		function(n)
+			return n .. "%"
+		end
+	)
+	ruleStepper(
+		"minTenure",
+		"Time in guild",
+		"How long a candidate must have been a member.",
+		days
+	)
+	ruleStepper(
+		"window",
+		"Raids counted",
+		"How many recent raids attendance is measured over.",
+		raids
+	)
+	ruleStepper(
+		"inactiveDays",
+		"Away for",
+		"Members away this long are flagged for a conversation.",
+		days
+	)
+	ruleStepper(
+		"lowPct",
+		"Low attendance",
+		"Members under this attendance are flagged.",
+		function(n)
+			return "under " .. n .. "%"
+		end
+	)
+	action(
+		"rvReset",
+		"Reset review rules",
+		"Puts every review rule back to its default.",
+		"Reset",
+		GL.Review.ResetRules
+	)
+	action(
+		"rvClear",
+		"Dismissed members",
+		"Brings back members you dismissed from the Member review tab.",
+		"Show again",
+		GL.Review.ClearDismissed
+	)
 end
+
+------------------------------------------------------------------------
+-- Navigation
+------------------------------------------------------------------------
+
+local current = 1
 
 local function buildHelp()
 	heading(
 		"Troubleshooting",
 		"Something not working? Copy a report to share when you ask for help."
 	)
-	buttons({
-		{
-			key = "report",
-			text = "Troubleshooting report",
-			width = 180,
-			tip = "Opens a copyable report with no character, guild or member names.",
-			onClick = function()
-				GL.Report.Open()
-			end,
-		},
-	})
+	action(
+		"report",
+		"Troubleshooting report",
+		"Opens a copyable report with no character, guild or member names.",
+		"Open report",
+		function()
+			GL.Report.Open()
+		end
+	)
+end
+
+function SettingsView.CurrentSection()
+	return current
+end
+
+-- Shows one section (clamped to the sections there are) from the top.
+function SettingsView.ShowSection(i)
+	current = math.max(1, math.min(#ui.panes, i or 1))
+	for n, p in ipairs(ui.panes) do
+		if n == current then
+			p:Show()
+		else
+			p:Hide()
+		end
+		UI.SetButtonActive(ui.nav[n], n == current)
+	end
+	local p = ui.panes[current]
+	p:SetHeight(p.height)
+	scroll:SetContentHeight(p.height)
+	scroll:SetOffset(0)
+end
+
+local function buildNav()
+	for i, sec in ipairs(sections) do
+		local b = UI.MakeButton(frame, NAV_W - 20, function()
+			SettingsView.ShowSection(i)
+		end, 26)
+		b:SetText(sec.title)
+		b:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -(44 + (i - 1) * 30))
+		ui.nav[i] = b
+	end
+	local rule = frame:CreateTexture(nil, "ARTWORK")
+	rule:SetWidth(1)
+	rule:SetPoint("TOPLEFT", frame, "TOPLEFT", NAV_W - 4, -44)
+	rule:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", NAV_W - 4, 44)
+	UI.Fill(rule, UI.COLORS.border)
 end
 
 local function subscribeAll()
@@ -720,16 +902,16 @@ end
 
 local function build()
 	frame = UI.MakePanel("GuildLedgerSettings", WIDTH, HEIGHT, {
-		minW = 380,
+		minW = WIDTH,
 		minH = 420,
 		maxH = 900,
 	})
 	UI.PanelTitle(frame, "Settings")
-	local scroll
-	scroll, host = UI.MakeScrollBody(frame, 44, 44)
-	rowDefs = {}
-	sections = {}
-	y = 0
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetPoint("TOPLEFT", frame, "TOPLEFT", NAV_W, 0)
+	holder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+	scroll, host = UI.MakeScrollBody(holder, 44, 44)
+	pane, sections, y = nil, {}, 0
 
 	buildText()
 	buildWindows()
@@ -743,14 +925,12 @@ local function build()
 	buildRoleFit()
 	buildReview()
 	buildHelp()
+	pane.height = -y + 16
 
-	scroll:SetContentHeight(-y + 16)
-	scroll.onResize = layoutRows
-	layoutRows(WIDTH - 12)
-
+	buildNav()
 	ui.message =
 		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.message:SetPoint("BOTTOMLEFT", 16, 16)
+	ui.message:SetPoint("BOTTOMLEFT", NAV_W + 16, 16)
 	ui.message:SetWidth(INNER)
 	ui.message:SetJustifyH("LEFT")
 	UI.SetColor(ui.message, T.warning)
@@ -766,6 +946,7 @@ function SettingsView.Open()
 	SettingsView.message = ""
 	confirm:Reset()
 	UI.OpenSidecar(frame)
+	SettingsView.ShowSection(current)
 	paint()
 end
 

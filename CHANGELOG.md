@@ -16,7 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Click-again confirmations are now explicit: while one is pending the button turns red and says so ("Confirm: <rank>" for promote and demote, "Click again to remove/reset/delete"), and it goes back to normal by itself when the 5 seconds run out, along with its prompt message.
 - Roster tab header: Export now sits next to Refresh at the top right, with a freshness label beside them ("Updated just now", "Updated 5 min ago", "Updated 3 h ago", "Updated 2 d ago", or "Not scanned yet") that keeps counting while the tab is open. Search stays top left and the filters stay on the second row. Unverified in game.
-- Settings buttons that step through values on each click (Look, Group of, Active in, Officers and the rest) now end in an arrow, so they read as buttons and not as labels.
 - Messages no longer tell you to type `/reload`; they say to reload the UI. Refusals for polls and the prospect list now name the rank you need ("Only Officer and above can create polls. Ask an officer.").
 - Clearer tab names (#60): Raids is now Attendance (still right after Schedule in Events), Roles is Role fit and Review is Member review. The same names show in the rank permission list and settings text.
 - The header peer count is now a plain status label, not a button: "3 guildmates synced" / "1 guildmate synced" / "No guildmates online". Clicking it no longer opens the troubleshooting report; use the new "Troubleshooting report" button in Settings (or `/gl report`) (#63).
@@ -24,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Buttons now come in two heights: `UI.BTN_H` (24, primary) and `UI.BTN_H_SMALL` (20, list rows and Export). The left-menu tab buttons were 26 and are now 24 (#70).
 - The "Bank & gold" tab is now "Bank and gold", like the other tab labels (#70).
 - The window title is just "GuildLedger"; the version sits beside it, small and muted (#70).
+- Settings shows a colour preview of the chosen look and says in plain words ("reload the UI") that open windows need a reload to use it; the existing "Reload now" button now sits on its own "Apply to open windows" row (not in combat).
+- Settings has a section list on the left and shows one section at a time instead of one long scroll. Every setting has a name and a line saying what it does. Choices such as group size, active days, level and the review rules are now `<` value `>` steppers that show their unit and range and stop at either end instead of cycling; toggles read On or Off, with clearer names (Floating button, Minimap button, Lock floating button); the look is picked from a list.
 
 ## [0.34.0] - 2026-12-09
 

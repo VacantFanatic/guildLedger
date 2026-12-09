@@ -3,7 +3,7 @@ local ns, check, frames = ...
 
 local db = GuildLedgerDB
 
--- chooser buttons end in an arrow; nothing tells a player to type /reload
+-- steppers carry the < > arrows; nothing tells a player to type /reload
 ns.SettingsView.Open()
 local function find(prefix)
 	for _, f in ipairs(frames) do
@@ -14,16 +14,12 @@ local function find(prefix)
 	end
 end
 check(
-	(find("Look: ") or ""):find(" >$"),
-	"the look button shows a chooser arrow"
-)
-check(
-	(find("Group of ") or ""):find(" >$"),
-	"the group size button shows a chooser arrow"
+	ns.SettingsView.GetUI().steppers.size ~= nil,
+	"a value that steps through choices is a < > stepper, not a bare label"
 )
 check(
 	(find("Record automatically") or ""):find(" >$") == nil,
-	"toggles do not get the chooser arrow"
+	"toggles do not get a chooser arrow"
 )
 for _, f in ipairs(frames) do
 	local text = f.text and tostring(f.text)
@@ -32,7 +28,7 @@ for _, f in ipairs(frames) do
 		"no /reload in the panel text: " .. tostring(text)
 	)
 end
-ns.SettingsView.GetUI().buttons.look.scripts.OnClick()
+ns.SettingsView.PickLook("slate")
 check(
 	not ns.SettingsView.message:find("/reload", 1, true)
 		and ns.SettingsView.message:find("Reload the UI", 1, true),
