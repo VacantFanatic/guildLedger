@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The header peer pill now reads "3 peers" / "1 peer" / "No peers" instead of a long sentence, and is narrower. Its tooltip says it counts other online GuildLedger users and that clicking opens the troubleshooting report.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

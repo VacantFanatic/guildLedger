@@ -220,16 +220,17 @@ local function build()
 	end)
 	gear:SetScript("OnLeave", UI.HideTooltip)
 
-	-- who else has the addon; a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 170, function()
+	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
+	frame.pill = UI.MakeButton(frame, 80, function()
 		GL.Report.Open()
 	end, 22)
 	frame.pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -12)
 	frame.pill:SetScript("OnEnter", function(self)
-		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
-			{ "Other players running GuildLedger" },
-			{ "Click for the troubleshooting report." },
-		})
+		local lines = {}
+		for i, text in ipairs(GL.Craft.PeerTip()) do
+			lines[i] = { text }
+		end
+		UI.ShowTooltip(self, "ANCHOR_BOTTOM", lines)
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()
