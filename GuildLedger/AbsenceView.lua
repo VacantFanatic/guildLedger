@@ -43,8 +43,12 @@ local function paint()
 			row.range:SetText(e.from:sub(6) .. " to " .. e.to:sub(6))
 			row.note:SetText(e.note)
 			local asked = state.confirm:Pending(e)
-			row.button:SetText(asked and "Sure?" or "Remove")
-			UI.SetButtonStyle(row.button, asked and "danger" or nil)
+			UI.PaintConfirmButton(
+				row.button,
+				asked,
+				"Remove",
+				"Click again to remove"
+			)
 			row:Show()
 		else
 			row.entry = nil
@@ -90,7 +94,7 @@ end
 
 -- Two clicks, like the other deletes.
 function AbsenceView.Remove(entry)
-	if state.confirm:Ask(entry) then
+	if state.confirm:Ask(entry, paint) then
 		Absences.Remove(state.guid, entry)
 		return true
 	end

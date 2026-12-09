@@ -473,7 +473,12 @@ function SignupView.Delete()
 		return
 	end
 	local title = state.data.info.title or "this event"
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			paint()
+		end)
+	then
 		local method = state.removeMethod
 		local ok, err = Schedule.RemoveOpenEvent(method, state.data.event.ref)
 		if not ok then

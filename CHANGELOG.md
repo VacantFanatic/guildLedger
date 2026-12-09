@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Click-again confirmations are now explicit: while one is pending the button turns red and says so ("Confirm: <rank>" for promote and demote, "Click again to remove/reset/delete"), and it goes back to normal by itself when the 5 seconds run out, along with its prompt message.
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

@@ -8,7 +8,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 - `UI.MakePanel`: three-ring boundary (grey, dark, faint amber), top level, resize handle (sizes in `db.ui.sizes`, `/gl reset` clears). Main window opens 740 wide.
 - `UI.OpenSidecar`/`UI.DockBeside` dock on the side with room (`UI.SidecarSide`) and Raise the panel. The open row is highlighted: `UI.AddSelection`/`UI.RowSelect`, `MakeTable` `spec.isSelected`, repaint via `UI.OnSidecarChange`.
 - Lists: `UI.MakeTable` (Log, Schedule, Recruits, Polls, Craft), `UI.FitRows`/`ResizeList` (other lists) show as many rows as fit. `UI.Stripe` (alternate band), `UI.BoxAround` (border and fill). Use these, not inline textures.
-- Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.Label/PanelTitle/PanelMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
+- Helpers: `Util.lua`, `UI.ClassColor`, `UI.ShowTooltip`, `UI.MakeConfirm`, `UI.PaintConfirmButton`, `UI.Label/PanelTitle/PanelMessage/Divider/MakeStatRow`, `UI.FitWidths`, `UI.OpenTextWindow` (copyable text).
 - Roster, Alts, Roles, Attendance, Review keep their own row code (rows with buttons).
 - Navigation: `Window.lua` `TABS`/`GROUPS`; main buttons (Guild, Members, Events, Economy) over a left menu (`UI.NAV_W`). A main button reopens the last tab (`db.ui.groupTab`). Rank-hidden tabs drop out; a button with no tabs hides.
 - `Util.OpenWhisper`: on Forever opening the chat box taints, so it prints a clickable `|Hplayer|h` link when `ChatFrameUtil` exists; older clients use `ChatFrame_OpenChat`. Never call `C_GuildInfo.GetMOTD/SetMOTD/SetNote` (blocked, `pcall` cannot stop it).
@@ -38,3 +38,9 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 - Launcher: floating and minimap buttons, addon compartment (`AddonCompartmentFunc*` in the .toc to `GuildLedger_OnAddonCompartment*` in `Launcher.lua`; CI checks names).
 - `Comm.lua`: `Comm.New(prefix)` channel with `On(kind, fn)`, `Send`, `Pump`, `Handle`, `transport`, `Init`; `Comm.Pack/Unpack/Fit`. `Comm.Interval` 0.3 s, 1.2 s in combat, held 5 s after a loading screen. Identical queued messages send once. `H` beacon every 10 min; `ch.Peers(s)`; header pill opens the troubleshooting report.
 - `Prices.lua`: optional Auctionator (`Available/Auction`), `Vendor`, `Money(copper)`; `## OptionalDeps: Auctionator`.
+
+## Click-again confirmations
+
+- `UI.MakeConfirm(seconds)` (default 5 s): `Ask(key, onExpire)` arms on the first call and confirms on a second call with the same key inside the window. `onExpire` runs once if the window passes unanswered (not after confirm, `Reset` or re-arm), so the view repaints and clears its prompt.
+- `UI.PaintConfirmButton(button, pending, idleText, armedText)` is the shared look: armed buttons show the armed text in the danger style; the idle text returns on expiry. Used by rank change (`Confirm: <rank>`), blocklist and absence removal, settings reset and the delete buttons. Rank changes and deletes also set a message naming the member or item.
+- The expiry timer (`C_Timer.After`) and the red look are unverified on the client. No undo toast and no screen reader announcement (WoW has no such API for addons).
