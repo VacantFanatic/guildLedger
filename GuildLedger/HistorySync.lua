@@ -211,30 +211,37 @@ local function sendLog(now)
 	if not from then
 		return
 	end
-	local group, count = {}, 0
+	local group, count, entries = {}, 0, 0
+	local function flush()
+		if #group > 0 then
+			ch.Send(Comm.Pack("L", unpack(group)))
+		end
+		group, entries = {}, 0
+	end
 	for _, e in ipairs(GL.Changelog.Shareable()) do
 		if e.t > from and count < MAX_ENTRIES_PER_ROUND then
-			count = count + 1
-			sentLog[from] = now
-			for _, v in ipairs({
-				e.t,
-				e.kind,
-				e.guid,
-				e.name,
-				e.from or "",
-				e.to or "",
-			}) do
-				group[#group + 1] = v
+			local vals =
+				{ e.t, e.kind, e.guid, e.name, e.from or "", e.to or "" }
+			local joined = { unpack(group) }
+			for _, v in ipairs(vals) do
+				joined[#joined + 1] = v
 			end
-			if count % ENTRIES_PER_MESSAGE == 0 then
-				ch.Send(Comm.Pack("L", unpack(group)))
-				group = {}
+			-- an entry too long on its own would be cut by Comm.Fit: skip it
+			if #Comm.Pack("L", unpack(vals)) <= Comm.MAX then
+				local full = entries >= ENTRIES_PER_MESSAGE
+				local size = #Comm.Pack("L", unpack(joined))
+				if entries > 0 and (full or size > Comm.MAX) then
+					flush()
+					joined = vals
+				end
+				count = count + 1
+				entries = entries + 1
+				sentLog[from] = now
+				group = joined
 			end
 		end
 	end
-	if #group > 0 then
-		ch.Send(Comm.Pack("L", unpack(group)))
-	end
+	flush()
 end
 
 local function onLogDigest(f, sender)

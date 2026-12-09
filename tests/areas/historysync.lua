@@ -224,6 +224,33 @@ check(
 S.ResetSync()
 ch.Handle(Comm.Pack("K", NOW - 200, 2), "Peer-Realm")
 check(#drain() == 0, "log answer: a peer who is up to date gets nothing")
+-- long names ("%" escapes to three bytes): flush early, skip oversize
+reset()
+local long = string.rep("%", 30)
+C.Add("joined", "G1", long .. "a", nil, nil, NOW - 300)
+C.Add("joined", "G2", long .. "b", nil, nil, NOW - 200)
+C.Add("joined", "G3", string.rep("%", 100), nil, nil, NOW - 150)
+C.Add("joined", "G4", "Cy", nil, nil, NOW - 100)
+drain()
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-Realm")
+local names, fit = {}, true
+for _, m in ipairs(drain()) do
+	if m:sub(1, 1) == "L" then
+		fit = fit and #m <= Comm.MAX
+		local u = Comm.Unpack(m)
+		for i = 2, #u, 6 do
+			names[#names + 1] = u[i + 3]
+		end
+	end
+end
+check(fit, "log answer: every message fits the limit")
+check(
+	#names == 3
+		and names[1] == long .. "a"
+		and names[2] == long .. "b"
+		and names[3] == "Cy",
+	"log answer: names arrive whole; an entry too long on its own is skipped"
+)
 reset()
 local packed = Comm.Pack(
 	"L",
