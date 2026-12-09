@@ -563,7 +563,9 @@ local function buildHistory()
 	toggle(
 		"shareHistory",
 		"Share guild history",
-		"Daily guild counts and joins, leaves and rank changes go to guild members who run GuildLedger, so newcomers get the history too. Notes are never shared. You still receive history when this is off.",
+		"Daily guild counts and joins, leaves and rank changes go to guild members "
+			.. "who run GuildLedger, so newcomers get the history too. Notes are "
+			.. "never shared. You still receive history when this is off.",
 		function()
 			return Settings.Get().shareHistory ~= false
 		end,
