@@ -8,9 +8,12 @@ GL.UI = UI
 local unpack = table.unpack or unpack -- luacheck: ignore 143
 
 -- Spacing system: a 16px gutter around everything, and gaps taken from
--- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window is
--- 640 wide, so content is 608 wide, starting 80px below the top (title and
--- tab row take the first 68, leaving a 12px gap).
+-- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window
+-- (Window.lua WIDTH) is 740 + NAV_W (132) = 872 wide; the left menu takes
+-- NAV_W, so each tab's content panel is 872 - 2 * GUTTER - NAV_W = 708 wide.
+-- CONTENT_W (608) is the base width views size their lists and notes from,
+-- not the panel width. Content starts 80px below the top (title and tab row
+-- take the first 68, leaving a 12px gap).
 UI.GUTTER = 16
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
