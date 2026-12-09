@@ -175,7 +175,16 @@ ChatFrame_OpenChat = function(text)
 	opened = text
 end
 menu[3].onClick()
-check(opened == "/w Bob ", "the menu opens a whisper")
+check(
+	menu[1].text:find("Ask Bob", 1, true),
+	"a crafter opens their own menu, asking them first"
+)
+for _, item in ipairs(menu) do
+	if item.text == "Whisper Bob" then
+		item.onClick()
+	end
+end
+check(opened == "/w Bob ", "the crafter menu opens a whisper")
 ChatFrame_OpenChat = nil
 ns.UI.OpenMenu = realMenu
 

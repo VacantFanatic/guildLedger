@@ -34,10 +34,13 @@ V.SetMode("recipes")
 V.SetProfession(nil)
 V.OpenCrafters(V.GetState().list[1])
 check(
-	menu[1].text:find("Request", 1, true),
+	menu[1].text:find("Ask anyone", 1, true),
 	"a recipe menu offers to request it"
 )
-check(menu[2].text:find("Request", 1, true), "it offers both kinds of request")
+check(
+	menu[2].text:find("Ask anyone", 1, true),
+	"it offers both kinds of request"
+)
 menu[1].onClick()
 local reqs = C.Requests()
 check(#reqs == 1 and reqs[1].mats == true, "the first option brings materials")
@@ -93,6 +96,66 @@ for _, i in ipairs(V.RequestMenu(row)) do
 end
 check(db.crafting.requests[bobsReq.id].claimedBy == ME, "the menu claims it")
 ns.UI.OpenMenu = realMenu
+
+-- asking one crafter by name
+V.SetMode("recipes")
+local recipe = V.GetState().list[1]
+local bob
+for _, who in ipairs(recipe.crafters) do
+	if who.guid == BOB then
+		bob = who
+	end
+end
+local crafterMenu = V.CrafterMenu(recipe, bob)
+check(
+	crafterMenu[1].text == "Ask Bob: I bring materials"
+		and crafterMenu[2].text == "Ask Bob: I need materials",
+	"a crafter's menu asks them by name"
+)
+crafterMenu[2].onClick()
+local asked
+for _, req in pairs(db.crafting.requests) do
+	if req.to == BOB then
+		asked = req
+	end
+end
+check(
+	asked and asked.by == ME and asked.mats == false,
+	"asking Bob routes the request to him"
+)
+V.SetMode("requests")
+for _, r in ipairs(V.GetState().list) do
+	if r.id == asked.id then
+		check(
+			V.RequestStatus(r) == "For Bob",
+			"the requester sees who it was asked of"
+		)
+	end
+end
+local myOwn = V.CrafterMenu(recipe, { guid = ME, name = "Me", skill = 1 })
+check(not myOwn[1].text:find("Ask", 1, true), "I am not offered to ask myself")
+
+-- a request asked of me shows as for me
+local forMe = {
+	id = "2@" .. BOB,
+	key = 1000,
+	by = BOB,
+	mats = true,
+	status = "open",
+	claimedBy = "",
+	at = 50,
+	to = ME,
+}
+db.crafting.requests[forMe.id] = forMe
+V.SetMode("requests")
+local top = V.GetState().list[1]
+check(top.id == forMe.id, "requests for me come first")
+check(V.RequestStatus(top) == "For you", "and say they are for me")
+check(V.RequestsLabel() == "For you 1", "the button counts what waits on me")
+check(
+	V.Summary():find("1 for you", 1, true),
+	"the summary says how many are for me"
+)
 
 UnitGUID = realGUID
 db.members[ME], db.members[BOB] = nil, nil

@@ -75,11 +75,25 @@ local function sellsText(r)
 	return price and Prices.Money(price) or "-"
 end
 
-local function requestStatus(r)
+-- Open requests say who they wait on: me, a named crafter, or anyone.
+function CraftView.RequestStatus(r)
 	if r.status == "claimed" then
 		return "Claimed by " .. (r.claimerName or "?")
 	end
+	if r.status == "open" and r.forMe then
+		return "For you"
+	end
+	if r.status == "open" and r.toName then
+		return "For " .. r.toName
+	end
 	return r.status:sub(1, 1):upper() .. r.status:sub(2)
+end
+
+local function statusColor(r)
+	if r.status ~= "open" then
+		return T.textMuted
+	end
+	return r.forMe and T.success or T.accent
 end
 
 -- The item's quality colour as { r, g, b }, or nil to keep the default.
@@ -116,9 +130,9 @@ local function fill(row, r)
 	elseif state.mode == "requests" then
 		c.c1:SetText(r.itemName)
 		c.c2:SetText(r.requesterName)
-		c.c3:SetText(requestStatus(r))
+		c.c3:SetText(CraftView.RequestStatus(r))
 		c.c4:SetText(r.mats and "Brings materials" or "Needs materials")
-		UI.SetColor(c.c3, r.status == "open" and T.accent or T.textMuted)
+		UI.SetColor(c.c3, statusColor(r))
 		UI.SetColor(c.c4, T.textMuted)
 	elseif state.mode == "recipes" then
 		c.c1:SetText(r.name)
@@ -148,7 +162,12 @@ end
 -- The line under the chips: what is selected, in words.
 function CraftView.Summary()
 	if state.mode == "requests" then
-		return string.format("%d open request(s).", Craft.OpenCount())
+		local text = string.format("%d open request(s).", Craft.OpenCount())
+		local mine = Craft.ForMeCount()
+		if mine > 0 then
+			text = text .. string.format(" %d for you.", mine)
+		end
+		return text
 	end
 	if state.prof then
 		for _, chip in ipairs(state.chips) do
@@ -201,7 +220,7 @@ local function paint()
 	state.chips = buildChips()
 	paintChips()
 	UI.SetButtonActive(ui.requestsBtn, state.mode == "requests")
-	ui.requestsBtn:SetText("Requests " .. Craft.OpenCount())
+	ui.requestsBtn:SetText(CraftView.RequestsLabel())
 	for i, key in ipairs({ "c1", "c2", "c3", "c4" }) do
 		tbl.headers[key]:SetText(HEADERS[state.mode][i])
 	end
@@ -396,6 +415,15 @@ local function openMaterials(r)
 	UI.OpenSidecar(ui.materials)
 end
 
+-- The Requests button: what waits on me, else every open request.
+function CraftView.RequestsLabel()
+	local mine = Craft.ForMeCount()
+	if mine > 0 then
+		return "For you " .. mine
+	end
+	return "Requests " .. Craft.OpenCount()
+end
+
 -- Clicking a request: what I may do with it, and a whisper to the asker.
 function CraftView.RequestMenu(r)
 	local items = {}
@@ -460,13 +488,13 @@ function CraftView.OpenCrafters(r, _, button)
 	end
 	local items = {
 		{
-			text = "Request this: I bring materials",
+			text = "Ask anyone: I bring materials",
 			onClick = function()
 				Craft.CreateRequest(r.key, true)
 			end,
 		},
 		{
-			text = "Request this: I need materials",
+			text = "Ask anyone: I need materials",
 			onClick = function()
 				Craft.CreateRequest(r.key, false)
 			end,
@@ -489,21 +517,39 @@ function CraftView.OpenCrafters(r, _, button)
 				who.online and "" or " - offline"
 			),
 			onClick = function()
-				whisper(who.name)
+				UI.OpenMenu(CraftView.CrafterMenu(r, who))
 			end,
 		}
-		if who.online and Craft.TradeLink(who.guid, r.prof) then
-			items[#items + 1] = {
-				text = "View " .. who.name .. "'s " .. r.prof,
-				onClick = function()
-					Craft.ViewProfession(who.guid, r.prof)
-				end,
-			}
-		end
 	end
 	if #items > 0 then
 		UI.OpenMenu(items)
 	end
+end
+
+-- One crafter of a recipe: ask them for it, whisper them, or view their
+-- profession.
+function CraftView.CrafterMenu(r, who)
+	local items = {}
+	local function add(text, fn)
+		items[#items + 1] = { text = text, onClick = fn }
+	end
+	if not Craft.SamePerson(who.guid, UnitGUID("player")) then
+		add("Ask " .. who.name .. ": I bring materials", function()
+			Craft.CreateRequest(r.key, true, nil, who.guid)
+		end)
+		add("Ask " .. who.name .. ": I need materials", function()
+			Craft.CreateRequest(r.key, false, nil, who.guid)
+		end)
+	end
+	add("Whisper " .. who.name, function()
+		whisper(who.name)
+	end)
+	if who.online and Craft.TradeLink(who.guid, r.prof) then
+		add("View " .. who.name .. "'s " .. r.prof, function()
+			Craft.ViewProfession(who.guid, r.prof)
+		end)
+	end
+	return items
 end
 
 function CraftView.Build(parent)

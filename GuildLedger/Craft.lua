@@ -9,9 +9,10 @@
 --   V guid prof at              "this is what I have" (my own, hourly)
 --   N guid prof at              "I lack this or have an older one"
 --   R guid prof skill max at i n list   the recipe list, chunk i of n
---   Q id key by mats status claimedBy at   a craft request
+--   Q id key by mats status claimedBy at to   a craft request
 -- Requests: db.crafting.requests[id], status open -> claimed -> done, or
 -- cancelled; the newest `at` wins, and who may make each change is checked.
+-- `to` is the crafter asked (a guid), or "" for anyone who can make it.
 local _, GL = ...
 
 local Comm = GL.Comm
@@ -453,7 +454,8 @@ local function sendRequest(r)
 			r.mats and 1 or 0,
 			r.status,
 			r.claimedBy or "",
-			r.at
+			r.at,
+			r.to or ""
 		)
 	)
 end
@@ -482,24 +484,63 @@ end
 
 Craft.GuidOf = guidOf
 
-local function iHold(key)
-	local mine = store().members[myGuid() or ""]
-	if not mine then
+-- Are these two guids the same person (one is the other, or they share a
+-- main)?
+local function samePerson(a, b)
+	if not (a and b) or a == "" or b == "" then
 		return false
 	end
-	for _, rec in pairs(mine.profs) do
-		for _, k in ipairs(rec.recipes) do
-			if k == key then
-				return true
+	if a == b then
+		return true
+	end
+	local mainOf = GL.Alts and GL.Alts.MainOf
+	if not mainOf then
+		return false
+	end
+	return (mainOf(a) or a) == (mainOf(b) or b)
+end
+
+Craft.SamePerson = samePerson
+
+-- Can I, on this character or one of my alts, make `key`?
+local function iHold(key)
+	local me = myGuid()
+	for guid, m in pairs(store().members) do
+		if samePerson(guid, me) then
+			for _, rec in pairs(m.profs) do
+				for _, k in ipairs(rec.recipes) do
+					if k == key then
+						return true
+					end
+				end
 			end
 		end
 	end
 	return false
 end
 
-function Craft.CreateRequest(key, mats, at)
+-- Is this request waiting on me: asked of me (or an alt), or asked of
+-- anyone and I can make it? Never my own.
+local function forMe(r, me)
+	me = me or myGuid()
+	if not me or samePerson(r.by, me) then
+		return false
+	end
+	if r.to and r.to ~= "" then
+		return samePerson(r.to, me)
+	end
+	return iHold(r.key)
+end
+
+Craft.ForMe = forMe
+
+-- `to`: the crafter's guid, or nil to ask anyone who can make it.
+function Craft.CreateRequest(key, mats, at, to)
 	local me = myGuid()
 	if not (me and type(key) == "number") then
+		return nil
+	end
+	if to ~= nil and (type(to) ~= "string" or samePerson(to, me)) then
 		return nil
 	end
 	local s = store()
@@ -512,6 +553,7 @@ function Craft.CreateRequest(key, mats, at)
 		status = "open",
 		claimedBy = "",
 		at = at or now(),
+		to = to or "",
 	}
 	reqs()[r.id] = r
 	sendRequest(r)
@@ -569,16 +611,28 @@ local function authorised(r, existing, sender)
 	return sender == r.by or isOfficer(sender)
 end
 
-local function announceRequest(r)
+local function beep()
+	local kit = SOUNDKIT
+	local sound = kit and (kit.READY_CHECK or kit.RAID_WARNING)
+	if PlaySound and sound and GL.db.settings.requestSound ~= false then
+		pcall(PlaySound, sound)
+	end
+end
+
+-- `isNew`: the first time I hear of this request.
+local function announceRequest(r, isNew)
 	local me = myGuid()
-	if r.status == "open" and r.by ~= me and iHold(r.key) then
+	if r.status == "open" and isNew and forMe(r, me) then
+		local verb = r.to ~= "" and "asked you to make" or "asked for"
 		GL.Print(
 			string.format(
-				"%s asked for %s. Open the Crafting tab to claim it.",
+				"%s %s %s. Open the Crafting tab to claim it.",
 				memberName(r.by),
+				verb,
 				Craft.RecipeName(r.key)
 			)
 		)
+		beep()
 	elseif r.status == "claimed" and r.by == me and r.claimedBy ~= me then
 		GL.Print(
 			string.format(
@@ -611,22 +665,32 @@ ch.On("Q", function(f, sender)
 		status = status,
 		claimedBy = claimed,
 		at = stamp,
+		-- older versions leave `to` out: keep what we knew
+		to = (f[9] and f[9] ~= "") and f[9] or (existing and existing.to or ""),
 	}
 	if not authorised(r, existing, guidOf(sender)) then
 		return
 	end
 	reqs()[id] = r
-	announceRequest(r)
+	announceRequest(r, existing == nil)
 	events.fire()
 end)
 
--- Open ones first (newest first), then claimed, then finished.
+-- Open ones for me first, then other open ones (newest first), then
+-- claimed, then finished.
 function Craft.Requests()
 	local me = myGuid()
 	local rank = { open = 1, claimed = 2, done = 3, cancelled = 3 }
 	local out = {}
 	for _, r in pairs(reqs()) do
+		local to = r.to or ""
+		local waiting = forMe(r, me)
 		out[#out + 1] = {
+			rank = rank[r.status]
+				- ((r.status == "open" and waiting) and 1 or 0),
+			to = to,
+			toName = to ~= "" and memberName(to) or nil,
+			forMe = waiting,
 			id = r.id,
 			key = r.key,
 			status = r.status,
@@ -642,8 +706,8 @@ function Craft.Requests()
 		}
 	end
 	table.sort(out, function(a, b)
-		if rank[a.status] ~= rank[b.status] then
-			return rank[a.status] < rank[b.status]
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
 		end
 		return a.at > b.at
 	end)
@@ -654,6 +718,17 @@ function Craft.OpenCount()
 	local n = 0
 	for _, r in pairs(reqs()) do
 		if r.status == "open" then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- Open requests waiting on me (see forMe).
+function Craft.ForMeCount()
+	local me, n = myGuid(), 0
+	for _, r in pairs(reqs()) do
+		if r.status == "open" and forMe(r, me) then
 			n = n + 1
 		end
 	end
