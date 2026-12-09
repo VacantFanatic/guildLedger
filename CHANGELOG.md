@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Buttons and text boxes now have an edge that reaches 3:1 contrast against the panel in every look (it was 1.7:1 in Dark and 1.4:1 in Horde, so an idle input or button nearly vanished). It uses a new `borderControl` colour; dividers and panel borders stay faint.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

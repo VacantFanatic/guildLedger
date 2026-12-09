@@ -678,6 +678,7 @@ local COLORS = {
 	bgDown = alpha(TW.gray900, 0.95),
 	border = TW.gray700,
 	borderStrong = TW.gray600,
+	borderControl = hex("#7b8494"), -- edges of buttons and inputs, 3:1
 	borderActive = TW.amber500,
 	text = TW.gray200,
 	textActive = TW.amber300,
@@ -712,6 +713,7 @@ UI.LOOKS = {
 			bgHover = { 0.16, 0.16, 0.16, 1 },
 			border = { 0.75, 0.75, 0.75, 1 },
 			borderStrong = { 1, 1, 1, 1 },
+			borderControl = { 1, 1, 1, 1 },
 			text = { 1, 1, 1, 1 },
 		},
 		tokens = {
@@ -731,6 +733,7 @@ UI.LOOKS = {
 			bgDown = alpha(hex("#17100e"), 0.95),
 			border = hex("#3a2a24"),
 			borderStrong = hex("#6b5246"),
+			borderControl = hex("#8a7062"),
 			borderActive = hex("#c0352e"),
 			text = hex("#e9dfcf"),
 			textActive = hex("#f2c98a"),
@@ -764,6 +767,7 @@ UI.LOOKS = {
 			bgHover = alpha(hex("#334155"), 0.95),
 			border = hex("#334155"),
 			borderStrong = hex("#475569"),
+			borderControl = hex("#6b7d96"),
 			borderActive = hex("#38bdf8"),
 			primary = alpha(hex("#0ea5e9"), 0.95),
 			primaryHover = alpha(hex("#38bdf8"), 0.95),
@@ -805,7 +809,7 @@ local function paintButton(b)
 		border, text = T.danger, c.dangerText
 	else
 		bg = b.down and c.bgDown or (b.hover and c.bgHover or c.bg)
-		border = (b.active or b.hover) and c.borderActive or c.border
+		border = (b.active or b.hover) and c.borderActive or c.borderControl
 		text = b.active and c.textActive or c.text
 	end
 	b.bg:SetColorTexture(unpack(bg))
@@ -877,7 +881,7 @@ end
 local function styleInput(box)
 	local border = box:CreateTexture(nil, "BACKGROUND")
 	border:SetAllPoints()
-	UI.Fill(border, COLORS.border)
+	UI.Fill(border, COLORS.borderControl)
 	local bg = box:CreateTexture(nil, "BORDER")
 	bg:SetPoint("TOPLEFT", 1, -1)
 	bg:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -896,7 +900,7 @@ local function styleInput(box)
 		ring(UI.FOCUS_RING, COLORS.borderActive)
 	end)
 	box:HookScript("OnEditFocusLost", function()
-		ring(1, COLORS.border)
+		ring(1, COLORS.borderControl)
 	end)
 end
 
