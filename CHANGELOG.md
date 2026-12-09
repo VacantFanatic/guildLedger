@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Overview chart: a legend (Members as a line, Online as bars, so the two read apart without colour), a "0" baseline label, the first recorded day and "today" under the chart, and the peak labelled. Unverified in game.
+- Overview columns now widen with the window and keep room for long class names at the largest text size; the "Needs a look" and "Away" blocks are as tall as their text. Unverified in game.
+- The notes above the Bank, Craft, Loot, Market and Recruits tables now fill the window width instead of wrapping at the narrowest size. Unverified in game.
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

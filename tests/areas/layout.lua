@@ -167,6 +167,63 @@ function RunLayoutTests()
 		"overview columns spread across a wider panel"
 	)
 
+	-- the Overview columns flex with the panel at both ends of the window
+	-- (content is the window less the menu and the gutters; the menu is
+	-- already taken off the 700 and 1100 limits), at the largest text size
+	local maxScale = ns.Settings.MAX_SCALE
+	for _, w in ipairs({ 700 - 2 * ns.UI.GUTTER, 1100 - 2 * ns.UI.GUTTER }) do
+		for _, scale in ipairs({ 1, maxScale }) do
+			local m = ov.Metrics(w, scale)
+			check(
+				m.colW + 12 <= math.floor(w / 3) and m.colW >= 150,
+				"overview column fits a third of " .. w .. " at " .. scale
+			)
+			check(
+				m.label + m.bar + m.count + 10 <= m.colW and m.bar >= 36,
+				"overview row parts fit the column at " .. w .. " and " .. scale
+			)
+			check(
+				m.label >= math.floor(66 * scale),
+				"class names get room at " .. w .. " and " .. scale
+			)
+		end
+	end
+	check(
+		ov.Metrics(1100 - 2 * ns.UI.GUTTER, 1).colW
+			> ov.Metrics(700 - 2 * ns.UI.GUTTER, 1).colW,
+		"overview columns use the extra width instead of leaving dead space"
+	)
+	ovPanel:SetSize(700 - 2 * ns.UI.GUTTER, 424)
+	ovPanel.scripts.OnSizeChanged(ovPanel)
+	for i, b in ipairs(ov.Blocks()) do
+		check(
+			b[2] + b[1]:GetWidth() <= 700 - 2 * ns.UI.GUTTER,
+			"overview block " .. i .. " ends inside the narrowest panel"
+		)
+	end
+	local bl = ov.Blocks()
+	check(
+		bl[4][3] >= bl[2][4] and bl[5][3] >= bl[3][4],
+		"the attention and away blocks start below the column above them"
+	)
+
+	-- a note above a table follows the panel width, minus its margin
+	local np = CreateFrame("Frame")
+	np:SetSize(668, 400)
+	local note = np:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	UI.MakeTable(np, {
+		columns = { { key = "n", label = "N", x = 4, w = 100, flex = true } },
+		rowHeight = 20,
+		top = -40,
+		headerY = -20,
+		ruleY = -36,
+		flexText = { note, 8 },
+	})
+	check(note:GetWidth() == 660, "a table note fills the narrowest panel")
+	np:SetSize(1068, 400)
+	np.scripts.OnSizeChanged(np)
+	check(note:GetWidth() == 1060, "a table note widens with the panel")
+
 	-- the roster gives extra width to Zone
 	local RosterV = ns.RosterView
 	local pos = RosterV.ColumnLayout(608)
