@@ -40,7 +40,7 @@ local function closeMenu()
 end
 
 local function showTooltip(self)
-	local lines = { { "GuildLedger", { 0.2, 1, 0.6 } } }
+	local lines = { { "GuildLedger", UI.TOKENS.accent } }
 	if IsInGuild() then
 		local total, online = GetNumGuildMembers()
 		lines[2] = { string.format("%d / %d online", online or 0, total or 0) }
@@ -318,7 +318,7 @@ local function initMinimap()
 	end)
 	mini:SetScript("OnEnter", function(self)
 		UI.ShowTooltip(self, "ANCHOR_LEFT", {
-			{ "GuildLedger", { 0.2, 1, 0.6 } },
+			{ "GuildLedger", UI.TOKENS.accent },
 			{
 				"Left-click: open   Right-click: menu   Drag: move",
 				UI.TIP.muted,

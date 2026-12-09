@@ -685,7 +685,7 @@ function Schedule.DueReminders(list, now, enabled, fired)
 end
 
 local function announce(text)
-	GL.Print("|cffffd100" .. text .. "|r")
+	GL.Print(GL.UI.ColorCode(GL.UI.TOKENS.warning) .. text .. "|r")
 	if UIErrorsFrame and UIErrorsFrame.AddMessage then
 		UIErrorsFrame:AddMessage(text, 1, 0.82, 0)
 	end

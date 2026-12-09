@@ -189,6 +189,9 @@ local function paintDelete()
 	ui.editBtn:Show()
 	ui.deleteBtn:Show()
 	local allowed = state.canEdit and true or false
+	local why = "You need permission to edit calendar events."
+	UI.SetDisabledReason(ui.editBtn, why)
+	UI.SetDisabledReason(ui.deleteBtn, not state.removing and why or nil)
 	local asked = state.confirm:Pending("delete")
 	if state.removing then
 		ui.deleteBtn:SetText("Deleting...")
@@ -544,7 +547,7 @@ local function showRowTooltip(row)
 	end
 	local lines = { { r.name, { classColor(r.classFile) } } }
 	for _, line in ipairs(r.tooltip or {}) do
-		lines[#lines + 1] = { line, { 0.8, 0.8, 0.8 }, true }
+		lines[#lines + 1] = { line, T.textMuted, true }
 	end
 	UI.ShowTooltip(row, "ANCHOR_RIGHT", lines)
 end
