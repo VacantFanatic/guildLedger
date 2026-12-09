@@ -59,9 +59,13 @@ function Frame:SetPoint(p, rel, rp, x, y)
 		rp, x, y = p, rp, x
 	end
 	rawset(self, "anchor", { p, rel, rp or p, x or 0, y or 0 })
+	local all = rawget(self, "anchors") or {}
+	all[#all + 1] = rawget(self, "anchor")
+	rawset(self, "anchors", all)
 end
 function Frame:ClearAllPoints()
 	rawset(self, "anchor", nil)
+	rawset(self, "anchors", nil)
 	self.pt = nil
 end
 function Frame:GetPoint()
@@ -4229,6 +4233,7 @@ RunArea("util")
 
 RunArea("confirm")
 
+RunArea("emptystate")
 RunArea("layout")
 
 -- Every button, edit box and text must stay inside the frame it sits in.

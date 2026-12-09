@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Text boxes now use the font and text size you chose in Settings even when their window is built after the change, instead of always starting on Friz Quadrata (#33).
 - The header settings gear and peer pill now sit on the 4/8/12/16 spacing scale (offsets from `UI.GUTTER`), share one vertical centre, are 8px apart and no longer touch the close button.
+- Empty-list messages (Log, Schedule, Bank, Craft, Loot, Market) now sit in one place under the column headings and fill the panel width, so they follow window resizing instead of using fixed offsets and a 560 pixel width.
 
 ## [0.33.0] - 2026-12-09
 
