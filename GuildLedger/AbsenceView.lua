@@ -43,8 +43,12 @@ local function paint()
 			row.range:SetText(e.from:sub(6) .. " to " .. e.to:sub(6))
 			row.note:SetText(e.note)
 			local asked = state.confirm:Pending(e)
-			row.button:SetText(asked and "Sure?" or "Remove")
-			UI.SetButtonStyle(row.button, asked and "danger" or nil)
+			UI.PaintConfirmButton(
+				row.button,
+				asked,
+				"Remove",
+				"Click again to remove"
+			)
 			row:Show()
 		else
 			row.entry = nil
@@ -90,7 +94,7 @@ end
 
 -- Two clicks, like the other deletes.
 function AbsenceView.Remove(entry)
-	if state.confirm:Ask(entry) then
+	if state.confirm:Ask(entry, paint) then
 		Absences.Remove(state.guid, entry)
 		return true
 	end
@@ -117,7 +121,7 @@ local function buildRow(parent, index)
 		if row.entry then
 			AbsenceView.Remove(row.entry)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row
@@ -150,7 +154,7 @@ local function build()
 	ui.note = UI.MakeEditBox(frame, 250)
 	ui.note:SetMaxLetters(Absences.NOTE_MAX)
 	ui.note:SetPoint("TOPLEFT", 16, -120)
-	local add = UI.MakeButton(frame, 80, AbsenceView.Save, 24, "primary")
+	local add = UI.MakeButton(frame, 80, AbsenceView.Save, UI.BTN_H, "primary")
 	add:SetText("Add")
 	add:SetPoint("LEFT", ui.note, "RIGHT", 10, 0)
 
@@ -169,7 +173,7 @@ local function build()
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No notices yet.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 16)
 

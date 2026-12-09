@@ -21,6 +21,30 @@ function Util.nextIn(list, value)
 	return list[1]
 end
 
+-- One choice along a list in direction dir (1 or -1), stopping at the ends.
+-- A value not in the list moves to the nearest choice in that direction.
+function Util.stepIn(list, value, dir)
+	for i, v in ipairs(list) do
+		if v == value then
+			return list[math.max(1, math.min(#list, i + dir))]
+		end
+	end
+	if dir > 0 then
+		for _, v in ipairs(list) do
+			if type(value) == "number" and v > value then
+				return v
+			end
+		end
+		return list[#list]
+	end
+	for i = #list, 1, -1 do
+		if type(value) == "number" and list[i] < value then
+			return list[i]
+		end
+	end
+	return list[1]
+end
+
 function Util.clamp(value, low, high)
 	return math.max(low, math.min(high, value))
 end

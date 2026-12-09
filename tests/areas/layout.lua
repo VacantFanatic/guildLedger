@@ -241,22 +241,19 @@ function RunLayoutTests()
 		"earlier columns stay put"
 	)
 
-	-- settings rows never pass the panel's right edge
+	-- the settings section list fits the panel and the body sits beside it
 	ns.SettingsView.Open()
 	check(GuildLedgerSettings.shown == true, "settings open")
-	for _, avail in ipairs({ 380 - 12, 360, 500 }) do
-		ns.SettingsView.LayoutRows(avail)
-		local fits = true
-		for _, sum in ipairs(ns.SettingsView.RowWidths()) do
-			if sum > avail - 32 then
-				fits = false
-			end
-		end
-		check(
-			fits,
-			"every settings button row fits a body " .. avail .. " wide"
-		)
-	end
+	local navUI = ns.SettingsView.GetUI()
+	local last = navUI.nav[#navUI.nav]
+	check(
+		-last.anchor[5] + 24 <= ns.SettingsView.HEIGHT - 16,
+		"every settings section button fits the panel height"
+	)
+	check(
+		ns.SettingsView.NAV_W + ns.SettingsView.BODY_W <= ns.SettingsView.WIDTH,
+		"the settings body fits beside the section list"
+	)
 	GuildLedgerSettings:Hide()
 end
 RunLayoutTests()

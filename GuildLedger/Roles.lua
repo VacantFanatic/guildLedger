@@ -56,6 +56,18 @@ function Roles.CycleLevel()
 	fire()
 end
 
+-- Sets how many days back a member counts as active (one of ACTIVE_STEPS).
+function Roles.SetActive(days)
+	settings().activeDays = days
+	fire()
+end
+
+-- Sets the lowest level counted (one of LEVEL_STEPS).
+function Roles.SetLevel(level)
+	settings().minLevel = level
+	fire()
+end
+
 function Roles.ToggleAlts()
 	settings().includeAlts = not settings().includeAlts
 	fire()

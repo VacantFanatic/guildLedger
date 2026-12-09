@@ -27,12 +27,12 @@ keyed to transparency. Keep the file names.
 
 ## The images
 
-| File | Final size | Ratio | Notes |
-|---|---|---|---|
-| `hd-spikes` | 128 x 64 | 2:1 | Must tile left to right: the left and right edges must match exactly. A row of iron spikes of two heights rising from a riveted band at the bottom. |
-| `hd-corner` | 64 x 64 | 1:1 | An L-shaped iron bracket for a bottom-left window corner, with a spike and a red gem. |
-| `hd-sigil` | 128 x 128 | 1:1 | A round spiked iron medallion with a red field and a black angular fang or tusk mark. Reads at 44 px. |
-| `hd-banner` | 128 x 256 | 1:2 | A hanging red war banner on an iron crossbar with end spikes, swallowtail bottom, black trim, the sigil on the cloth. |
+| File        | Final size | Ratio | Notes                                                                                                                                               |
+| ----------- | ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hd-spikes` | 128 x 64   | 2:1   | Must tile left to right: the left and right edges must match exactly. A row of iron spikes of two heights rising from a riveted band at the bottom. |
+| `hd-corner` | 64 x 64    | 1:1   | An L-shaped iron bracket for a bottom-left window corner, with a spike and a red gem.                                                               |
+| `hd-sigil`  | 128 x 128  | 1:1   | A round spiked iron medallion with a red field and a black angular fang or tusk mark. Reads at 44 px.                                               |
+| `hd-banner` | 128 x 256  | 1:2   | A hanging red war banner on an iron crossbar with end spikes, swallowtail bottom, black trim, the sigil on the cloth.                               |
 
 ## Prompts
 
@@ -40,18 +40,21 @@ Use these as written; add "orthographic front view, game UI asset, flat
 colour, clean vector-like shapes".
 
 **hd-spikes**
+
 > Seamless horizontally tiling strip of jagged dark iron spikes of two
 > different heights rising from a riveted iron band with brass rivets, rusted
 > iron colours, thin blood red trim line along the bottom, lit from the upper
 > left, on a flat pure magenta #FF00FF background, 2:1 aspect ratio.
 
 **hd-corner**
+
 > A single L-shaped riveted iron corner bracket for a game window frame, one
 > long spike pointing up and one pointing right, a small blood red gem set in
 > the corner, rusted iron with lit upper-left edges, on a flat pure magenta
 > #FF00FF background, square.
 
 **hd-sigil**
+
 > A round medallion: a ring of twelve short iron spikes around a dark iron
 > rim, a blood red enamel field, and a black angular fang crest made of two
 > curved tusks and a diamond, orcish style, original design, flat shapes with
@@ -59,6 +62,7 @@ colour, clean vector-like shapes".
 > square.
 
 **hd-banner**
+
 > A hanging war banner: a rusted iron crossbar with a spike at each end, a
 > blood red cloth with a swallowtail bottom edge, black stitched trim, a
 > spiked iron medallion with a black fang crest in the middle of the cloth,

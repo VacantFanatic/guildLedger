@@ -40,12 +40,18 @@ function SetupView.GetState()
 	return state
 end
 
+-- A toggle shows its state in words as well as by its edge.
+local function setToggle(btn, on)
+	UI.SetButtonActive(btn, on)
+	btn:SetText(btn.baseText .. (on and ": On" or ": Off"))
+end
+
 local function paint()
 	for i, page in ipairs(ui.pages) do
 		page:SetShown(i == state.page)
 	end
 	for _, o in ipairs(OPTIONS) do
-		UI.SetButtonActive(ui.toggles[o.key], state.choices[o.key])
+		setToggle(ui.toggles[o.key], state.choices[o.key])
 	end
 	ui.step:SetText(string.format("Step %d of %d", state.page, PAGES))
 	ui.back:SetShown(state.page > 1)
@@ -125,7 +131,8 @@ local function buildOptionsPage(page)
 		local y = -40 - (i - 1) * 56
 		local b = UI.MakeButton(page, INNER, function()
 			SetupView.Toggle(o.key)
-		end, 24)
+		end, UI.BTN_H)
+		b.baseText = o.text
 		b:SetText(o.text)
 		b:SetPoint("TOPLEFT", 0, y)
 		ui.toggles[o.key] = b

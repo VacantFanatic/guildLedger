@@ -13,6 +13,18 @@ function RunUtilTests()
 		"nextIn with an unknown value starts over"
 	)
 	check(
+		U.stepIn({ 1, 2, 3 }, 2, 1) == 3 and U.stepIn({ 1, 2, 3 }, 2, -1) == 1,
+		"stepIn moves one choice either way"
+	)
+	check(
+		U.stepIn({ 1, 2, 3 }, 3, 1) == 3 and U.stepIn({ 1, 2, 3 }, 1, -1) == 1,
+		"stepIn stops at the ends"
+	)
+	check(
+		U.stepIn({ 2, 3, 4 }, 0, 1) == 2 and U.stepIn({ 2, 3, 4 }, 5, -1) == 4,
+		"stepIn takes the nearest choice for a value outside the list"
+	)
+	check(
 		U.clamp(5, 1, 3) == 3
 			and U.clamp(-1, 1, 3) == 1
 			and U.clamp(2, 1, 3) == 2,

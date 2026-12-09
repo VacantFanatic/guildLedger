@@ -61,6 +61,13 @@ local OPTIONS = {
 		{ text = "sells for", value = "sell" },
 		{ text = "cost", value = "cost" },
 	},
+	priceMode = {
+		label = "Price",
+		default = "median",
+		sorts = true,
+		{ text = "median", value = "median" },
+		{ text = "latest", value = "latest" },
+	},
 	minTotal = {
 		label = "Worth",
 		{ text = "any" },
@@ -104,6 +111,8 @@ local HEADERS = {
 	bank = { "Item", "Count", "Each", "Worth", "" },
 	watch = { "Item", "Sells for", "Vendor", "Change", "" },
 }
+-- The price mode is not a filter, so it sits beside the search box.
+local SEARCH_ROW = { craft = "priceMode" }
 local TOP = 34
 
 local state = {
@@ -115,6 +124,7 @@ local state = {
 	kind = "any",
 	sort = "profit",
 	bsort = "total",
+	priceMode = "median",
 }
 local ui = {}
 local tbl
@@ -136,6 +146,11 @@ local COLUMNS = {
 
 function MarketView.GetState()
 	return state
+end
+
+-- The widgets, for tests.
+function MarketView.GetUI()
+	return ui
 end
 
 local function default(name)
@@ -169,6 +184,7 @@ local function filter()
 		crafter = state.crafter,
 		kind = state.kind,
 		sort = state.sort,
+		priceMode = state.priceMode,
 	}
 	if state.crafter == "online" then
 		f.online = Craft.OnlineMap()
@@ -238,10 +254,10 @@ function MarketView.Summary()
 		return string.format(
 			"Showing %d of %d priced items.",
 			shown,
-			#Market.Ideas()
+			#Market.Ideas({ priceMode = state.priceMode })
 		)
 	end
-	return Market.Summary()
+	return Market.Summary(state.priceMode)
 end
 
 -- Who to whisper (craft view), or what an officer may do (watchlist).
@@ -331,32 +347,39 @@ local function paintChips()
 end
 
 -- Cycle buttons for this view sit in a row; the others are hidden.
+local function paintCycle(name, x, y, shown)
+	shown[name] = true
+	local opt = OPTIONS[name]
+	local text
+	for _, o in ipairs(opt) do
+		if o.value == state[name] then
+			text = o.text
+		end
+	end
+	local b = ui.cycles[name]
+	b:SetText(opt.label .. ": " .. (text or opt[1].text))
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", ui.panel, "TOPLEFT", x, y)
+	local fs = b.GetFontString and b:GetFontString()
+	if fs then
+		local set = not opt.sorts and state[name] ~= default(name)
+		UI.SetColor(fs, set and T.warning or T.text)
+	end
+end
+
 local function paintCycles()
 	local shown = {}
 	for i, name in ipairs(ORDERS[state.view]) do
-		shown[name] = true
-		local opt = OPTIONS[name]
-		local text
-		for _, o in ipairs(opt) do
-			if o.value == state[name] then
-				text = o.text
-			end
-		end
-		local b = ui.cycles[name]
-		b:SetText(opt.label .. ": " .. (text or opt[1].text))
-		b:ClearAllPoints()
-		b:SetPoint(
-			"TOPLEFT",
-			ui.panel,
-			"TOPLEFT",
+		paintCycle(
+			name,
 			(i - 1) * (CYCLE_W + CYCLE_GAP),
-			-(state.view == "craft" and 94 + TOP or 60 + TOP)
+			-(state.view == "craft" and 94 + TOP or 60 + TOP),
+			shown
 		)
-		local fs = b.GetFontString and b:GetFontString()
-		if fs then
-			local set = not opt.sorts and state[name] ~= default(name)
-			UI.SetColor(fs, set and T.warning or T.text)
-		end
+	end
+	local beside = SEARCH_ROW[state.view]
+	if beside then
+		paintCycle(beside, 208, -60 - TOP, shown)
 	end
 	for name, b in pairs(ui.cycles) do
 		b:SetShown(shown[name] == true)
@@ -384,6 +407,7 @@ local function paint()
 	ui.empty:SetText(MarketView.Summary())
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(MarketView.Summary())
+	ui.note:SetShown(#state.list > 0)
 end
 
 local function refresh()
@@ -464,12 +488,13 @@ local function buildControls(panel)
 	for i, v in ipairs(VIEWS) do
 		local b = UI.MakeButton(panel, 130, function()
 			MarketView.SetView(v.key)
-		end, 26)
+		end, UI.BTN_H)
 		b:SetText(v.label)
 		b:SetPoint("TOPLEFT", panel, "TOPLEFT", (i - 1) * 134, 0)
 		ui.views[i] = b
 	end
-	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search = UI.MakeEditBox(panel, 200, "Search items")
+	panel.searchBox = ui.search -- Ctrl+F target (Window.lua)
 	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60 - TOP)
 	ui.search:SetScript("OnTextChanged", function(self)
 		MarketView.SetSearch(self:GetText())
@@ -489,7 +514,7 @@ local function buildControls(panel)
 	for name in pairs(OPTIONS) do
 		local b = UI.MakeButton(panel, CYCLE_W, function()
 			MarketView.Cycle(name)
-		end, 26)
+		end, UI.BTN_H)
 		ui.cycles[name] = b
 	end
 end
@@ -518,11 +543,7 @@ function MarketView.Build(parent)
 			end
 		end,
 	})
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	UI.SetColor(ui.empty, T.textMuted)
+	ui.empty = UI.EmptyMessage(panel, tbl.holder)
 	panel:SetScript("OnShow", refresh)
 	local function again()
 		if panel:IsShown() then
