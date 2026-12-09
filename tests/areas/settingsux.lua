@@ -42,6 +42,7 @@ check(
 	ui.buttons.reset:GetText():find("again", 1, true),
 	"the button says to click again"
 )
+check(ui.buttons.reset.style == "danger", "the pending reset is red")
 sv.ResetAppearance()
 check(db.settings.opacity == 1, "the second click resets")
 check(

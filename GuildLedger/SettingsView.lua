@@ -97,9 +97,11 @@ local function paint()
 	)
 	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
 	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
-	ui.buttons.reset:SetText(
-		confirm:Pending("reset") and "Click again to reset"
-			or "Reset appearance"
+	UI.PaintConfirmButton(
+		ui.buttons.reset,
+		confirm:Pending("reset"),
+		"Reset appearance",
+		"Click again to reset"
 	)
 	ui.message:SetText(SettingsView.message or "")
 end
@@ -269,7 +271,7 @@ end
 -- Two clicks: the first asks, the second resets fonts, sizes and looks.
 function SettingsView.ResetAppearance()
 	SettingsView.message = ""
-	if confirm:Ask("reset") then
+	if confirm:Ask("reset", paint) then
 		Settings.Reset()
 	end
 	paint()

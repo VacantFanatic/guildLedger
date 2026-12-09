@@ -102,6 +102,13 @@ check(
 	#sent == 0 and PV.RankMessage():find("again", 1, true),
 	"the first click only asks"
 )
+local promoteBtn = PV.RankButtons()
+check(
+	promoteBtn:GetText():find("Confirm", 1, true)
+		and promoteBtn:GetText():find("Veteran", 1, true)
+		and promoteBtn.style == "danger",
+	"the armed button names the new rank, says confirm and turns red"
+)
 PV.ChangeRank("promote")
 check(
 	sent[1] == "promote Great Mog" and PV.RankMessage():find("Veteran", 1, true),

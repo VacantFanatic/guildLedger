@@ -269,7 +269,12 @@ function PollsView.Delete()
 	if not poll then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			PollsView.PaintDetail()
+		end)
+	then
 		local ok, err = Polls.Delete(state.pollId)
 		if ok then
 			detail:Hide()
