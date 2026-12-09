@@ -4281,6 +4281,8 @@ RunArea("announce")
 
 RunArea("util")
 
+RunArea("copy")
+
 RunArea("confirm")
 
 RunArea("emptystate")

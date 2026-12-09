@@ -69,7 +69,9 @@ function RunPollTests()
 	local denied, why =
 		P.Create({ title = "Nope", options = { "a", "b" } }, NOW)
 	check(
-		denied == nil and why == "Only officers can create polls.",
+		denied == nil
+			and why
+				== "Only Officer and above can create polls. Ask an officer.",
 		"members cannot create polls"
 	)
 	me = "OFF"

@@ -355,7 +355,10 @@ function Polls.Create(spec, now)
 		return nil, "Your character could not be identified."
 	end
 	if not Polls.IsOfficer(me) then
-		return nil, "Only officers can create polls."
+		return nil,
+			"Only "
+				.. GL.Permissions.RankNeeded()
+				.. " can create polls. Ask an officer."
 	end
 	local ok, options = Polls.Validate(spec)
 	if not ok then

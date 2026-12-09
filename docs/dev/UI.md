@@ -18,7 +18,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Settings
 
-- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title (flat white `Media/ui-gear.tga`, made by `scripts/gear-glyph.js`, tinted `textMuted`, `accent` on hover) or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
+- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title (flat white `Media/ui-gear.tga`, made by `scripts/gear-glyph.js`, tinted `textMuted`, `accent` on hover) or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); cycling buttons (`CHOOSERS`) get a trailing " >" at the end of `paint` (arrow glyph and button widths unverified in game); every button has a tooltip (`tip`). Reset appearance asks twice.
 - Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes. Edit boxes start on Friz Quadrata 12 and `styleInput` applies the current font settings at once, so a box built later (lazy windows) matches; `ApplyFonts` also restyles existing ones (tests in `tests/areas/settings.lua`).
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.
@@ -34,7 +34,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 - `Anim.Fade(obj, from, to, dur)`: one driver frame, only while fading; Reduce motion jumps to the end.
 - `Perf.Wrap(name, fn)`: free when off; `/gl perf` toggles and reports. `UI.Guard` and the four OnUpdate ticks are wrapped.
-- `GL.L["English"]`, `Locale.Register(code, tbl)`, `Locale.Use(GetLocale())`; only setup uses it so far, move strings over when touching them.
+- `GL.L["English"]`, `Locale.Register(code, tbl)`, `Locale.Use(GetLocale())`; setup, Bank/Craft/Loot views and the Windows section of Settings use it; move strings over when touching them (whole-addon move not done). Copy rules: no jargon ("reload the UI", not `/reload`; no "peers"/"sidecar" in player text); a refusal says what to do next and `Permissions.RankNeeded()` names the rank.
 - `Report.lua`: `/gl report` copyable block (version, build, rank, calendar APIs, permissions, last five `UI.Guard` errors); never includes character, guild or member names.
 - `Setup.lua`/`SetupView.lua`: three-page first run (`db.setup.seen`; existing users marked seen); `/gl setup`.
 - `Commands.lua` is table-driven: register slash commands there.
