@@ -223,7 +223,7 @@ local function sendLog(now)
 	local group, count = {}, 0
 	for _, e in ipairs(GL.Changelog.Shareable()) do
 		if
-			e.t > from
+			e.t >= from
 			and count < MAX_ENTRIES_PER_ROUND
 			and not logRecent(e, now)
 		then
@@ -261,9 +261,13 @@ local function onLogDigest(f, sender)
 	local shared = GL.Changelog.Shareable()
 	local last = shared[#shared]
 	local now = HistorySync.Now()
+	local theirs = tonumber(f[3]) or 0
+	local more = last and last.t == newest and #shared > theirs
 	local fresh = false
 	for _, e in ipairs(shared) do
-		if e.t > newest and not logRecent(e, now) then
+		if
+			(e.t > newest or (more and e.t == newest)) and not logRecent(e, now)
+		then
 			fresh = true
 			break
 		end
