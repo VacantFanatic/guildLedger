@@ -74,7 +74,7 @@ function Changelog.Add(kind, guid, name, from, to, now)
 		local item, matched = GL.Blocklist.Match(name, guid)
 		if item then
 			GL.Print(
-				"|cffff4040"
+				GL.UI.ColorCode(GL.UI.TOKENS.danger)
 					.. tostring(name)
 					.. " joined the guild.|r "
 					.. GL.Blocklist.Describe(item, matched, name)

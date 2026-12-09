@@ -9,7 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Buttons and text boxes now have an edge that reaches 3:1 contrast against the panel in every look (it was 1.7:1 in Dark and 1.4:1 in Horde, so an idle input or button nearly vanished). It uses a new `borderControl` colour; dividers and panel borders stay faint.
+- Disabled buttons are easier to tell apart: the text is lighter (3:1 contrast in every look, was about 2:1) and the face sits darker than an enabled button. Buttons disabled for a reason (poll voting and creation, promote and demote, link to main, edit and delete event) now say why in a tooltip. New `UI.SetDisabledReason` helper.
+- Colours that bypassed the design tokens now use them: the chat prefix, launcher tooltips (accent, no longer a second green), the schedule warning, the blocklist join alert, sign-up tooltip text, and one new `hover` token for row hover overlays and the roster scrollbar track. A test fails if a view adds a raw colour literal.
+- The header peer pill now reads "3 peers" / "1 peer" / "No peers" instead of a long sentence, and is narrower. Its tooltip says it counts other online GuildLedger users and that clicking opens the troubleshooting report.
 - The settings gear in the window title is now a flat glyph tinted to the look's muted text colour (accent on hover) instead of the painted item icon.
+
+### Fixed
+
+- Text boxes now use the font and text size you chose in Settings even when their window is built after the change, instead of always starting on Friz Quadrata (#33).
+- The header settings gear and peer pill now sit on the 4/8/12/16 spacing scale (offsets from `UI.GUTTER`), share one vertical centre, are 8px apart and no longer touch the close button.
 
 ## [0.33.0] - 2026-12-09
 

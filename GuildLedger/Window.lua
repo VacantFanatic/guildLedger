@@ -208,10 +208,15 @@ local function build()
 
 	GL.Chrome.Dress(frame, navFrame)
 
+	-- header buttons: both 24 high on one y, 8px apart, clear of the close
+	-- button (TOPRIGHT -2,-2, 32 wide)
+	local headerX = -(2 * UI.GUTTER + 8)
+	local headerY = -(UI.GUTTER - 4)
 	local gear = UI.MakeButton(frame, 24, function()
 		GL.SettingsView.Toggle()
 	end, 24)
-	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -10)
+	frame.gear = gear
+	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
 	gear.icon:SetPoint("TOPLEFT", 3, -3)
 	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -230,16 +235,23 @@ local function build()
 	end)
 	frame.gear = gear
 
-	-- who else has the addon; a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 170, function()
+	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
+	frame.pill = UI.MakeButton(frame, 80, function()
 		GL.Report.Open()
-	end, 22)
-	frame.pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -12)
+	end, 24)
+	frame.pill:SetPoint(
+		"TOPRIGHT",
+		frame,
+		"TOPRIGHT",
+		headerX - 24 - 8,
+		headerY
+	)
 	frame.pill:SetScript("OnEnter", function(self)
-		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
-			{ "Other players running GuildLedger" },
-			{ "Click for the troubleshooting report." },
-		})
+		local lines = {}
+		for i, text in ipairs(GL.Craft.PeerTip()) do
+			lines[i] = { text }
+		end
+		UI.ShowTooltip(self, "ANCHOR_BOTTOM", lines)
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()
