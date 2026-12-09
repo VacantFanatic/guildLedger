@@ -62,9 +62,13 @@ function Frame:SetPoint(p, rel, rp, x, y)
 		rp, x, y = p, rp, x
 	end
 	rawset(self, "anchor", { p, rel, rp or p, x or 0, y or 0 })
+	local all = rawget(self, "anchors") or {}
+	all[#all + 1] = rawget(self, "anchor")
+	rawset(self, "anchors", all)
 end
 function Frame:ClearAllPoints()
 	rawset(self, "anchor", nil)
+	rawset(self, "anchors", nil)
 	self.pt = nil
 end
 function Frame:GetPoint()
@@ -73,6 +77,12 @@ function Frame:GetPoint()
 end
 function Frame:CreateTexture()
 	return setmetatable({ scripts = {}, events = {}, parent = self }, Frame)
+end
+function Frame:SetTexture(path)
+	rawset(self, "texPath", path)
+end
+function Frame:SetVertexColor(r, g, b)
+	rawset(self, "tint", { r, g, b })
 end
 function Frame:SetAlpha(a)
 	self.alpha = a
@@ -127,8 +137,19 @@ function Frame:StopMovingOrSizing()
 	self.pt = { "BOTTOMLEFT", nil, "BOTTOMLEFT", 321, 123 }
 end
 
-function CreateFrame(_, name, parent)
+function CreateFrame(kind, name, parent)
 	local f = setmetatable({ scripts = {}, events = {}, shown = true }, Frame)
+	if kind == "EditBox" then
+		-- edit boxes remember their face and size like the real widget
+		f.fontFace, f.fontSize, f.fontFlags = nil, nil, nil
+		f.GetFont = function(self)
+			return self.fontFace, self.fontSize, self.fontFlags
+		end
+		f.SetFont = function(self, face, size, flags)
+			self.fontFace, self.fontSize, self.fontFlags = face, size, flags
+			return true
+		end
+	end
 	rawset(f, "parent", parent)
 	if name then
 		_G[name] = f
@@ -4215,6 +4236,7 @@ RunArea("util")
 
 RunArea("confirm")
 
+RunArea("emptystate")
 RunArea("layout")
 
 -- Every button, edit box and text must stay inside the frame it sits in.

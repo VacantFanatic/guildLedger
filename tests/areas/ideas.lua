@@ -285,9 +285,21 @@ ch.Handle(Comm.Pack("H", "0.26.0"), "Zed", time())
 ch.Handle(Comm.Pack("H", "0.26.0"), "Zed-Realm", time())
 check(ch.Peers(600) == before + 1, "a peer is counted once")
 check(
-	C.PeerText():find("online", 1, true),
-	"the header says who else has the addon"
+	C.PeerText():find("peer", 1, true)
+		and not C.PeerText():find("online", 1, true),
+	"the header pill reads as a plain peer count"
 )
+check(
+	C.PeerText():match("^%d+ peers?$") or C.PeerText() == "No peers",
+	"the pill label is N peers"
+)
+local tip = table.concat(C.PeerTip(), " ")
+check(
+	tip:find("running GuildLedger", 1, true)
+		and tip:find("troubleshooting report", 1, true),
+	"the pill tooltip says what it shows and that a click opens the report"
+)
+check(#C.PeerText() <= 10, "the pill label is short enough for a narrow pill")
 ch.Handle(Comm.Pack("H", "0.26.0"), "Zed", time() - 5000)
 check(ch.Peers(60) >= 1, "a late old beacon does not age the peer")
 
