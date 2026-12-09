@@ -685,7 +685,7 @@ local COLORS = {
 	borderActive = TW.amber500,
 	text = TW.gray200,
 	textActive = TW.amber300,
-	textDisabled = TW.gray600,
+	textDisabled = TW.gray500,
 	primary = alpha(TW.amber500, 0.95),
 	primaryHover = alpha(TW.amber400, 0.95),
 	primaryDown = alpha(TW.amber600, 0.95),
@@ -740,7 +740,7 @@ UI.LOOKS = {
 			borderActive = hex("#c0352e"),
 			text = hex("#e9dfcf"),
 			textActive = hex("#f2c98a"),
-			textDisabled = hex("#5c4c42"),
+			textDisabled = hex("#8a7868"),
 			primary = alpha(hex("#b3291f"), 0.97),
 			primaryHover = alpha(hex("#d2423a"), 0.97),
 			primaryDown = alpha(hex("#8a1d16"), 0.97),
@@ -802,7 +802,7 @@ local function paintButton(b)
 	local c = COLORS
 	local bg, border, text
 	if not b:IsEnabled() then
-		bg, border, text = c.bg, c.border, c.textDisabled
+		bg, border, text = c.bgDown, c.border, c.textDisabled
 	elseif b.style == "primary" then
 		bg = b.down and c.primaryDown
 			or (b.hover and c.primaryHover or c.primary)
@@ -838,10 +838,14 @@ function UI.MakeButton(parent, width, onClick, height, style)
 	b:HookScript("OnEnter", function()
 		b.hover = true
 		paintButton(b)
+		UI.ShowDisabledReason(b)
 	end)
 	b:HookScript("OnLeave", function()
 		b.hover, b.down = false, false
 		paintButton(b)
+		if b.disabledReason then
+			UI.HideTooltip()
+		end
 	end)
 	b:HookScript("OnMouseDown", function()
 		b.down = true
@@ -862,6 +866,21 @@ function UI.MakeButton(parent, width, onClick, height, style)
 	end
 	paintButton(b)
 	return b
+end
+
+-- Says why a button is disabled (nil clears it). The reason shows as a
+-- tooltip on hover, and only while the button is disabled.
+function UI.SetDisabledReason(b, reason)
+	b.disabledReason = reason
+end
+
+-- Shows the disabled reason of a button; true when a tooltip was shown.
+function UI.ShowDisabledReason(b)
+	if b.disabledReason and not b:IsEnabled() then
+		UI.ShowTooltip(b, "ANCHOR_RIGHT", { { b.disabledReason, nil, true } })
+		return true
+	end
+	return false
 end
 
 -- Changes a button's style: nil, "primary" or "danger".

@@ -131,6 +131,8 @@ local function paintRank()
 	ui.demoteBtn:SetText(
 		state.demoteTo and ("Demote: " .. state.demoteTo) or "Demote"
 	)
+	UI.SetDisabledReason(ui.promoteBtn, state.reason)
+	UI.SetDisabledReason(ui.demoteBtn, state.reason)
 	if state.canPromote then
 		ui.promoteBtn:Enable()
 	else
@@ -172,6 +174,7 @@ local function refresh()
 	end
 	paintRank()
 	ui.unlinkBtn:SetShown(model.mainName ~= nil)
+	UI.SetDisabledReason(ui.linkBtn, "This member is not in the roster.")
 	if model.inRoster then
 		ui.linkBtn:Enable()
 	else
