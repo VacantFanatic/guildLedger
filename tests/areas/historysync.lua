@@ -224,6 +224,27 @@ check(
 S.ResetSync()
 ch.Handle(Comm.Pack("K", NOW - 200, 2), "Peer-Realm")
 check(#drain() == 0, "log answer: a peer who is up to date gets nothing")
+
+-- entries sharing the peer's newest second are still sent
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 100)
+C.Add("joined", "G2", "Bob", nil, nil, NOW - 100)
+C.Add("joined", "G3", "Cid", nil, nil, NOW - 100)
+drain()
+ch.Handle(Comm.Pack("K", NOW - 100, 1), "Peer-Realm")
+local same = {}
+for _, m in ipairs(drain()) do
+	if m:sub(1, 1) == "L" then
+		same[#same + 1] = Comm.Unpack(m)
+	end
+end
+check(
+	#same == 2 and #same[1] + #same[2] == 2 + 6 * 3,
+	"log answer: entries sharing the peer's newest time are sent"
+)
+S.ResetSync()
+ch.Handle(Comm.Pack("K", NOW - 100, 3), "Peer-Realm")
+check(#drain() == 0, "log answer: same newest time and count gets nothing")
 reset()
 local packed = Comm.Pack(
 	"L",

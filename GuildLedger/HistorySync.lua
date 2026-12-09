@@ -213,7 +213,7 @@ local function sendLog(now)
 	end
 	local group, count = {}, 0
 	for _, e in ipairs(GL.Changelog.Shareable()) do
-		if e.t > from and count < MAX_ENTRIES_PER_ROUND then
+		if e.t >= from and count < MAX_ENTRIES_PER_ROUND then
 			count = count + 1
 			sentLog[from] = now
 			for _, v in ipairs({
@@ -249,7 +249,9 @@ local function onLogDigest(f, sender)
 	local last = shared[#shared]
 	local now = HistorySync.Now()
 	local recent = sentLog[newest] and now - sentLog[newest] < RESEND_HOLD
-	if last and last.t > newest and not recent then
+	local theirs = tonumber(f[3]) or 0
+	local more = last and last.t == newest and #shared > theirs
+	if last and (last.t > newest or more) and not recent then
 		pendingLog = math.min(pendingLog or newest, newest)
 		local asked = now
 		C_Timer.After(jitter(), function()
