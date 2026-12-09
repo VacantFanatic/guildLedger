@@ -159,7 +159,8 @@ function LootView.Build(parent)
 			LootView.SetMode(MODES[i])
 		end
 	)
-	ui.search = UI.MakeEditBox(panel, 200)
+	ui.search = UI.MakeEditBox(panel, 200, "Search")
+	panel.searchBox = ui.search -- Ctrl+F target (Window.lua)
 	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
 	ui.search:SetScript("OnTextChanged", function(self)
 		LootView.SetSearch(self:GetText())
@@ -188,14 +189,11 @@ function LootView.Build(parent)
 			UI.OpenMenu(LootView.RowMenu(r))
 		end,
 	})
-	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -8)
-	ui.empty:SetWidth(560)
-	ui.empty:SetJustifyH("LEFT")
-	ui.empty:SetText(
+	ui.empty = UI.EmptyMessage(
+		panel,
+		tbl.holder,
 		L["Nothing here yet. Epic drops from guild members in your group show up as they happen."]
 	)
-	UI.SetColor(ui.empty, T.textMuted)
 
 	panel:SetScript("OnShow", refresh)
 	Loot.Subscribe(function()

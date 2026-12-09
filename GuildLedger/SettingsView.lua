@@ -88,8 +88,11 @@ local function paintAppearance(s)
 	ui.look:SetText(Settings.LookLabel(s.look))
 	ui.look.selectedValue = s.look
 	paintPreview(s.look)
-	ui.buttons.reset:SetText(
-		confirm:Pending("reset") and "Click again" or "Reset"
+	UI.PaintConfirmButton(
+		ui.buttons.reset,
+		confirm:Pending("reset"),
+		"Reset",
+		"Click again"
 	)
 end
 
@@ -200,7 +203,7 @@ local function toggle(key, label, desc, get, set)
 		local b = UI.MakeButton(p, 60, function()
 			set(not get())
 			paint()
-		end, 24)
+		end, UI.BTN_H)
 		b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
 		ui.toggles[key] = b
 	end)
@@ -209,7 +212,7 @@ end
 -- A button for an action (not a setting).
 local function action(key, label, desc, text, onClick)
 	row(key, "action", label, desc, function(p, top)
-		local b = UI.MakeButton(p, 110, onClick, 24)
+		local b = UI.MakeButton(p, 110, onClick, UI.BTN_H)
 		b:SetText(text)
 		b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
 		ui.buttons[key] = b
@@ -241,7 +244,7 @@ local function stepper(key, label, desc, def)
 		local st = {}
 		st.next = UI.MakeButton(p, 24, function()
 			SettingsView.Step(key, 1)
-		end, 24)
+		end, UI.BTN_H)
 		st.next:SetText(">")
 		st.next:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
 		st.value = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -250,7 +253,7 @@ local function stepper(key, label, desc, def)
 		st.value:SetPoint("RIGHT", st.next, "LEFT", -4, 0)
 		st.prev = UI.MakeButton(p, 24, function()
 			SettingsView.Step(key, -1)
-		end, 24)
+		end, UI.BTN_H)
 		st.prev:SetText("<")
 		st.prev:SetPoint("RIGHT", st.value, "LEFT", -4, 0)
 		ui.steppers[key] = st
@@ -318,7 +321,7 @@ end
 -- Two clicks: the first asks, the second resets fonts, sizes and looks.
 function SettingsView.ResetAppearance()
 	SettingsView.message = ""
-	if confirm:Ask("reset") then
+	if confirm:Ask("reset", paint) then
 		Settings.Reset()
 	end
 	paint()
@@ -354,7 +357,7 @@ local function buildText()
 		"Your font file",
 		"A font file you put in GuildLedger\\Fonts. Type its name, then Load.",
 		function(p, top)
-			local load = UI.MakeButton(p, 56, SettingsView.LoadFile, 24)
+			local load = UI.MakeButton(p, 56, SettingsView.LoadFile, UI.BTN_H)
 			load:SetText("Load")
 			load:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
 			ui.file = UI.MakeEditBox(p, 126)
@@ -552,6 +555,22 @@ local function buildCrafting()
 	)
 end
 
+local function buildHistory()
+	heading(
+		"Guild history",
+		"Trends and the join, leave and rank log, shared between members."
+	)
+	toggle(
+		"shareHistory",
+		"Share guild history",
+		"Daily guild counts and joins, leaves and rank changes go to guild members who run GuildLedger, so newcomers get the history too. Notes are never shared. You still receive history when this is off.",
+		function()
+			return Settings.Get().shareHistory ~= false
+		end,
+		Settings.SetShareHistory
+	)
+end
+
 local function buildLoot()
 	heading("Loot and bank", "What the Loot tab records and when to beep.")
 	toggle(
@@ -654,12 +673,12 @@ local function roleStepper(key, name, label, desc, list, set, fmt)
 end
 
 local function buildRoleFit()
-	heading("Role fit", "How the Roles tab judges a group.")
+	heading("Role fit", "How the Role fit tab judges a group.")
 	roleStepper(
 		"size",
 		"size",
 		"Group size",
-		"The group size the Roles tab plans for.",
+		"The group size the Role fit tab plans for.",
 		GL.Roles.SIZES,
 		GL.Roles.SetSize,
 		function(n)
@@ -729,7 +748,7 @@ end
 local function buildReview()
 	heading(
 		"Review rules",
-		"When the Review tab suggests promotions or removals."
+		"When the Member review tab suggests promotions or removals."
 	)
 	stepper(
 		"rvFrom",
@@ -801,7 +820,7 @@ local function buildReview()
 	action(
 		"rvClear",
 		"Dismissed members",
-		"Brings back members you dismissed from the Review tab.",
+		"Brings back members you dismissed from the Member review tab.",
 		"Show again",
 		GL.Review.ClearDismissed
 	)
@@ -812,6 +831,22 @@ end
 ------------------------------------------------------------------------
 
 local current = 1
+
+local function buildHelp()
+	heading(
+		"Troubleshooting",
+		"Something not working? Copy a report to share when you ask for help."
+	)
+	action(
+		"report",
+		"Troubleshooting report",
+		"Opens a copyable report with no character, guild or member names.",
+		"Open report",
+		function()
+			GL.Report.Open()
+		end
+	)
+end
 
 function SettingsView.CurrentSection()
 	return current
@@ -881,11 +916,13 @@ local function build()
 	buildFloating()
 	buildPermissions()
 	buildCrafting()
+	buildHistory()
 	buildLoot()
 	buildReminders()
 	buildAttendance()
 	buildRoleFit()
 	buildReview()
+	buildHelp()
 	pane.height = -y + 16
 
 	buildNav()

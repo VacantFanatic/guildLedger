@@ -195,6 +195,88 @@ check(M.Ideas({ sort = "cost" })[2].profit < 0, "a loss is negative")
 prices[2000] = nil
 check(#M.Ideas() == 2, "a missing reagent price hides the idea")
 
+-- price history: the median smooths out spikes
+local P = ns.Prices
+local realTime = time
+local day = 1000
+time = function()
+	return day * 86400
+end
+local function scan(id, price)
+	prices[id] = price
+	return P.Smoothed(id)
+end
+db.prices = {}
+check(P.Median(9000) == nil, "no history means no median")
+scan(9000, 100)
+check(P.Smoothed(9000) == 100, "one sample falls back to the latest scan")
+day = day + 1
+scan(9000, 110)
+check(P.Median(9000) == nil, "two samples are not enough for a median")
+day = day + 1
+scan(9000, 900)
+check(P.Median(9000) == 110, "the median ignores a one-day spike")
+check(P.Smoothed(9000) == 110, "smoothed uses the median by default")
+check(P.Smoothed(9000, "latest") == 900, "latest mode uses the last scan")
+day = day + 1
+scan(9000, 120)
+check(P.Median(9000) == 115, "an even count averages the middle two")
+scan(9000, 130)
+check(#db.prices[9000] == 4, "a second change the same day replaces the sample")
+scan(9000, 130)
+check(#db.prices[9000] == 4, "an unchanged price adds nothing")
+day = day + 20
+scan(9000, 200)
+check(#db.prices[9000] == 1, "samples older than two weeks are dropped")
+prices[9000] = nil
+check(P.Smoothed(9000) == nil, "no scan price means no price")
+
+-- plain reads do not record; login prunes every list
+prices[9100] = 500
+check(
+	P.Auction(9100) == 500 and db.prices[9100] == nil,
+	"a plain read records nothing"
+)
+db.prices = {
+	[1] = { { d = day - 20, p = 5 }, { d = day, p = 6 } },
+	[2] = { { d = day - 30, p = 5 } },
+	[3] = {},
+}
+P.Prune()
+check(
+	#db.prices[1] == 1 and db.prices[1][1].p == 6,
+	"prune drops stale samples"
+)
+check(db.prices[2] == nil and db.prices[3] == nil, "prune drops empty lists")
+
+-- the market uses the median unless asked for the latest scan
+db.crafting.members[BOB].profs.Blacksmithing.recipes = { 1000 }
+db.crafting.members[BOB].profs.Alchemy = nil
+prices[1000], prices[2000], prices[2001] = 100000, 10000, 5000
+db.prices = {}
+M.Ideas()
+day = day + 1
+prices[1000] = 110000
+M.Ideas()
+day = day + 1
+prices[1000] = 400000
+M.Ideas()
+check(
+	M.Ideas({ priceMode = "latest" })[1].sell == 400000,
+	"latest mode prices from the last scan"
+)
+check(
+	M.Ideas()[1].sell == 110000,
+	"median mode shrugs off a one-scan spike in profit"
+)
+check(
+	M.Summary("latest"):find("last scan", 1, true)
+		and M.Summary():find("median", 1, true),
+	"the summary says which price it uses"
+)
+time = realTime
+db.prices = {}
+
 Auctionator = realAuc
 db.crafting = oldCrafting
 db.members[BOB] = nil

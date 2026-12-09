@@ -24,6 +24,7 @@ Settings.DEFAULTS = {
 	shiftToMove = false,
 	reduceMotion = false,
 	shareRecipes = true,
+	shareHistory = true,
 	requestSound = true,
 	look = "horde",
 }
@@ -227,6 +228,11 @@ end
 
 function Settings.SetShareRecipes(on)
 	store().shareRecipes = on and true or false
+	fire()
+end
+
+function Settings.SetShareHistory(on)
+	store().shareHistory = on and true or false
 	fire()
 end
 

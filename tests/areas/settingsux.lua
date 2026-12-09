@@ -36,6 +36,7 @@ check(
 	ui.buttons.reset:GetText():find("again", 1, true),
 	"the button says to click again"
 )
+check(ui.buttons.reset.style == "danger", "the pending reset is red")
 sv.ResetAppearance()
 check(db.settings.opacity == 1, "the second click resets")
 check(
@@ -145,3 +146,19 @@ ui.buttons.reloadNow.scripts.OnClick()
 check(reloaded == 1, "Reload now reloads out of combat")
 ReloadUI, InCombatLockdown = realReload, realCombat
 St.SetLook("horde")
+
+-- the troubleshooting report is a Settings button (it left the header chip)
+check(
+	ui.buttons.report ~= nil and seen.report.label == "Troubleshooting report",
+	"Settings has a Troubleshooting report button"
+)
+do
+	local opened = false
+	local real = ns.Report.Open
+	ns.Report.Open = function()
+		opened = true
+	end
+	ui.buttons.report.scripts.OnClick(ui.buttons.report)
+	ns.Report.Open = real
+	check(opened, "the button opens the troubleshooting report")
+end

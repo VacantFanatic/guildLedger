@@ -1,4 +1,4 @@
--- The small form behind "New goal" and "New request" in the Bank & gold tab.
+-- The small form behind "New goal" and "New request" in the Bank and gold tab.
 local _, GL = ...
 
 local Goals = GL.Goals
@@ -110,7 +110,7 @@ local function build()
 	ui.second:SetMaxLetters(8)
 	ui.second:SetPoint("TOPLEFT", 16, -122)
 	ui.message = UI.PanelMessage(frame, 300, 16, T.warning)
-	ui.submit = UI.MakeButton(frame, 130, BankForm.Submit, 26, "primary")
+	ui.submit = UI.MakeButton(frame, 130, BankForm.Submit, UI.BTN_H, "primary")
 	ui.submit:SetPoint("BOTTOMRIGHT", -16, 16)
 end
 

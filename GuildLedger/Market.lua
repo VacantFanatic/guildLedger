@@ -103,11 +103,12 @@ function Market.Available()
 	return Prices.Available()
 end
 
--- Reagent cost in copper, or nil when any price is unknown.
-local function costOf(list)
+-- Reagent cost in copper, or nil when any price is unknown. Mode is
+-- "median" (default) or "latest", see Prices.Smoothed.
+local function costOf(list, mode)
 	local total = 0
 	for _, m in ipairs(list) do
-		local price = Prices.Auction(m.id) or Prices.Vendor(m.id)
+		local price = Prices.Smoothed(m.id, mode) or Prices.Vendor(m.id)
 		if not price then
 			return nil
 		end
@@ -164,7 +165,8 @@ end
 -- Craftable items worth pricing: { key, name, prof, sell, cost, profit,
 -- margin, crafters }. Filter (all optional): prof, search, minProfit,
 -- minMargin (percent), maxCost, kind ("any", "consumable"), crafter ("any", "online", "me"), online
--- (guid set), sort ("profit", "margin", "sell", "cost").
+-- (guid set), sort ("profit", "margin", "sell", "cost"), priceMode
+-- ("median" of recent scans, the default, or "latest" scan).
 function Market.Ideas(filter)
 	filter = filter or {}
 	local out = {}
@@ -177,8 +179,8 @@ function Market.Ideas(filter)
 		)
 	do
 		local list = row.key > 0 and mats()[tostring(row.key)]
-		local sell = list and Prices.Auction(row.key)
-		local cost = sell and costOf(list)
+		local sell = list and Prices.Smoothed(row.key, filter.priceMode)
+		local cost = sell and costOf(list, filter.priceMode)
 		if cost then
 			local profit = math.floor(sell * (1 - AH_CUT)) - cost
 			local idea = {
@@ -278,17 +280,19 @@ function Market.Count()
 	return n
 end
 
-function Market.Summary()
+function Market.Summary(mode)
 	if not Market.Available() then
 		return "Install Auctionator to see prices here."
 	end
-	local n = #Market.Ideas()
+	local n = #Market.Ideas({ priceMode = mode })
 	if n == 0 then
 		return "Open a profession window to read its reagents, then scan the auction house."
 	end
 	return string.format(
-		"%d item%s priced. Profit is after the 5%% auction cut, from your last scan.",
+		"%d item%s priced. Profit is after the 5%% auction cut, from %s.",
 		n,
-		n == 1 and "" or "s"
+		n == 1 and "" or "s",
+		mode == "latest" and "your last scan"
+			or "the median of your recent scans"
 	)
 end

@@ -32,7 +32,13 @@ local RAID_COLS = {
 	{ x = 530, w = 70, label = "Recorded" },
 }
 
-local state = { members = {}, raids = {}, offset = 0, message = "" }
+local state = {
+	members = {},
+	raids = {},
+	offset = 0,
+	message = "",
+	focus = nil,
+}
 local ui = { memberRows = {}, raidRows = {}, headers = {} }
 
 local classColor = UI.ClassColor
@@ -135,6 +141,7 @@ local function paintHeaders(cols)
 end
 
 local function paintMemberRow(row, r)
+	UI.RowSelect(row, state.focus ~= nil and r.key == state.focus)
 	row.name:SetText(r.name)
 	row.name:SetTextColor(classColor(r.classFile))
 	row.attended:SetText(string.format("%d/%d", r.attended, r.eligible))
@@ -228,6 +235,26 @@ function AttendanceView.Reload()
 	paint()
 end
 
+-- Opens the member list scrolled to (and marking) one member; an alt shows
+-- as their main. Used by the roster profile's "Attendance" link.
+function AttendanceView.FocusMember(guid)
+	state.focus = GL.db.alts[guid] or guid
+	Attendance.SetView("members")
+	compute()
+	state.offset = 0
+	for i, m in ipairs(state.members) do
+		if m.key == state.focus then
+			state.offset = i - 1
+		end
+	end
+	state.offset = math.min(state.offset, maxOffset())
+	paint()
+end
+
+function AttendanceView.FocusedGuid()
+	return state.focus
+end
+
 function AttendanceView.SetView(name)
 	state.offset = 0
 	Attendance.SetView(name)
@@ -288,14 +315,14 @@ local function buildRaidRow(parent, index)
 	stripe(row, index)
 	local hover = row:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints()
-	hover:SetColorTexture(1, 1, 1, 0.06)
+	UI.Fill(hover, T.hover)
 	textCell(row, "date", RAID_COLS[1].x, RAID_COLS[1].w)
 	textCell(row, "title", RAID_COLS[2].x, RAID_COLS[2].w)
 	textCell(row, "present", RAID_COLS[3].x, RAID_COLS[3].w, true)
 	textCell(row, "signed", RAID_COLS[4].x, RAID_COLS[4].w, true)
 	textCell(row, "source", RAID_COLS[5].x, RAID_COLS[5].w)
 	UI.SetColor(row.date, T.textMuted)
-	UI.SetColor(row.source, T.textFaint)
+	UI.SetColor(row.source, T.textHint)
 	row:SetScript("OnMouseUp", function(self)
 		if self.model then
 			GL.RaidView.Open(self.model.id)
@@ -324,12 +351,12 @@ function AttendanceView.Build(parent)
 	-- Row 1: which list, what to count, record
 	ui.membersBtn = UI.MakeButton(panel, 100, function()
 		AttendanceView.SetView("members")
-	end, 24)
+	end, UI.BTN_H)
 	ui.membersBtn:SetText("Members")
 	ui.membersBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
 	ui.raidsBtn = UI.MakeButton(panel, 100, function()
 		AttendanceView.SetView("raids")
-	end, 24)
+	end, UI.BTN_H)
 	ui.raidsBtn:SetText("Raids")
 	ui.raidsBtn:SetPoint("LEFT", ui.membersBtn, "RIGHT", 4, 0)
 
@@ -339,9 +366,9 @@ function AttendanceView.Build(parent)
 	end, 24, "primary")
 	ui.recordBtn:SetText("Record now")
 	ui.recordBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
-	ui.autoBtn = UI.MakeButton(panel, 130, Attendance.ToggleAuto, 24)
+	ui.autoBtn = UI.MakeButton(panel, 130, Attendance.ToggleAuto, UI.BTN_H)
 	ui.autoBtn:SetPoint("RIGHT", ui.recordBtn, "LEFT", -6, 0)
-	ui.windowBtn = UI.MakeButton(panel, 130, Attendance.CycleWindow, 24)
+	ui.windowBtn = UI.MakeButton(panel, 130, Attendance.CycleWindow, UI.BTN_H)
 	ui.windowBtn:SetPoint("RIGHT", ui.autoBtn, "LEFT", -6, 0)
 
 	ui.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -374,7 +401,7 @@ function AttendanceView.Build(parent)
 		"No raids recorded yet. Join your raid group and press Record now, "
 			.. "or open an event's sign-ups and press Start raid."
 	)
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)

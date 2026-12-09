@@ -10,6 +10,7 @@ History: `CHANGELOG.md` (do not repeat it here). Roadmap: `docs/PLAN.md`.
 - `docs/dev/MEMBERS.md`: roster, ranks, roles, attendance, overview, review, absences, recruits, blocklist, activity.
 - `docs/dev/EVENTS.md`: scheduler, sign-ups, edit, polls, announce, instances, loot.
 - `docs/dev/ECONOMY.md`: crafting, bank, goals, market, watchlist, Forever API facts.
+- `docs/dev/EXTERNAL-DATA.md`: why no external DB from the addon, guild history sync.
 - `docs/RELEASING.md`, `docs/TROUBLESHOOTING.md`, `docs/CURSEFORGE.md`, `docs/ART_BRIEF.md`.
 
 Add new memory docs under `docs/dev/` and list them here. Document current behaviour there, not version narrative.

@@ -1,4 +1,4 @@
--- The Bank & gold tab: overview and log.
+-- The Bank and gold tab: overview and log.
 local ns, check = ...
 
 local V = ns.BankView

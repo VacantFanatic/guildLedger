@@ -11,7 +11,9 @@ local WIDTH, HEIGHT = 740 + UI.NAV_W, 520
 local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
-local NAV_BUTTON_H, NAV_GAP = 26, 4
+local NAV_BUTTON_H, NAV_GAP = UI.BTN_H, 4
+local CHIP_W = 150
+local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
 local groupButtons = {}
@@ -24,8 +26,18 @@ local TABS = {
 	{ key = "log", label = "Log", group = "guild" },
 	{ key = "roster", label = "Roster", group = "members" },
 	{ key = "alts", label = "Alts", group = "members" },
-	{ key = "roles", label = "Roles", group = "members", feature = "tabRoles" },
-	{ key = "review", label = "Review", group = "members", feature = "review" },
+	{
+		key = "roles",
+		label = "Role fit",
+		group = "members",
+		feature = "tabRoles",
+	},
+	{
+		key = "review",
+		label = "Member review",
+		group = "members",
+		feature = "review",
+	},
 	{
 		key = "recruits",
 		label = "Recruits",
@@ -33,11 +45,16 @@ local TABS = {
 		feature = "tabRecruits",
 	},
 	{ key = "schedule", label = "Schedule", group = "events" },
-	{ key = "raids", label = "Raids", group = "events", feature = "tabRaids" },
+	{
+		key = "raids",
+		label = "Attendance",
+		group = "events",
+		feature = "tabRaids",
+	},
 	{ key = "polls", label = "Polls", group = "events" },
 	{ key = "loot", label = "Loot", group = "events" },
 	{ key = "crafting", label = "Crafting", group = "economy" },
-	{ key = "bank", label = "Bank & gold", group = "economy" },
+	{ key = "bank", label = "Bank and gold", group = "economy" },
 	{ key = "market", label = "Market", group = "economy" },
 }
 
@@ -120,11 +137,18 @@ local function visibleKey(key)
 	return DEFAULT_TAB
 end
 
+local shownTab
+
 local function selectTab(key)
 	key = visibleKey(key)
 	if not panels[key] then
 		key = DEFAULT_TAB
 	end
+	-- a sidecar belongs to the tab that opened it
+	if shownTab and shownTab ~= key then
+		UI.CloseSidecar()
+	end
+	shownTab = key
 	local group = tabByKey(key).group
 	for _, tab in ipairs(TABS) do
 		local panel = panels[tab.key]
@@ -160,6 +184,22 @@ local function selectGroup(group)
 	end
 end
 
+-- Tooltip on each tab's search box that names the Ctrl+F shortcut.
+local function registerSearchTips()
+	for _, panel in pairs(panels) do
+		local box = rawget(panel, "searchBox")
+		if box then
+			box:SetScript("OnEnter", function(self)
+				UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
+					{ "Search" },
+					{ "Shortcut: Ctrl+F", UI.TIP.muted },
+				})
+			end)
+			box:SetScript("OnLeave", UI.HideTooltip)
+		end
+	end
+end
+
 local function build()
 	frame = UI.MakePanel("GuildLedgerWindow", WIDTH, HEIGHT, {
 		minW = MIN_W,
@@ -174,13 +214,26 @@ local function build()
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
-	frame.title:SetText("GuildLedger " .. (GL.version or ""))
+	frame.title:SetText("GuildLedger")
+	-- the version rides small and muted beside the name
+	frame.version =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.version:SetPoint("BOTTOMLEFT", frame.title, "BOTTOMRIGHT", 6, 1)
+	frame.version:SetText(GL.version or "")
+	UI.SetColor(frame.version, UI.TOKENS.textMuted)
 
-	for _, group in ipairs(GROUPS) do
+	for i, group in ipairs(GROUPS) do
 		local b = UI.MakeButton(frame, GROUP_W, function()
 			selectGroup(group.key)
-		end, 24)
+		end, UI.BTN_H)
 		b:SetText(group.label)
+		b:SetScript("OnEnter", function(self)
+			UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
+				{ group.label },
+				{ "Shortcut: Ctrl+" .. i, UI.TIP.muted },
+			})
+		end)
+		b:SetScript("OnLeave", UI.HideTooltip)
 		groupButtons[group.key] = b
 	end
 
@@ -200,33 +253,61 @@ local function build()
 
 	GL.Chrome.Dress(frame, navFrame)
 
-	local gear = UI.MakeButton(frame, 24, function()
+	-- header: close (28, TOPRIGHT -2,-2), gear (28) and the status chip, 6px
+	-- apart and centred on the close button's line
+	local size, gap = UI.HEADER_BTN, UI.HEADER_GAP
+	local headerX = -(2 + size + gap)
+	local headerY = -2
+	local gear = UI.MakeButton(frame, size, function()
 		GL.SettingsView.Toggle()
-	end, 24)
-	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -10)
+	end, size)
+	frame.gear = gear
+	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
-	gear.icon:SetPoint("TOPLEFT", 3, -3)
-	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	gear.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+	gear.icon:SetPoint("TOPLEFT", 4, -4)
+	gear.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+	gear.icon:SetTexture(GEAR_GLYPH)
+	local function tintGear(color)
+		gear.icon:SetVertexColor(color[1], color[2], color[3])
+	end
+	tintGear(UI.TOKENS.textMuted)
 	gear:SetScript("OnEnter", function(self)
+		tintGear(UI.TOKENS.accent)
 		UI.ShowTooltip(self, "ANCHOR_BOTTOM", { { "Settings" } })
 	end)
-	gear:SetScript("OnLeave", UI.HideTooltip)
+	gear:SetScript("OnLeave", function()
+		tintGear(UI.TOKENS.textMuted)
+		UI.HideTooltip()
+	end)
 
-	-- who else has the addon; a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 170, function()
-		GL.Report.Open()
-	end, 22)
-	frame.pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -12)
+	-- who else has the addon ("3 guildmates synced"): a plain status label,
+	-- not a button; the troubleshooting report lives in Settings
+	frame.pill = CreateFrame("Frame", nil, frame)
+	frame.pill:SetSize(CHIP_W, UI.BTN_H)
+	frame.pill:SetPoint(
+		"TOPRIGHT",
+		frame,
+		"TOPRIGHT",
+		headerX - size - gap,
+		headerY - (size - UI.BTN_H) / 2
+	)
+	frame.pill:EnableMouse(true)
+	frame.pill.label =
+		frame.pill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.pill.label:SetAllPoints()
+	frame.pill.label:SetJustifyH("RIGHT")
+	UI.SetColor(frame.pill.label, UI.TOKENS.textMuted)
+	frame.pill.label:SetText(GL.Craft.PeerText())
 	frame.pill:SetScript("OnEnter", function(self)
-		UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
-			{ "Other players running GuildLedger" },
-			{ "Click for the troubleshooting report." },
-		})
+		local lines = {}
+		for i, text in ipairs(GL.Craft.PeerTip()) do
+			lines[i] = { text }
+		end
+		UI.ShowTooltip(self, "ANCHOR_BOTTOM", lines)
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 	end)
 
 	panels.overview = GL.OverviewView.Build(frame)
@@ -245,6 +326,15 @@ local function build()
 	panels.market = GL.MarketView.Build(frame)
 	panels.loot = GL.LootView.Build(frame)
 
+	registerSearchTips()
+	-- Unverified in game: a keyboard-enabled frame normally swallows every
+	-- key, so unhandled keys are passed on (this call is also what lets
+	-- movement and chat keys work). Focused edit boxes take keys first.
+	frame:EnableKeyboard(true)
+	frame:SetScript("OnKeyDown", function(self, key)
+		self:SetPropagateKeyboardInput(not Window.HandleKey(key))
+	end)
+
 	frame:SetScript("OnHide", function()
 		UI.CloseSidecar()
 		UI.ClosePopups()
@@ -257,12 +347,42 @@ end
 function Window.Refresh()
 	if frame then
 		GL.Settings.Apply()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 		layoutTabs()
 		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 		GL.ScheduleView.ApplyPermissions()
 		GL.SignupView.ApplyPermissions()
 	end
+end
+
+-- The panel of a tab, once the window is built.
+function Window.Panel(key)
+	return panels[key]
+end
+
+-- The tabs in menu order (key, label, group), for tests and shortcuts.
+function Window.Tabs()
+	return TABS
+end
+
+-- Window shortcuts: Ctrl+1..4 open a main button, Ctrl+F focuses the search
+-- box of the open tab. Returns true when the key was used.
+function Window.HandleKey(key)
+	if not (IsControlKeyDown and IsControlKeyDown()) then
+		return false
+	end
+	local group = GROUPS[tonumber(key) or 0]
+	if group and #groupTabs(group.key) > 0 then
+		selectGroup(group.key)
+		return true
+	end
+	local panel = key == "F" and shownTab and panels[shownTab]
+	local box = panel and rawget(panel, "searchBox")
+	if box then
+		box:SetFocus()
+		return true
+	end
+	return false
 end
 
 -- Opens the window on a tab (the window stays open if it already is).
@@ -276,6 +396,11 @@ function Window.OpenTab(key)
 	end
 	GL.Launcher.StopPulse()
 	Window.Refresh()
+end
+
+-- The left-menu button of a tab (tests read its label and height).
+function Window.NavButton(key)
+	return navButtons[key]
 end
 
 function Window.IsShown()

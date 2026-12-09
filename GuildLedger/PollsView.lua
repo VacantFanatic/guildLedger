@@ -62,7 +62,7 @@ local function endsText(poll, now)
 	if status == "open" then
 		return PollsView.Duration(left), T.success
 	end
-	return "closed", T.textFaint
+	return "closed", T.textHint
 end
 
 local function youText(poll, now)
@@ -73,7 +73,7 @@ local function youText(poll, now)
 	elseif status == "open" and me and Polls.CanVote(poll, me) then
 		return "vote now", T.warning
 	end
-	return "-", T.textFaint
+	return "-", T.textHint
 end
 
 local function commText()
@@ -81,7 +81,7 @@ local function commText()
 	if s == "working" then
 		return "Guild messages: working", T.success
 	elseif s == "untested" then
-		return "Guild messages: not tested yet", T.textFaint
+		return "Guild messages: not tested yet", T.textHint
 	end
 	return "Guild messages: " .. s, T.danger
 end
@@ -125,6 +125,7 @@ local function paintList()
 	UI.SetColor(ui.comm, colour)
 	local me = Polls.MyGuid()
 	local officer = me and Polls.IsOfficer(me)
+	UI.SetDisabledReason(ui.newBtn, "Only officers can create polls.")
 	if officer then
 		ui.newBtn:Enable()
 	else
@@ -134,7 +135,12 @@ local function paintList()
 		"Officers: " .. Polls.RankName(Polls.OfficerRank()) .. "+"
 	)
 	ui.hint:SetText(
-		officer and "" or "Only officers can create polls. Everyone can vote."
+		officer and ""
+			or (
+				"Only "
+				.. GL.Permissions.RankNeeded()
+				.. " can create polls. Everyone can vote."
+			)
 	)
 end
 
@@ -181,6 +187,11 @@ function PollsView.PaintDetail()
 		local text = poll.options[i]
 		if text then
 			row.button:SetText(text)
+			UI.SetDisabledReason(
+				row.button,
+				status == "open" and "You cannot vote in this poll."
+					or "This poll is closed."
+			)
 			if canVote then
 				row.button:Enable()
 			else
@@ -263,7 +274,12 @@ function PollsView.Delete()
 	if not poll then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			PollsView.PaintDetail()
+		end)
+	then
 		local ok, err = Polls.Delete(state.pollId)
 		if ok then
 			detail:Hide()
@@ -340,14 +356,14 @@ local function buildDetail()
 	ui.dVoters:SetWidth(INNER)
 	ui.dVoters:SetJustifyH("LEFT")
 	ui.dVoters:SetJustifyV("TOP")
-	UI.SetColor(ui.dVoters, T.textFaint)
+	UI.SetColor(ui.dVoters, T.textHint)
 
 	ui.dMessage = UI.PanelMessage(detail, INNER, 52)
 
-	ui.closeBtn = UI.MakeButton(detail, 110, PollsView.Close, 26)
+	ui.closeBtn = UI.MakeButton(detail, 110, PollsView.Close, UI.BTN_H)
 	ui.closeBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 16, 16)
 	ui.closeBtn:SetText("Close poll")
-	ui.deleteBtn = UI.MakeButton(detail, 170, PollsView.Delete, 26)
+	ui.deleteBtn = UI.MakeButton(detail, 170, PollsView.Delete, UI.BTN_H)
 	ui.deleteBtn:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -16, 16)
 end
 
@@ -478,7 +494,7 @@ local function buildCreate()
 
 	c.message = UI.PanelMessage(create, INNER, 52)
 
-	c.send = UI.MakeButton(create, 140, PollsView.Create, 26, "primary")
+	c.send = UI.MakeButton(create, 140, PollsView.Create, UI.BTN_H, "primary")
 	c.send:SetPoint("BOTTOMLEFT", create, "BOTTOMLEFT", 16, 16)
 	c.send:SetText("Send to guild")
 end
@@ -518,7 +534,7 @@ function PollsView.Build(parent)
 	ui.newBtn:SetText("New poll")
 	ui.rankBtn = UI.MakeButton(panel, 150, function()
 		Polls.CycleOfficerRank()
-	end, 24)
+	end, UI.BTN_H)
 	ui.rankBtn:SetPoint("RIGHT", ui.newBtn, "LEFT", -8, 0)
 
 	tbl = UI.MakeTable(panel, {
@@ -546,10 +562,10 @@ function PollsView.Build(parent)
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No polls yet. Officers can start one with New poll.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 	ui.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
-	UI.SetColor(ui.hint, T.textFaint)
+	UI.SetColor(ui.hint, T.textHint)
 
 	panel:SetScript("OnShow", refresh)
 

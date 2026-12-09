@@ -29,10 +29,10 @@ end
 
 -- rank: needs officer rank. game: optional function; only false denies.
 Permissions.FEATURES = {
-	tabRoles = { label = "Roles tab", rank = true },
-	tabRaids = { label = "Raids tab", rank = true },
+	tabRoles = { label = "Role fit tab", rank = true },
+	tabRaids = { label = "Attendance tab", rank = true },
 	tabRecruits = { label = "Recruits tab", rank = true },
-	review = { label = "Review tab", rank = true },
+	review = { label = "Member review tab", rank = true },
 	announce = { label = "Announcements", rank = true },
 	absences = { label = "Away notices", rank = true },
 	blocklist = { label = "Do-not-invite list", rank = true },
@@ -50,6 +50,12 @@ end
 
 function Permissions.SetEnabled(on)
 	settings().enabled = on and true or false
+end
+
+-- "Officer and above": the rank a locked feature needs, for messages that
+-- tell the player what to do next.
+function Permissions.RankNeeded()
+	return GL.Polls.RankName(GL.Roster.OfficerRank()) .. " and above"
 end
 
 -- Can the current character use this feature?
