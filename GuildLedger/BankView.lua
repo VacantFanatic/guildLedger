@@ -1,4 +1,4 @@
--- Bank & gold tab. One table, relabelled per view: the overview (who put
+-- Bank and gold tab. One table, relabelled per view: the overview (who put
 -- gold in), the log, and later goals and requests.
 local _, GL = ...
 

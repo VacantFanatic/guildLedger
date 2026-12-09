@@ -1,4 +1,4 @@
--- Goals and requests in the Bank & gold tab, and the form that makes them.
+-- Goals and requests in the Bank and gold tab, and the form that makes them.
 local ns, check = ...
 
 local V = ns.BankView

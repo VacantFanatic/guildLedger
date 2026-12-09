@@ -156,7 +156,7 @@ local function buttons(list)
 	local def = { y = y, buttons = {}, widths = {} }
 	for _, b in ipairs(list) do
 		local width = b.width + (b.toggle and 34 or 0)
-		local btn = UI.MakeButton(host, width, b.onClick, 24)
+		local btn = UI.MakeButton(host, width, b.onClick, UI.BTN_H)
 		btn.baseText = b.text
 		btn:SetText(b.text or "")
 		local tip = b.tip
@@ -298,7 +298,7 @@ local function buildText()
 	ui.file:SetScript("OnEnterPressed", function()
 		SettingsView.LoadFile()
 	end)
-	local load = UI.MakeButton(host, 64, SettingsView.LoadFile, 24)
+	local load = UI.MakeButton(host, 64, SettingsView.LoadFile, UI.BTN_H)
 	load:SetText("Load")
 	load:SetPoint("LEFT", ui.file, "RIGHT", 6, 0)
 	y = y - ROW

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Buttons now come in two heights: `UI.BTN_H` (24, primary) and `UI.BTN_H_SMALL` (20, list rows and Export). The left-menu tab buttons were 26 and are now 24 (#70).
+- The "Bank & gold" tab is now "Bank and gold", like the other tab labels (#70).
+- The window title is just "GuildLedger"; the version sits beside it, small and muted (#70).
+
 ## [0.34.0] - 2026-12-09
 
 ### Changed

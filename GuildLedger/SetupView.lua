@@ -131,7 +131,7 @@ local function buildOptionsPage(page)
 		local y = -40 - (i - 1) * 56
 		local b = UI.MakeButton(page, INNER, function()
 			SetupView.Toggle(o.key)
-		end, 24)
+		end, UI.BTN_H)
 		b.baseText = o.text
 		b:SetText(o.text)
 		b:SetPoint("TOPLEFT", 0, y)

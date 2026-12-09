@@ -18,29 +18,33 @@ function RunSpacingTests()
 		"buttons are created at the default height"
 	)
 
-	-- header: gear and peer pill sit on the spacing scale, share a vertical
-	-- centre, and stay clear of the close button (x -2..-34) and each other
 	local win = GuildLedgerWindow
-	local gear, pill = win.gear, win.pill
-	check(gear ~= nil and pill ~= nil, "header gear and peer pill exist")
-	local ga, pa = rawget(gear, "anchor"), rawget(pill, "anchor")
-	local G = U.GUTTER
+	-- one primary and one compact button height
 	check(
-		ga[4] == -(2 * G + 8) and ga[5] == -(G - 4),
-		"gear offset is GUTTER based (x "
-			.. tostring(ga[4])
-			.. ", y "
-			.. tostring(ga[5])
-			.. ")"
+		U.BTN_H == 24 and U.BTN_H_SMALL == 20,
+		"button heights are UI.BTN_H 24 and UI.BTN_H_SMALL 20"
+	)
+	local bankNav = ns.Window.NavButton("bank")
+	check(
+		bankNav ~= nil and bankNav:GetHeight() == U.BTN_H,
+		"nav buttons use the primary height"
 	)
 	check(
-		pa[4] == ga[4] - gear:GetWidth() - 8,
-		"pill sits one 8px step left of the gear (x " .. tostring(pa[4]) .. ")"
+		bankNav:GetText() == "Bank and gold",
+		"the bank tab reads Bank and gold, like the other plain labels"
+	)
+
+	-- the window title is the name only; the version is small and muted
+	check(
+		win.title:GetText() == "GuildLedger",
+		"the large title is the addon name only"
 	)
 	check(
-		ga[5] - gear:GetHeight() / 2 == pa[5] - pill:GetHeight() / 2,
-		"gear and pill share a vertical centre"
+		win.version ~= nil
+			and win.version:GetText() ~= ""
+			and win.version:GetText() ~= win.title:GetText()
+			and win.version.textColor ~= nil,
+		"the version sits beside the title, small and muted"
 	)
-	check(-ga[4] >= 2 + 32 + 4, "gear clears the close button")
 end
 RunSpacingTests()

@@ -297,16 +297,16 @@ local function buildForm()
 	f.joined = form:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	f.joined:SetPoint("TOPLEFT", 16, -346)
 	UI.SetColor(f.joined, T.success)
-	f.profile = UI.MakeButton(form, 120, RecruitsView.OpenProfile, 24)
+	f.profile = UI.MakeButton(form, 120, RecruitsView.OpenProfile, UI.BTN_H)
 	f.profile:SetText("Open profile")
 	f.profile:SetPoint("TOPLEFT", 16, -366)
 
 	f.message = UI.PanelMessage(form, INNER, 52)
 
-	f.save = UI.MakeButton(form, 110, RecruitsView.Save, 26, "primary")
+	f.save = UI.MakeButton(form, 110, RecruitsView.Save, UI.BTN_H, "primary")
 	f.save:SetText("Save")
 	f.save:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 16, 16)
-	f.delete = UI.MakeButton(form, 170, RecruitsView.Delete, 26)
+	f.delete = UI.MakeButton(form, 170, RecruitsView.Delete, UI.BTN_H)
 	f.delete:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -16, 16)
 end
 
@@ -360,7 +360,7 @@ function RecruitsView.Build(parent)
 
 	ui.blockBtn = UI.MakeButton(panel, 130, function()
 		GL.BlocklistView.Open(nil)
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	ui.blockBtn:SetText("Do not invite")
 	ui.blockBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 	ui.needs = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

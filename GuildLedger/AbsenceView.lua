@@ -117,7 +117,7 @@ local function buildRow(parent, index)
 		if row.entry then
 			AbsenceView.Remove(row.entry)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row
@@ -150,7 +150,7 @@ local function build()
 	ui.note = UI.MakeEditBox(frame, 250)
 	ui.note:SetMaxLetters(Absences.NOTE_MAX)
 	ui.note:SetPoint("TOPLEFT", 16, -120)
-	local add = UI.MakeButton(frame, 80, AbsenceView.Save, 24, "primary")
+	local add = UI.MakeButton(frame, 80, AbsenceView.Save, UI.BTN_H, "primary")
 	add:SetText("Add")
 	add:SetPoint("LEFT", ui.note, "RIGHT", 10, 0)
 

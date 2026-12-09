@@ -11,7 +11,7 @@ local WIDTH, HEIGHT = 740 + UI.NAV_W, 520
 local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
-local NAV_BUTTON_H, NAV_GAP = 26, 4
+local NAV_BUTTON_H, NAV_GAP = UI.BTN_H, 4
 local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
@@ -38,7 +38,7 @@ local TABS = {
 	{ key = "polls", label = "Polls", group = "events" },
 	{ key = "loot", label = "Loot", group = "events" },
 	{ key = "crafting", label = "Crafting", group = "economy" },
-	{ key = "bank", label = "Bank & gold", group = "economy" },
+	{ key = "bank", label = "Bank and gold", group = "economy" },
 	{ key = "market", label = "Market", group = "economy" },
 }
 
@@ -182,12 +182,18 @@ local function build()
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
-	frame.title:SetText("GuildLedger " .. (GL.version or ""))
+	frame.title:SetText("GuildLedger")
+	-- the version rides small and muted beside the name
+	frame.version =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.version:SetPoint("BOTTOMLEFT", frame.title, "BOTTOMRIGHT", 6, 1)
+	frame.version:SetText(GL.version or "")
+	UI.SetColor(frame.version, UI.TOKENS.textMuted)
 
 	for _, group in ipairs(GROUPS) do
 		local b = UI.MakeButton(frame, GROUP_W, function()
 			selectGroup(group.key)
-		end, 24)
+		end, UI.BTN_H)
 		b:SetText(group.label)
 		groupButtons[group.key] = b
 	end
@@ -214,7 +220,7 @@ local function build()
 	local headerY = -(UI.GUTTER - 4)
 	local gear = UI.MakeButton(frame, 24, function()
 		GL.SettingsView.Toggle()
-	end, 24)
+	end, UI.BTN_H)
 	frame.gear = gear
 	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
@@ -238,7 +244,7 @@ local function build()
 	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
 	frame.pill = UI.MakeButton(frame, 80, function()
 		GL.Report.Open()
-	end, 24)
+	end, UI.BTN_H)
 	frame.pill:SetPoint(
 		"TOPRIGHT",
 		frame,
@@ -305,6 +311,11 @@ function Window.OpenTab(key)
 	end
 	GL.Launcher.StopPulse()
 	Window.Refresh()
+end
+
+-- The left-menu button of a tab (tests read its label and height).
+function Window.NavButton(key)
+	return navButtons[key]
 end
 
 function Window.IsShown()

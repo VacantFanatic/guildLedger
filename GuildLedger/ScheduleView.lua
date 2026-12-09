@@ -491,13 +491,14 @@ local function buildDialog()
 	dialog.error:SetJustifyH("LEFT")
 	UI.SetColor(dialog.error, T.danger)
 
-	local create = UI.MakeButton(frame, 120, ScheduleView.Submit, 26, "primary")
+	local create =
+		UI.MakeButton(frame, 120, ScheduleView.Submit, UI.BTN_H, "primary")
 	create:SetText("Create event")
 	create:SetPoint("BOTTOMLEFT", 14, 12)
 	dialog.create = create
 	local cancel = UI.MakeButton(frame, 90, function()
 		frame:Hide()
-	end, 26)
+	end, UI.BTN_H)
 	cancel:SetText("Cancel")
 	cancel:SetPoint("LEFT", create, "RIGHT", 8, 0)
 end
@@ -693,7 +694,7 @@ function ScheduleView.Build(parent)
 	local panel = UI.ContentPanel(parent)
 
 	local newBtn =
-		UI.MakeButton(panel, 104, ScheduleView.OpenDialog, 24, "primary")
+		UI.MakeButton(panel, 104, ScheduleView.OpenDialog, UI.BTN_H, "primary")
 	ui.newBtn = newBtn
 	newBtn:SetText("+ New event")
 	newBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
@@ -701,14 +702,14 @@ function ScheduleView.Build(parent)
 		if not Schedule.OpenBlizzardCalendar() then
 			GL.Print("The game's calendar window could not be opened.")
 		end
-	end, 24)
+	end, UI.BTN_H)
 	calBtn:SetText("Open game calendar")
 	calBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0)
 	local refreshBtn = UI.MakeButton(panel, 76, function()
 		Schedule.RequestData()
 		ScheduleView.Reload()
 		Schedule.RefreshSignups(nil, GL.SignupView.Current() ~= nil)
-	end, 24)
+	end, UI.BTN_H)
 	refreshBtn:SetText("Refresh")
 	refreshBtn:SetPoint("LEFT", calBtn, "RIGHT", 6, 0)
 
@@ -719,7 +720,7 @@ function ScheduleView.Build(parent)
 		local r = Schedule.REMINDERS[i]
 		local chip = UI.MakeButton(panel, 46, function()
 			Schedule.ToggleReminder(r.key)
-		end, 24)
+		end, UI.BTN_H)
 		chip:SetText(r.label)
 		chip:SetScript("OnEnter", function(self)
 			showReminderTooltip(self, r)
@@ -752,7 +753,7 @@ function ScheduleView.Build(parent)
 	end, 24, "primary")
 	ui.nextBtn:SetText("Create next")
 	ui.nextBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -84, -52)
-	ui.clearBtn = UI.MakeButton(panel, 76, Schedule.ClearPending, 24)
+	ui.clearBtn = UI.MakeButton(panel, 76, Schedule.ClearPending, UI.BTN_H)
 	ui.clearBtn:SetText("Discard")
 	ui.clearBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
 

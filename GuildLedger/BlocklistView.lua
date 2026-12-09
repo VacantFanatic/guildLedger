@@ -87,7 +87,7 @@ local function buildRow(parent, index)
 		if row.item then
 			BlocklistView.Remove(row.item)
 		end
-	end, 20)
+	end, UI.BTN_H_SMALL)
 	row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row:Hide()
 	return row
@@ -112,7 +112,7 @@ local function build()
 	ui.reason = UI.MakeEditBox(frame, 250)
 	ui.reason:SetMaxLetters(Blocklist.REASON_MAX)
 	ui.reason:SetPoint("TOPLEFT", 16, -116)
-	local add = UI.MakeButton(frame, 80, BlocklistView.Add, 24, "primary")
+	local add = UI.MakeButton(frame, 80, BlocklistView.Add, UI.BTN_H, "primary")
 	add:SetText("Add")
 	add:SetPoint("LEFT", ui.reason, "RIGHT", 10, 0)
 

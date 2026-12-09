@@ -616,7 +616,7 @@ local function buildSearchRow(panel)
 		ui.lastRequest = nil
 		requestRoster()
 		View.Reload()
-	end, 24)
+	end, UI.BTN_H)
 	ui.refreshBtn:SetText("Refresh")
 	ui.refreshBtn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
 end
@@ -693,7 +693,7 @@ local function watchResize(panel, rows, rowsWidth)
 end
 
 local function buildFooter(panel)
-	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, 20)
+	ui.exportBtn = UI.MakeButton(panel, 90, View.Export, UI.BTN_H_SMALL)
 	ui.exportBtn:SetText("Export")
 	ui.exportBtn:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
 

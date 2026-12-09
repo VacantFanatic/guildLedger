@@ -6,6 +6,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 - Tailwind palette translated to tokens in `UI.lua` (`UI.TOKENS`, `UI.COLORS`); views never hard-code colours (`tests/colors.test.js` scans for literals; chat colour codes use `UI.ColorCode(T.x)`; `T.hover` is the row hover overlay). Flat panels and inputs, one amber accent. Button and input edges use `COLORS.borderControl` (3:1 against panel and bg in every look, tested); `COLORS.border` is for dividers and panels.
 - Text colours: `T.text`, `T.textMuted`, `T.textHint` for hints and empty states (4.5:1 in every look; a test checks it). `T.textFaint` is decorative only. `UI.FOCUS_RING` (2px) is the ring on a focused text box.
+- Button heights: `UI.BTN_H` (24, primary: header, nav, forms) and `UI.BTN_H_SMALL` (20, list rows, Export). Views pass these, never literals. Window title is "GuildLedger" with the version in a small muted `frame.version` beside it.
 - `UI.MakePanel`: three-ring boundary (grey, dark, faint amber), top level, resize handle (sizes in `db.ui.sizes`, `/gl reset` clears). Main window opens 740 wide.
 - `UI.OpenSidecar`/`UI.DockBeside` dock on the side with room (`UI.SidecarSide`) and Raise the panel. The open row is highlighted: `UI.AddSelection`/`UI.RowSelect`, `MakeTable` `spec.isSelected`, repaint via `UI.OnSidecarChange`.
 - Lists: `UI.MakeTable` (Log, Schedule, Recruits, Polls, Craft), `UI.FitRows`/`ResizeList` (other lists) show as many rows as fit. `UI.Stripe` (alternate band), `UI.BoxAround` (border and fill). Use these, not inline textures.

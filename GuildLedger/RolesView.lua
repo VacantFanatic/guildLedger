@@ -185,7 +185,7 @@ local function buildRow(parent, index)
 			if row.entry then
 				RolesView.AssignRole(row.entry, def.role)
 			end
-		end, 20)
+		end, UI.BTN_H_SMALL)
 		b:SetText(def.label)
 		if anchor then
 			b:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
@@ -211,13 +211,13 @@ function RolesView.Build(parent)
 	end)
 
 	-- Row 1: what to count
-	ui.sizeBtn = UI.MakeButton(panel, 130, Roles.CycleSize, 24)
+	ui.sizeBtn = UI.MakeButton(panel, 130, Roles.CycleSize, UI.BTN_H)
 	ui.sizeBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-	ui.activeBtn = UI.MakeButton(panel, 110, Roles.CycleActive, 24)
+	ui.activeBtn = UI.MakeButton(panel, 110, Roles.CycleActive, UI.BTN_H)
 	ui.activeBtn:SetPoint("LEFT", ui.sizeBtn, "RIGHT", 6, 0)
-	ui.levelBtn = UI.MakeButton(panel, 140, Roles.CycleLevel, 24)
+	ui.levelBtn = UI.MakeButton(panel, 140, Roles.CycleLevel, UI.BTN_H)
 	ui.levelBtn:SetPoint("LEFT", ui.activeBtn, "RIGHT", 6, 0)
-	ui.altsBtn = UI.MakeButton(panel, 140, Roles.ToggleAlts, 24)
+	ui.altsBtn = UI.MakeButton(panel, 140, Roles.ToggleAlts, UI.BTN_H)
 	ui.altsBtn:SetPoint("LEFT", ui.levelBtn, "RIGHT", 6, 0)
 
 	-- Row 2: the target group
@@ -262,7 +262,7 @@ function RolesView.Build(parent)
 	UI.SetColor(ui.summary, T.textMuted)
 
 	-- The list: who needs a role, or who fills each one
-	ui.listBtn = UI.MakeButton(panel, 200, Roles.CycleList, 24)
+	ui.listBtn = UI.MakeButton(panel, 200, Roles.CycleList, UI.BTN_H)
 	ui.listBtn:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -166)
 	local hint =
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
