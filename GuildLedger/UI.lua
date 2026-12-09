@@ -328,9 +328,9 @@ local function makeTableRow(tbl, spec, index)
 		UI.SetColor(fs, c.color or T.text)
 		row.cells[c.key] = fs
 	end
-	row:SetScript("OnMouseUp", function(self)
+	row:SetScript("OnMouseUp", function(self, button)
 		if self.rec and spec.onClick then
-			spec.onClick(self.rec, self)
+			spec.onClick(self.rec, self, button)
 		end
 	end)
 	row:SetScript("OnEnter", function(self)
@@ -359,7 +359,7 @@ end
 --   maxRows   rows built (default 40); defaultRows when the size is unknown
 --   flexText  { fontString, margin }: kept as wide as the panel less margin
 --   bar       true for a coloured bar at each row's left edge (row.bar)
---   onClick(rec, row), onEnter(rec, row), onLeave(rec, row)
+--   onClick(rec, row, button), onEnter(rec, row), onLeave(rec, row)
 -- Returns a table object: tbl:Paint(list, fill) shows list[offset + i] in
 -- the visible rows by calling fill(row, rec) (row.cells[key] are the font
 -- strings); tbl.offset, tbl:Visible(), tbl:Relayout(), tbl.onScroll.

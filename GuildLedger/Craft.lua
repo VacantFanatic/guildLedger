@@ -25,6 +25,7 @@ local LOGIN_DELAY = 12
 local ANNOUNCE_EVERY = 3600
 local ASK_HOLD, RESEND_HOLD = 300, 120
 local SCAN_DELAY = 1.5
+local ITEMS_DELAY = 0.5
 
 local ch = Comm.New(Craft.PREFIX)
 local jitter = function()
@@ -70,6 +71,22 @@ Craft.Subscribe = events.Subscribe
 function Craft.ParseItemID(link)
 	local id = type(link) == "string" and link:match("item:(%d+)")
 	return id and tonumber(id) or nil
+end
+
+-- The profession-window heading (Legs, Enchant Weapon...) learned from my
+-- own scans; "Other" when this recipe was never scanned here.
+function Craft.RecipeHeading(key)
+	local cats = store().cats
+	return cats and cats[tostring(key)] or "Other"
+end
+
+local function headingOf(T, ri)
+	if not (ri.categoryID and T.GetCategoryInfo) then
+		return nil
+	end
+	local ok, info = pcall(T.GetCategoryInfo, ri.categoryID)
+	local name = ok and type(info) == "table" and info.name
+	return type(name) == "string" and name ~= "" and name or nil
 end
 
 function Craft.RecipeName(key)
@@ -137,6 +154,8 @@ function Craft.ScanOwn(at)
 		return nil
 	end
 	local recipes, names = {}, store().names
+	local cats = store().cats or {}
+	store().cats = cats
 	for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
 		local ri = T.GetRecipeInfo(id)
 		if ri and ri.learned and #recipes < MAX_RECIPES then
@@ -148,6 +167,10 @@ function Craft.ScanOwn(at)
 			end
 			if ri.name then
 				names[tostring(key)] = ri.name
+			end
+			local heading = headingOf(T, ri)
+			if heading then
+				cats[tostring(key)] = heading
 			end
 		end
 	end
@@ -758,6 +781,7 @@ function Craft.RecipeRows(online, search, onlyProf, opts)
 	local out = {}
 	for _, row in ipairs(order) do
 		row.name = Craft.RecipeName(row.key)
+		row.heading = Craft.RecipeHeading(row.key)
 		row.count = #row.crafters
 		table.sort(row.crafters, function(a, b)
 			if a.online ~= b.online then
@@ -781,6 +805,9 @@ function Craft.RecipeRows(online, search, onlyProf, opts)
 	table.sort(out, function(a, b)
 		if a.prof ~= b.prof then
 			return a.prof < b.prof
+		end
+		if a.heading ~= b.heading then
+			return a.heading < b.heading
 		end
 		return a.name < b.name
 	end)
@@ -886,9 +913,12 @@ function Craft.Init()
 	local frame = CreateFrame("Frame")
 	frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
-	local scanDue
+	frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	local scanDue, itemsDue
 	frame:SetScript("OnEvent", function(_, event)
-		if event == "PLAYER_ENTERING_WORLD" then
+		if event == "GET_ITEM_INFO_RECEIVED" then
+			itemsDue = itemsDue or GetTime() + ITEMS_DELAY
+		elseif event == "PLAYER_ENTERING_WORLD" then
 			C_Timer.After(LOGIN_DELAY, Craft.Announce)
 			C_Timer.After(LOGIN_DELAY, Craft.Hello)
 		else
@@ -910,6 +940,10 @@ function Craft.Init()
 				if Craft.ScanOwn() then
 					Craft.Announce()
 				end
+			end
+			if itemsDue and GetTime() >= itemsDue then
+				itemsDue = nil
+				events.fire() -- items loaded: lists recolor
 			end
 			if sinceAnnounce >= ANNOUNCE_EVERY then
 				sinceAnnounce = 0

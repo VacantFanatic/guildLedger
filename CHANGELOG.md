@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Crafting: recipe names are coloured by item quality.
+- Crafting: recipes are grouped under the profession-window headings (Legs, Enchant Weapon, Stamina Food...); click a heading to fold it. Recipes not scanned on this character sit under "Other".
+- Crafting: hovering a recipe shows the item tooltip at the cursor; right-click offers "View materials needed".
+
 ## [0.35.1] - 2026-12-09
 
 ### Fixed
