@@ -749,7 +749,8 @@ local function passes(row, opts)
 end
 
 -- opts (optional): binding ("hidebop", "all", "boe", "bop", "unknown") and
--- rarity (minimum quality).
+-- rarity (minimum quality). Also returns how many recipes matched the search
+-- but were hidden by opts, so an empty list can say the filters did it.
 function Craft.RecipeRows(online, search, onlyProf, opts)
 	local byKey, order = {}, {}
 	for guid, m in pairs(store().members) do
@@ -778,7 +779,7 @@ function Craft.RecipeRows(online, search, onlyProf, opts)
 		end
 	end
 	local needle = search and search:lower() or ""
-	local out = {}
+	local out, hidden = {}, 0
 	for _, row in ipairs(order) do
 		row.name = Craft.RecipeName(row.key)
 		row.heading = Craft.RecipeHeading(row.key)
@@ -792,13 +793,12 @@ function Craft.RecipeRows(online, search, onlyProf, opts)
 			end
 			return a.name < b.name
 		end)
-		if
-			(
-				needle == ""
-				or row.name:lower():find(needle, 1, true)
-				or row.prof:lower():find(needle, 1, true)
-			) and (not opts or passes(row, opts))
-		then
+		local found = needle == ""
+			or row.name:lower():find(needle, 1, true)
+			or row.prof:lower():find(needle, 1, true)
+		if found and opts and not passes(row, opts) then
+			hidden = hidden + 1
+		elseif found then
 			out[#out + 1] = row
 		end
 	end
@@ -811,7 +811,7 @@ function Craft.RecipeRows(online, search, onlyProf, opts)
 		end
 		return a.name < b.name
 	end)
-	return out
+	return out, hidden
 end
 
 -- Per profession: crafters (an alt and its main count once), the highest

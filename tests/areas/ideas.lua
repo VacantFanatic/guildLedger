@@ -166,6 +166,12 @@ check(
 	"a minimum quality hides the rest, and keeps what is not cached"
 )
 check(#C.RecipeRows({}, "", nil) == 4, "no options means no filtering")
+local _, hidden = C.RecipeRows({}, "", nil, { binding = "all", rarity = 2 })
+check(hidden == 1, "the rows hidden by the filters are counted")
+_, hidden = C.RecipeRows({}, "cap", nil)
+check(hidden == 0, "with no options nothing is hidden")
+_, hidden = C.RecipeRows({}, "sword", nil, { binding = "all", rarity = 2 })
+check(hidden == 0, "a search miss is not counted as hidden")
 
 -- the Crafting tab keeps and applies them
 ns.Window.OpenTab("crafting")
@@ -183,6 +189,33 @@ check(
 V.Cycle("rarity")
 check(V.GetState().rarity == 2, "the quality filter steps")
 check(db.ui.craft.rarity == 2, "the choice is remembered")
+-- an empty list says why (common foods under Quality: uncommon+, #89)
+V.SetSearch("cap")
+check(
+	#V.GetState().list == 0 and V.GetState().hidden == 1,
+	"a common recipe is hidden by uncommon+"
+)
+check(
+	V.EmptyText():find("1 recipe hidden by the filters", 1, true)
+		and V.EmptyText():find("Quality: any", 1, true),
+	"the empty list says the filters hid it and how to show it"
+)
+check(
+	not V.EmptyText():find("Nothing here yet", 1, true),
+	"and does not claim nothing was scanned"
+)
+V.SetSearch("zzz")
+check(
+	V.EmptyText():find("No recipes match", 1, true),
+	"a search that finds nothing says so"
+)
+V.SetSearch("")
+V.SetMode("requests")
+check(
+	V.EmptyText():find("No craft requests", 1, true),
+	"the requests view has its own empty text"
+)
+V.SetMode("recipes")
 V.ResetFilters()
 check(
 	V.GetState().binding == "hidebop" and V.GetState().rarity == nil,
