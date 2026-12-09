@@ -78,6 +78,18 @@ function Attendance.CycleWindow()
 	fire()
 end
 
+-- Sets how many recent raids the percentages cover (one of WINDOWS).
+function Attendance.SetWindow(window)
+	for _, w in ipairs(Attendance.WINDOWS) do
+		if w == window then
+			store().window = window
+			fire()
+			return true
+		end
+	end
+	return false
+end
+
 function Attendance.SetAuto(on)
 	store().auto = on and true or false
 	fire()

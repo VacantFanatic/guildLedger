@@ -59,6 +59,28 @@ function Review.Cycle(key)
 	return true
 end
 
+-- Sets a numeric rule to one of its steps.
+function Review.SetRule(key, value)
+	local steps = Review.STEPS[key]
+	if not steps then
+		return false
+	end
+	for _, v in ipairs(steps) do
+		if v == value then
+			store().rules[key] = value
+			fire()
+			return true
+		end
+	end
+	return false
+end
+
+-- Sets the "promote from" rank.
+function Review.SetPromoteFrom(rank)
+	store().rules.promoteFrom = rank
+	fire()
+end
+
 -- Moves the "promote from" rank through the ranks the guild has.
 function Review.CyclePromoteFrom()
 	local ranks = GL.Polls.Ranks()

@@ -15,7 +15,9 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Settings
 
-- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title or `/gl settings`. Eight sections via `heading(title, desc)` (`SettingsView.Sections()`); toggles read "Name: On/Off" (`setToggle`); every button has a tooltip (`tip`). Reset appearance asks twice.
+- `Settings.lua` (values, defaults) and `SettingsView.lua`. Gear in title or `/gl settings`. The panel is 540 wide: a list of ten sections on the left (`ui.nav`, `ShowSection(i)`, the last one stays chosen), one section pane on the right (`ui.panes`), each pane opening with `heading(title, desc)` (`SettingsView.Sections()`).
+- Every control is a `row(key, kind, label, desc, place)`: name on the left, the control on the right, a muted line under it saying what it does (`SettingsView.Controls()` lists them; the tests require a label and description for each). Kinds: `toggle` (On/Off button, active edge too), `stepper` (`<` value with unit `>`, `SettingsView.Step(key, dir)`, stops at both ends and shows its range after the description), `slider` (text, heading, window size, opacity, value beside it), `dropdown` (font, look), `action` (Reset buttons; reset appearance asks twice).
+- Steppers walk the owning module's choice list with `Util.stepIn`: `Roles.SIZES/ACTIVE_STEPS/LEVEL_STEPS`, `Review.STEPS`, `Attendance.WINDOWS`, `Polls.Ranks()`, record-drops qualities 2 to 4. Writers: `Roles.SetSize/SetActive/SetLevel`, `Review.SetRule/SetPromoteFrom`, `Attendance.SetWindow`, `Loot.SetMinQuality`, `Polls.SetOfficerRank`. The old `Cycle*` functions remain for the tab buttons (Roles, Attendance).
 - Fonts: four bundled (`GuildLedger/Fonts`, licences in `LICENSES.txt`) plus custom file; `UI.ApplyFonts` restyles from remembered sizes.
 - `Settings.SetOpacity` (40-100%, 5% steps), `SetShiftToMove`/`CanDrag`, `SetReduceMotion`; all in defaults so Reset restores them.
 - Permissions: `Permissions.lua` hides officer features below the polls rank, honours `C_Calendar.CanAddEvent`; unknown rank stays visible; `/gl perms` toggles.

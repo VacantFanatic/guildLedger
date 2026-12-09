@@ -23,16 +23,10 @@ local ui = sv.GetUI()
 local launcher = db.launcher
 launcher.hidden = false
 sv.Refresh()
-check(
-	ui.toggles.shown:GetText():find(": On", 1, true),
-	"a toggle that is on says On"
-)
+check(ui.toggles.shown:GetText() == "On", "a toggle that is on says On")
 launcher.hidden = true
 sv.Refresh()
-check(
-	ui.toggles.shown:GetText():find(": Off", 1, true),
-	"a toggle that is off says Off"
-)
+check(ui.toggles.shown:GetText() == "Off", "a toggle that is off says Off")
 launcher.hidden = false
 
 St.SetOpacity(0.5)
@@ -48,3 +42,60 @@ check(
 	not ui.buttons.reset:GetText():find("again", 1, true),
 	"the button returns to its name"
 )
+
+-- one section at a time, reached from a list on the left
+check(#ui.nav == #sv.Sections(), "every section has a nav button")
+sv.ShowSection(3)
+check(sv.CurrentSection() == 3, "a nav button picks the section")
+local shownPanes = 0
+for i, pane in ipairs(ui.panes) do
+	if pane:IsShown() then
+		shownPanes = shownPanes + 1
+		check(i == 3, "only the chosen section is shown")
+	end
+end
+check(shownPanes == 1, "exactly one section shows")
+sv.ShowSection(99)
+check(sv.CurrentSection() == #sv.Sections(), "a section number is clamped")
+sv.ShowSection(1)
+
+-- every control names itself and says what it does
+local seen = {}
+for _, c in ipairs(sv.Controls()) do
+	seen[c.key] = c
+	check(c.label and #c.label > 2, c.key .. " has a label")
+	check(c.desc and #c.desc > 15, c.key .. " has a description")
+end
+check(seen.size and seen.size.kind == "stepper", "group size is a stepper")
+check(seen.shown.kind == "toggle", "the floating button is a toggle")
+check(seen.shown.label ~= "Shown", "a toggle's label says what it controls")
+check(seen.look.kind == "dropdown", "the look is picked from a list")
+
+-- a stepper shows its value, steps both ways and stops at the ends
+local Roles = ns.Roles
+Roles.SetSize(10)
+sv.Refresh()
+check(ui.steppers.size.value:GetText() == "10 players", "stepper shows unit")
+sv.Step("size", 1)
+check(Roles.Settings().size == 20, "stepping up goes to the next choice")
+sv.Step("size", -1)
+sv.Step("size", -1)
+check(Roles.Settings().size == 5, "stepping down goes back")
+sv.Step("size", -1)
+check(Roles.Settings().size == 5, "a stepper stops at its first choice")
+check(ui.steppers.size.atStart, "the first choice disables <")
+Roles.SetSize(40)
+sv.Step("size", 1)
+check(Roles.Settings().size == 40, "a stepper stops at its last choice")
+check(ui.steppers.size.atEnd, "the last choice disables >")
+check(
+	ui.steppers.size.hint:GetText():find("5", 1, true)
+		and ui.steppers.size.hint:GetText():find("40", 1, true),
+	"a stepper shows its range"
+)
+check(ui.buttons.size == nil, "there is no cycle button left for size")
+ns.Review.ResetRules()
+sv.Step("rvMinPct", 1)
+check(ns.Review.Rules().minPct == 90, "review steppers change their rule")
+sv.Step("lootQuality", -1)
+check(ns.Loot.MinQuality() == 2, "record drops steps through qualities")

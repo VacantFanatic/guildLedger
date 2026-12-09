@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings has a section list on the left and shows one section at a time instead of one long scroll. Every setting has a name and a line saying what it does. Choices such as group size, active days, level and the review rules are now `<` value `>` steppers that show their unit and range and stop at either end instead of cycling; toggles read On or Off, with clearer names (Floating button, Minimap button, Lock floating button); the look is picked from a list.
+
 ## [0.31.0] - 2026-12-08
 
 ### Added
