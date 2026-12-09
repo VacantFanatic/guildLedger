@@ -14,6 +14,8 @@ local unpack = table.unpack or unpack -- luacheck: ignore 143
 UI.GUTTER = 16
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
+-- Width in pixels of the ring around a focused text box.
+UI.FOCUS_RING = 2
 -- The left menu and the gap after it: content starts this far further right.
 UI.NAV_W = 132
 
@@ -77,7 +79,8 @@ UI.TW = TW
 UI.TOKENS = {
 	text = TW.gray200, -- primary text
 	textMuted = TW.gray400, -- supporting text
-	textFaint = TW.gray500, -- hints and empty states
+	textFaint = TW.gray500, -- decorative only: 3.7:1 on the panel, fails text
+	textHint = hex("#8a8f9a"), -- hints and empty states, 4.5:1 or better
 	accent = TW.amber400, -- the one accent
 	success = TW.emerald400,
 	warning = TW.amber500,
@@ -715,6 +718,7 @@ UI.LOOKS = {
 			text = { 1, 1, 1, 1 },
 			textMuted = { 0.85, 0.85, 0.85, 1 },
 			textFaint = { 0.7, 0.7, 0.7, 1 },
+			textHint = { 0.7, 0.7, 0.7, 1 },
 			border = { 0.75, 0.75, 0.75, 1 },
 		},
 	},
@@ -743,6 +747,7 @@ UI.LOOKS = {
 			text = hex("#e9dfcf"),
 			textMuted = hex("#b7a791"),
 			textFaint = hex("#8a7a68"),
+			textHint = hex("#918171"),
 			accent = hex("#e0574c"),
 			warning = hex("#d9a441"),
 			danger = hex("#ff7a6b"),
@@ -880,11 +885,18 @@ local function styleInput(box)
 	box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
 	box:SetTextColor(T.text[1], T.text[2], T.text[3])
 	box:SetAutoFocus(false)
+	-- Focus ring: the edge turns the active colour and grows to 2px.
+	local function ring(width, colour)
+		bg:ClearAllPoints()
+		bg:SetPoint("TOPLEFT", width, -width)
+		bg:SetPoint("BOTTOMRIGHT", -width, width)
+		UI.Fill(border, colour)
+	end
 	box:HookScript("OnEditFocusGained", function()
-		UI.Fill(border, COLORS.borderActive)
+		ring(UI.FOCUS_RING, COLORS.borderActive)
 	end)
 	box:HookScript("OnEditFocusLost", function()
-		UI.Fill(border, COLORS.border)
+		ring(1, COLORS.border)
 	end)
 end
 
@@ -893,7 +905,7 @@ local function addHint(box, text)
 	local hint = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", box, "LEFT", 8, 0)
 	hint:SetText(text)
-	UI.SetColor(hint, T.textFaint)
+	UI.SetColor(hint, T.textHint)
 	local function sync()
 		hint:SetShown(box:GetText() == "" and not box:HasFocus())
 	end
@@ -1766,7 +1778,7 @@ local function buildPicker()
 		fs:SetPoint("TOPLEFT", 8 + (i - 1) * DAY_W, -38)
 		fs:SetWidth(DAY_W)
 		fs:SetText(label)
-		fs:SetTextColor(unpack(T.textFaint))
+		fs:SetTextColor(unpack(T.textHint))
 	end
 	picker.days = {}
 	for row = 1, 6 do

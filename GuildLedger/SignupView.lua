@@ -679,7 +679,7 @@ local function build()
 	end)
 	ui.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", rows, "TOPLEFT", 4, -6)
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.message = UI.PanelMessage(frame, INNER, 52)
 

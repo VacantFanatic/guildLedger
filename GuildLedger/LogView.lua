@@ -22,7 +22,7 @@ local KIND_COLORS = {
 
 -- Columns: when, what kind of change, who, details (details stretch).
 local COLUMNS = {
-	{ key = "time", label = "When", x = 12, w = 84, color = T.textFaint },
+	{ key = "time", label = "When", x = 12, w = 84, color = T.textHint },
 	{
 		key = "kind",
 		label = "Change",
@@ -160,7 +160,7 @@ function LogView.Build(parent)
 		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", ui.filterBtn, "RIGHT", 10, 0)
 	hint:SetText("Click an entry to open that member. Hover for details.")
-	UI.SetColor(hint, T.textFaint)
+	UI.SetColor(hint, T.textHint)
 
 	tbl = UI.MakeTable(panel, {
 		columns = COLUMNS,

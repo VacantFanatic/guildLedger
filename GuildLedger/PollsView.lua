@@ -62,7 +62,7 @@ local function endsText(poll, now)
 	if status == "open" then
 		return PollsView.Duration(left), T.success
 	end
-	return "closed", T.textFaint
+	return "closed", T.textHint
 end
 
 local function youText(poll, now)
@@ -73,7 +73,7 @@ local function youText(poll, now)
 	elseif status == "open" and me and Polls.CanVote(poll, me) then
 		return "vote now", T.warning
 	end
-	return "-", T.textFaint
+	return "-", T.textHint
 end
 
 local function commText()
@@ -81,7 +81,7 @@ local function commText()
 	if s == "working" then
 		return "Guild messages: working", T.success
 	elseif s == "untested" then
-		return "Guild messages: not tested yet", T.textFaint
+		return "Guild messages: not tested yet", T.textHint
 	end
 	return "Guild messages: " .. s, T.danger
 end
@@ -340,7 +340,7 @@ local function buildDetail()
 	ui.dVoters:SetWidth(INNER)
 	ui.dVoters:SetJustifyH("LEFT")
 	ui.dVoters:SetJustifyV("TOP")
-	UI.SetColor(ui.dVoters, T.textFaint)
+	UI.SetColor(ui.dVoters, T.textHint)
 
 	ui.dMessage = UI.PanelMessage(detail, INNER, 52)
 
@@ -546,10 +546,10 @@ function PollsView.Build(parent)
 	ui.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.empty:SetPoint("TOPLEFT", tbl.holder, "TOPLEFT", 4, -6)
 	ui.empty:SetText("No polls yet. Officers can start one with New poll.")
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 	ui.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, 0)
-	UI.SetColor(ui.hint, T.textFaint)
+	UI.SetColor(ui.hint, T.textHint)
 
 	panel:SetScript("OnShow", refresh)
 

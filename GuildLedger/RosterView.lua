@@ -133,7 +133,7 @@ local function paintRow(row, e)
 	cells.role:SetText(e.role or "?")
 	setColor(
 		cells.role,
-		ROLE_COLORS[e.role] or T.textFaint,
+		ROLE_COLORS[e.role] or T.textHint,
 		factor * (e.roleSource == "class" and GUESS_DIM or 1)
 	)
 	cells.alts:SetText(altsText(e))

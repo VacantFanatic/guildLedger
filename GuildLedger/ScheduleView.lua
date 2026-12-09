@@ -37,7 +37,7 @@ local COLUMNS = {
 		label = "Sign-ups",
 		x = 510,
 		w = 94,
-		color = T.textFaint,
+		color = T.textHint,
 	},
 }
 local TYPE_COLOURS = { Raid = T.info, Dungeon = T.accent }
@@ -122,13 +122,12 @@ local function fill(row, r)
 	UI.SetColor(row.cells.kind, colour)
 	UI.Fill(row.bar, colour)
 	row.cells.needs:SetText(c.needs ~= "" and c.needs or "-")
-	UI.SetColor(row.cells.needs, c.needs ~= "" and T.text or T.textFaint)
+	UI.SetColor(row.cells.needs, c.needs ~= "" and T.text or T.textHint)
 	local summary = c.signups ~= "" and c.signups or "-"
 	row.cells.signups:SetText(summary)
 	UI.SetColor(
 		row.cells.signups,
-		(c.signups == "" or c.signups == "none yet") and T.textFaint
-			or T.success
+		(c.signups == "" or c.signups == "none yet") and T.textHint or T.success
 	)
 end
 
@@ -452,7 +451,7 @@ local function buildDialog()
 	colon:SetPoint("TOPLEFT", 150, -218)
 	colon:SetText(":")
 	local timeHint = labelAt(frame, "24-hour, calendar time", 216, -218)
-	UI.SetColor(timeHint, T.textFaint)
+	UI.SetColor(timeHint, T.textHint)
 
 	dialog.repeatLabel = labelAt(frame, "Repeat", 14, -252)
 	dialog.repeatBtn = UI.MakeDropdown(frame, 250, repeatItems, function(item)
@@ -789,7 +788,7 @@ function ScheduleView.Build(parent)
 	ui.scan:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -10)
 	ui.scan:SetWidth(560)
 	ui.scan:SetJustifyH("LEFT")
-	UI.SetColor(ui.scan, T.textFaint)
+	UI.SetColor(ui.scan, T.textHint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)

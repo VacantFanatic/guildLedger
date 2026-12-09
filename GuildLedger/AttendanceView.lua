@@ -295,7 +295,7 @@ local function buildRaidRow(parent, index)
 	textCell(row, "signed", RAID_COLS[4].x, RAID_COLS[4].w, true)
 	textCell(row, "source", RAID_COLS[5].x, RAID_COLS[5].w)
 	UI.SetColor(row.date, T.textMuted)
-	UI.SetColor(row.source, T.textFaint)
+	UI.SetColor(row.source, T.textHint)
 	row:SetScript("OnMouseUp", function(self)
 		if self.model then
 			GL.RaidView.Open(self.model.id)
@@ -374,7 +374,7 @@ function AttendanceView.Build(parent)
 		"No raids recorded yet. Join your raid group and press Record now, "
 			.. "or open an event's sign-ups and press Start raid."
 	)
-	UI.SetColor(ui.empty, T.textFaint)
+	UI.SetColor(ui.empty, T.textHint)
 
 	ui.status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
