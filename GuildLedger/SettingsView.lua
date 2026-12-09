@@ -62,6 +62,18 @@ local function paintStepper(key, def)
 	st.next:SetEnabled(not st.atEnd)
 end
 
+local PREVIEW_ORDER = { "panel", "bg", "border", "text", "accent", "primary" }
+
+-- Paints the preview swatches from a look's own definition.
+local function paintPreview(key)
+	local colors = UI.LookColors(key)
+	ui.preview.colors = colors
+	for i, name in ipairs(PREVIEW_ORDER) do
+		UI.Fill(ui.preview.swatches[i], colors[name])
+	end
+	UI.Fill(ui.preview.backdrop, colors.border)
+end
+
 local function paintAppearance(s)
 	ui.font:SetText(Settings.FontInfo(s.font).label)
 	ui.font.selectedValue = s.font
@@ -75,6 +87,7 @@ local function paintAppearance(s)
 	ui.opacity.value:SetText(percent(Settings.Opacity()))
 	ui.look:SetText(Settings.LookLabel(s.look))
 	ui.look.selectedValue = s.look
+	paintPreview(s.look)
 	ui.buttons.reset:SetText(
 		confirm:Pending("reset") and "Click again" or "Reset"
 	)
@@ -280,8 +293,19 @@ end
 
 function SettingsView.PickLook(key)
 	Settings.SetLook(key)
-	SettingsView.message = "The new look reaches every window after /reload."
+	SettingsView.message =
+		"Reload the UI to apply the new look to windows that are open."
 	paint()
+end
+
+-- Reloads the interface so every window picks up the look. Not in combat.
+function SettingsView.ReloadNow()
+	if InCombatLockdown() then
+		SettingsView.message = "Reload after combat ends."
+		paint()
+		return
+	end
+	ReloadUI()
 end
 
 -- Loads the font file named in the box from GuildLedger\\Fonts.
@@ -393,13 +417,40 @@ local function buildWindows()
 		"look",
 		"dropdown",
 		"Look",
-		"The colours and frame art. A new look needs /reload to reach open windows.",
+		"The colours and frame art of every window.",
 		function(p, top)
 			ui.look = UI.MakeDropdown(p, 160, lookItems, function(item)
 				SettingsView.PickLook(item.value)
 			end)
 			ui.look:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
 		end
+	)
+	row(
+		"lookPreview",
+		"preview",
+		"Preview",
+		"Panel, button, border, text and accent colours of the chosen look.",
+		function(p, top)
+			local box = CreateFrame("Frame", nil, p)
+			box:SetSize(158, 24)
+			box:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, top)
+			local back = box:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints(box)
+			ui.preview = { swatches = {}, backdrop = back }
+			for i = 1, #PREVIEW_ORDER do
+				local t = box:CreateTexture(nil, "ARTWORK")
+				t:SetSize(22, 20)
+				t:SetPoint("LEFT", box, "LEFT", 2 + (i - 1) * 26, 0)
+				ui.preview.swatches[i] = t
+			end
+		end
+	)
+	action(
+		"reloadNow",
+		"Apply to open windows",
+		"Reload the UI so open windows use the new look. Not possible in combat.",
+		"Reload now",
+		SettingsView.ReloadNow
 	)
 	action(
 		"reset",

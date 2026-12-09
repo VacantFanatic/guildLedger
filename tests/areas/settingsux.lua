@@ -99,3 +99,49 @@ sv.Step("rvMinPct", 1)
 check(ns.Review.Rules().minPct == 90, "review steppers change their rule")
 sv.Step("lootQuality", -1)
 check(ns.Loot.MinQuality() == 2, "record drops steps through qualities")
+
+-- the look has a preview and plain wording instead of /reload
+local UI = ns.UI
+local slate = UI.LookColors("slate")
+check(
+	slate.accent[1] == UI.LOOKS.slate.tokens.accent[1],
+	"a look's preview colours come from its definition"
+)
+local before = UI.COLORS.panel[1]
+UI.LookColors("contrast")
+check(UI.COLORS.panel[1] == before, "reading a look does not apply it")
+check(
+	UI.LookColors("horde").panel[1] ~= UI.LookColors("slate").panel[1],
+	"two looks preview differently"
+)
+check(seen.lookPreview and seen.lookPreview.kind == "preview", "preview row")
+check(ui.preview and ui.preview.swatches[1], "preview has swatches")
+sv.PickLook("slate")
+check(
+	ui.preview.colors.accent[1] == UI.LookColors("slate").accent[1],
+	"picking a look repaints the preview"
+)
+check(
+	not sv.message:find("/reload", 1, true),
+	"the message does not use /reload jargon"
+)
+for _, c in ipairs(sv.Controls()) do
+	check(not c.desc:find("/reload", 1, true), c.key .. " avoids /reload")
+end
+local reloaded = 0
+local realReload, realCombat = ReloadUI, InCombatLockdown
+ReloadUI = function()
+	reloaded = reloaded + 1
+end
+InCombatLockdown = function()
+	return true
+end
+ui.buttons.reloadNow.scripts.OnClick()
+check(reloaded == 0, "Reload now is refused in combat")
+InCombatLockdown = function()
+	return false
+end
+ui.buttons.reloadNow.scripts.OnClick()
+check(reloaded == 1, "Reload now reloads out of combat")
+ReloadUI, InCombatLockdown = realReload, realCombat
+St.SetLook("horde")
