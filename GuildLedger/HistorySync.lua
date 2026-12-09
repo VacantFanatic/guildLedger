@@ -171,17 +171,22 @@ local function sendDays(now)
 	flush()
 end
 
+-- A range bound is a day key (YYYY-MM-DD) or one of the open ends Announce
+-- sends ("0000-00-00", "9999-99-99"): ten digits and dashes, nothing else.
+local function isBound(v)
+	return type(v) == "string" and v:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil
+end
+
 local function onDigest(f, sender)
 	if isMe(sender) or not HistorySync.Enabled() then
 		return
 	end
 	local first, upTo = f[2], f[3]
-	if
-		type(first) ~= "string"
-		or type(upTo) ~= "string"
-		or #first > 10
-		or #upTo > 10
-	then
+	if not isBound(first) or not isBound(upTo) or first >= upTo then
+		return
+	end
+	-- digests share the data budget: a flood cannot queue endless sends
+	if not allow(HistorySync.Now()) then
 		return
 	end
 	local has = {}
@@ -262,7 +267,7 @@ local function onLogDigest(f, sender)
 		return
 	end
 	local newest = tonumber(f[2])
-	if not newest then
+	if not newest or not allow(HistorySync.Now()) then
 		return
 	end
 	local shared = GL.Changelog.Shareable()
