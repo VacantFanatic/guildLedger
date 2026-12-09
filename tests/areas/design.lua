@@ -56,6 +56,16 @@ function RunDesignTests()
 			"textHint reads at 4.5:1 in the " .. look.key .. " look"
 		)
 	end
+	-- Control edges (buttons, inputs) read at 3:1 in every look (WCAG 1.4.11).
+	for _, look in ipairs(ns.Settings.LOOKS) do
+		ns.Settings.SetLook(look.key)
+		check(
+			U.COLORS.borderControl ~= nil
+				and contrast(U.COLORS.borderControl, U.COLORS.panel) >= 3
+				and contrast(U.COLORS.borderControl, U.COLORS.bg) >= 3,
+			"control edges read at 3:1 in the " .. look.key .. " look"
+		)
+	end
 	ns.Settings.SetLook("dark")
 	check(U.FOCUS_RING == 2, "a focused text box gets a 2px ring")
 
