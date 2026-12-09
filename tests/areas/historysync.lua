@@ -193,6 +193,42 @@ ch.Handle(Comm.Pack("H", key(9) .. ":50:6:3"), "Peer-Realm")
 check(db.history.days[key(9)] ~= nil, "off: we still receive history")
 db.settings.shareHistory = nil
 
+-- digest bounds are validated and digests are rate-limited (#58)
+reset()
+for i = 1, 6 do
+	H.Merge({ [key(i)] = day(50, i, 1) }, NOW)
+end
+drain()
+for _, bad in ipairs({
+	{ "abc", "9999-99-99" },
+	{ "0000-00-00", "zz" },
+	{ "0000-00-00", "9999-99-99x" },
+	{ "2026-1-1", "9999-99-99" },
+	{ "9999-99-99", "0000-00-00" },
+	{ "2026-05-05", "2026-05-05" },
+}) do
+	S.ResetSync()
+	ch.Handle(Comm.Pack("D", bad[1], bad[2], ""), "Peer-Realm")
+	check(
+		#drain() == 0,
+		"digest bounds: rejects " .. bad[1] .. " .. " .. bad[2]
+	)
+end
+S.ResetSync()
+ch.Handle(Comm.Pack("D", "0000-00-00", "9999-99-99", ""), "Peer-Realm")
+check(#drain() > 0, "digest bounds: the open-ended range is accepted")
+S.ResetSync()
+S.ResetSync()
+for _ = 1, 40 do
+	ch.Handle(Comm.Pack("K", NOW, 0), "Peer-Realm")
+end
+drain()
+ch.Handle(Comm.Pack("H", key(20) .. ":50:6:3"), "Peer-Realm")
+check(
+	db.history.days[key(20)] == nil,
+	"digest flood: D and K use the same budget as data messages"
+)
+
 -- the log
 reset()
 C.Add("joined", "G1", "Ann", nil, nil, NOW - 300)
