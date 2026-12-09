@@ -23,7 +23,7 @@ Version history lives in `CHANGELOG.md`; this file states how things are now.
 
 ## Looks and chrome
 
-- `UI.LOOKS` (dark, contrast, slate, horde, pixel) mutate `UI.COLORS`/`UI.TOKENS` via `UI.ApplyLook`; built windows keep colours until /reload. Horde is the default for new installs.
+- `UI.LOOKS` (dark, contrast, slate, horde, pixel) mutate `UI.COLORS`/`UI.TOKENS` via `UI.ApplyLook`; built windows keep colours until /reload (no live repaint). Settings > Windows shows a "Takes effect after /reload" note (`textHint`) and a "Reload now" button (`ReloadUI`, refused in combat). Setup has no look picker. Horde is the default for new installs.
 - `Chrome.lua` dresses the main window for horde/pixel from its `STYLES` table: spikes crown, sigil, corner brackets, banner. Art is TGA in `GuildLedger/Media/` (`hd-*` smooth, `px-*` pixel with `NEAREST` via pcall), keyed magenta to transparent, from `docs/ART_BRIEF.md`. Horde sigil is cut from the banner medallion (Gemini's separate sigil was Blizzard's emblem, not shipped); Pixel sigil is used as is.
 - `Chrome.Pieces(frame)` holds textures (test stub frames return a function for unknown keys; never test `frame.chrome`).
 - `node scripts/media.js` (CI) checks every named texture exists. A new look needs /reload.

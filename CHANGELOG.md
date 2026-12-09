@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings > Windows now says "Takes effect after /reload" beside the look button and adds a "Reload now" button (not used in combat), so a new look no longer looks like it did nothing.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

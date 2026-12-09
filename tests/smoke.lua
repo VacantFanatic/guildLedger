@@ -24,6 +24,9 @@ end
 function Frame:SetScript(ev, fn)
 	self.scripts[ev] = fn
 end
+function Frame:SetTextColor(r, g, b)
+	self.textColor = { r, g, b }
+end
 function Frame:RegisterEvent(ev)
 	self.events[ev] = true
 end
