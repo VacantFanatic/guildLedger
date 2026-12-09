@@ -16,16 +16,82 @@ function Prices.Available()
 	return v1 ~= nil and type(v1.GetAuctionPriceByItemID) == "function"
 end
 
--- Auction price in copper, or nil.
+-- Price history for the median: per item, a list of { d = day, p = copper }
+-- kept in db.prices. A sample is added when the scan price changes, at most
+-- one per day (a second change the same day replaces it). Local only, never
+-- sent to the guild.
+local HISTORY_DAYS = 14
+local MIN_SAMPLES = 3
+
+local function today()
+	return math.floor((time and time() or 0) / 86400)
+end
+
+local function record(itemID, price)
+	local db = GL.db
+	if not db then
+		return
+	end
+	db.prices = db.prices or {}
+	local list = db.prices[itemID]
+	if not list then
+		list = {}
+		db.prices[itemID] = list
+	end
+	local day = today()
+	local last = list[#list]
+	if last and last.p == price then
+		return
+	end
+	if last and last.d == day then
+		last.p = price
+	else
+		list[#list + 1] = { d = day, p = price }
+	end
+	while #list > 0 and list[1].d <= day - HISTORY_DAYS do
+		table.remove(list, 1)
+	end
+end
+
+-- Latest auction price in copper, or nil. Each read also feeds the history.
 function Prices.Auction(itemID)
 	if not Prices.Available() then
 		return nil
 	end
 	local ok, price = pcall(api().GetAuctionPriceByItemID, CALLER, itemID)
 	if ok and type(price) == "number" and price > 0 then
+		record(itemID, price)
 		return price
 	end
 	return nil
+end
+
+-- Median of the kept samples in copper, or nil with fewer than three.
+function Prices.Median(itemID)
+	local list = GL.db and GL.db.prices and GL.db.prices[itemID]
+	if not list or #list < MIN_SAMPLES then
+		return nil
+	end
+	local values = {}
+	for i, sample in ipairs(list) do
+		values[i] = sample.p
+	end
+	table.sort(values)
+	local n = #values
+	if n % 2 == 1 then
+		return values[(n + 1) / 2]
+	end
+	return math.floor((values[n / 2] + values[n / 2 + 1]) / 2)
+end
+
+-- The price to plan with: the median when mode is "median" and enough
+-- history exists, otherwise the latest scan. Nil when there is no scan price.
+function Prices.Smoothed(itemID, mode)
+	local latest = Prices.Auction(itemID)
+	if latest and mode ~= "latest" then
+		return Prices.Median(itemID) or latest
+	end
+	return latest
 end
 
 -- GetItemInfo moved to C_Item in newer clients.
