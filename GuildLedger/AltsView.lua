@@ -19,7 +19,7 @@ local WHEEL_STEP = 3
 
 local CONFIDENCE_TEXT = { high = "full name", medium = "first name" }
 
-local state = { offset = 0, rows = {}, list = {} }
+local state = { offset = 0, rows = {}, list = {}, focus = nil }
 local ui = { rows = {} }
 
 ------------------------------------------------------------------------
@@ -92,6 +92,16 @@ end
 -- Painting the tab
 ------------------------------------------------------------------------
 
+-- True when a row is about the focused member (as alt or main).
+local function rowIsAbout(m, guid)
+	if m.kind == "suggestion" then
+		return m.s.alt.guid == guid or m.s.main.guid == guid
+	elseif m.kind == "link" then
+		return m.alt.guid == guid or m.alt.mainGuid == guid
+	end
+	return false
+end
+
 local function maxOffset()
 	return math.max(0, #state.rows - visible)
 end
@@ -109,6 +119,7 @@ local function paint()
 					and (state.offset + i) % 2 == 0
 			)
 			row.label:SetText(m.text)
+			UI.RowSelect(row, state.focus ~= nil and rowIsAbout(m, state.focus))
 			if m.kind == "header" then
 				UI.SetColor(row.label, T.accent)
 			elseif m.kind == "note" then
@@ -140,6 +151,24 @@ local function paint()
 			row:Show()
 		end
 	end
+end
+
+-- Scrolls to and marks the rows about one member. Used by the roster
+-- profile's "Alts" link; the tab must already be open.
+function AltsView.FocusMember(guid)
+	state.focus = guid
+	AltsView.Reload()
+	for i, m in ipairs(state.rows) do
+		if rowIsAbout(m, guid) then
+			state.offset = math.min(i - 1, maxOffset())
+			break
+		end
+	end
+	paint()
+end
+
+function AltsView.FocusedGuid()
+	return state.focus
 end
 
 function AltsView.Reload()

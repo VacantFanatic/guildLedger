@@ -29,10 +29,10 @@ end
 
 -- rank: needs officer rank. game: optional function; only false denies.
 Permissions.FEATURES = {
-	tabRoles = { label = "Roles tab", rank = true },
-	tabRaids = { label = "Raids tab", rank = true },
+	tabRoles = { label = "Role fit tab", rank = true },
+	tabRaids = { label = "Attendance tab", rank = true },
 	tabRecruits = { label = "Recruits tab", rank = true },
-	review = { label = "Review tab", rank = true },
+	review = { label = "Member review tab", rank = true },
 	announce = { label = "Announcements", rank = true },
 	absences = { label = "Away notices", rank = true },
 	blocklist = { label = "Do-not-invite list", rank = true },

@@ -225,6 +225,7 @@ function BankView.Build(parent)
 		end
 	)
 	ui.search = UI.MakeEditBox(panel, 200, "Search")
+	panel.searchBox = ui.search -- Ctrl+F target (Window.lua)
 	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
 	ui.search:SetScript("OnTextChanged", function(self)
 		BankView.SetSearch(self:GetText())

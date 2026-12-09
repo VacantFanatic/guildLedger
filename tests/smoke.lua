@@ -4252,5 +4252,7 @@ RunArea("permission")
 
 RunArea("poll")
 
+RunArea("nav")
+
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)

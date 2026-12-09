@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Window shortcuts (only while the main window is open): Ctrl+1 to Ctrl+4 open Guild, Members, Events and Economy, and Ctrl+F focuses the search box of the open tab (Roster, Bank, Craft, Loot, Market). The group buttons and search boxes show the shortcut in their tooltip. The key handling is unverified in game.
+- The roster member profile now has Attendance and Alts buttons that open those tabs scrolled to, and marking, that member (#60, #68).
+
+### Changed
+
+- Clearer tab names (#60): Raids is now Attendance (still right after Schedule in Events), Roles is Role fit and Review is Member review. The same names show in the rank permission list and settings text.
+
 ## [0.34.0] - 2026-12-09
 
 ### Changed

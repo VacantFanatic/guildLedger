@@ -25,8 +25,18 @@ local TABS = {
 	{ key = "log", label = "Log", group = "guild" },
 	{ key = "roster", label = "Roster", group = "members" },
 	{ key = "alts", label = "Alts", group = "members" },
-	{ key = "roles", label = "Roles", group = "members", feature = "tabRoles" },
-	{ key = "review", label = "Review", group = "members", feature = "review" },
+	{
+		key = "roles",
+		label = "Role fit",
+		group = "members",
+		feature = "tabRoles",
+	},
+	{
+		key = "review",
+		label = "Member review",
+		group = "members",
+		feature = "review",
+	},
 	{
 		key = "recruits",
 		label = "Recruits",
@@ -34,7 +44,12 @@ local TABS = {
 		feature = "tabRecruits",
 	},
 	{ key = "schedule", label = "Schedule", group = "events" },
-	{ key = "raids", label = "Raids", group = "events", feature = "tabRaids" },
+	{
+		key = "raids",
+		label = "Attendance",
+		group = "events",
+		feature = "tabRaids",
+	},
 	{ key = "polls", label = "Polls", group = "events" },
 	{ key = "loot", label = "Loot", group = "events" },
 	{ key = "crafting", label = "Crafting", group = "economy" },
@@ -168,6 +183,22 @@ local function selectGroup(group)
 	end
 end
 
+-- Tooltip on each tab's search box that names the Ctrl+F shortcut.
+local function registerSearchTips()
+	for _, panel in pairs(panels) do
+		local box = rawget(panel, "searchBox")
+		if box then
+			box:SetScript("OnEnter", function(self)
+				UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
+					{ "Search" },
+					{ "Shortcut: Ctrl+F", UI.TIP.muted },
+				})
+			end)
+			box:SetScript("OnLeave", UI.HideTooltip)
+		end
+	end
+end
+
 local function build()
 	frame = UI.MakePanel("GuildLedgerWindow", WIDTH, HEIGHT, {
 		minW = MIN_W,
@@ -184,11 +215,18 @@ local function build()
 	frame.title:SetPoint("TOPLEFT", UI.GUTTER, -16)
 	frame.title:SetText("GuildLedger " .. (GL.version or ""))
 
-	for _, group in ipairs(GROUPS) do
+	for i, group in ipairs(GROUPS) do
 		local b = UI.MakeButton(frame, GROUP_W, function()
 			selectGroup(group.key)
 		end, 24)
 		b:SetText(group.label)
+		b:SetScript("OnEnter", function(self)
+			UI.ShowTooltip(self, "ANCHOR_BOTTOM", {
+				{ group.label },
+				{ "Shortcut: Ctrl+" .. i, UI.TIP.muted },
+			})
+		end)
+		b:SetScript("OnLeave", UI.HideTooltip)
 		groupButtons[group.key] = b
 	end
 
@@ -274,6 +312,15 @@ local function build()
 	panels.market = GL.MarketView.Build(frame)
 	panels.loot = GL.LootView.Build(frame)
 
+	registerSearchTips()
+	-- Unverified in game: a keyboard-enabled frame normally swallows every
+	-- key, so unhandled keys are passed on (this call is also what lets
+	-- movement and chat keys work). Focused edit boxes take keys first.
+	frame:EnableKeyboard(true)
+	frame:SetScript("OnKeyDown", function(self, key)
+		self:SetPropagateKeyboardInput(not Window.HandleKey(key))
+	end)
+
 	frame:SetScript("OnHide", function()
 		UI.CloseSidecar()
 		UI.ClosePopups()
@@ -292,6 +339,36 @@ function Window.Refresh()
 		GL.ScheduleView.ApplyPermissions()
 		GL.SignupView.ApplyPermissions()
 	end
+end
+
+-- The panel of a tab, once the window is built.
+function Window.Panel(key)
+	return panels[key]
+end
+
+-- The tabs in menu order (key, label, group), for tests and shortcuts.
+function Window.Tabs()
+	return TABS
+end
+
+-- Window shortcuts: Ctrl+1..4 open a main button, Ctrl+F focuses the search
+-- box of the open tab. Returns true when the key was used.
+function Window.HandleKey(key)
+	if not (IsControlKeyDown and IsControlKeyDown()) then
+		return false
+	end
+	local group = GROUPS[tonumber(key) or 0]
+	if group and #groupTabs(group.key) > 0 then
+		selectGroup(group.key)
+		return true
+	end
+	local panel = key == "F" and shownTab and panels[shownTab]
+	local box = panel and rawget(panel, "searchBox")
+	if box then
+		box:SetFocus()
+		return true
+	end
+	return false
 end
 
 -- Opens the window on a tab (the window stays open if it already is).
