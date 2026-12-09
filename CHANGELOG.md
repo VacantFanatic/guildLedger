@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Guild history sync: the D (days) digest now only accepts YYYY-MM-DD bounds in order, and D and K (log) digests count against the same per-minute budget as data messages, so a spamming client cannot make peers queue sendDays or sendLog work (#58).
-
 - History day keys are now UTC dates instead of the local date, so clients in different timezones file a snapshot under the same day (#55).
+
 ## [0.35.0] - 2026-12-09
 
 ### Added
