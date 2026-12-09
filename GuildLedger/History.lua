@@ -13,8 +13,10 @@ local function store()
 	return GL.db.history
 end
 
+-- Day keys are UTC dates, so every client files the same moment under the same
+-- day whatever its timezone (#55).
 local function dayKey(t)
-	return date("%Y-%m-%d", t)
+	return date("!%Y-%m-%d", t)
 end
 History.DayKey = dayKey
 

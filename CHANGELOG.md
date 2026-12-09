@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- History day keys are now UTC dates instead of the local date, so clients in different timezones file a snapshot under the same day (#55).
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

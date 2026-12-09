@@ -36,6 +36,13 @@ function RunOverviewTests()
 		"same day keeps the busiest online count and the latest totals"
 	)
 	check(#db.history.order == 1, "one entry per day")
+	check(
+		H.DayKey(1700000000) == "2023-11-14"
+			and H.DayKey(1700006399) == "2023-11-14"
+			and H.DayKey(1700006400) == "2023-11-15"
+			and H.DayKey(1699919999) == "2023-11-13",
+		"day keys are UTC dates, not local ones (#55)"
+	)
 	H.Record(list(12, 5, 1), base + 2 * DAY)
 	local s = H.Series("total", 4, base + 2 * DAY)
 	check(

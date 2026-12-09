@@ -180,7 +180,25 @@ GetBuildInfo = function()
 	return "1.60.1", "71139", "Nov 24 2026", 16001
 end
 GetTime = os.clock
-date = os.date
+-- fengari's os.date ignores a leading "!" for formatted output (only "*t"
+-- honours it), so UTC formats are built from the "!*t" table.
+local osDate = os.date
+date = function(fmt, ts)
+	local utc = type(fmt) == "string" and fmt:match("^![^*]")
+	if utc then
+		local t = osDate("!*t", ts)
+		local parts = {
+			Y = ("%04d"):format(t.year),
+			m = ("%02d"):format(t.month),
+			d = ("%02d"):format(t.day),
+			H = ("%02d"):format(t.hour),
+			M = ("%02d"):format(t.min),
+			S = ("%02d"):format(t.sec),
+		}
+		return (fmt:sub(2):gsub("%%(%a)", parts))
+	end
+	return osDate(fmt, ts)
+end
 time = os.time
 print = print
 SlashCmdList = {}
