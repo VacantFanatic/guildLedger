@@ -46,7 +46,7 @@ local ch = Comm.New(HistorySync.PREFIX)
 local jitter = function()
 	return math.random() * 8
 end
-local pendingDays, pendingLog = {}, nil
+local pendingDays, pendingLog, pendingLogAt = {}, nil, 0
 local heardDay, sentDay = {}, {}
 local heardLogAt, sentLog = 0, {}
 local budget = { minute = 0, used = 0 }
@@ -69,7 +69,7 @@ function HistorySync.Enabled()
 end
 
 function HistorySync.ResetSync()
-	pendingDays, pendingLog = {}, nil
+	pendingDays, pendingLog, pendingLogAt = {}, nil, 0
 	heardDay, sentDay = {}, {}
 	heardLogAt, sentLog = 0, {}
 	budget = { minute = 0, used = 0 }
@@ -205,6 +205,15 @@ end
 
 ch.On("D", onDigest)
 
+local function logKey(e)
+	return e.t .. ":" .. tostring(e.guid) .. ":" .. tostring(e.kind)
+end
+
+local function logRecent(e, now)
+	local at = sentLog[logKey(e)]
+	return at and now - at < RESEND_HOLD
+end
+
 local function sendLog(now)
 	local from = pendingLog
 	pendingLog = nil
@@ -213,9 +222,13 @@ local function sendLog(now)
 	end
 	local group, count = {}, 0
 	for _, e in ipairs(GL.Changelog.Shareable()) do
-		if e.t >= from and count < MAX_ENTRIES_PER_ROUND then
+		if
+			e.t >= from
+			and count < MAX_ENTRIES_PER_ROUND
+			and not logRecent(e, now)
+		then
 			count = count + 1
-			sentLog[from] = now
+			sentLog[logKey(e)] = now
 			for _, v in ipairs({
 				e.t,
 				e.kind,
@@ -248,15 +261,27 @@ local function onLogDigest(f, sender)
 	local shared = GL.Changelog.Shareable()
 	local last = shared[#shared]
 	local now = HistorySync.Now()
-	local recent = sentLog[newest] and now - sentLog[newest] < RESEND_HOLD
 	local theirs = tonumber(f[3]) or 0
 	local more = last and last.t == newest and #shared > theirs
-	if last and (last.t > newest or more) and not recent then
+	local fresh = false
+	for _, e in ipairs(shared) do
+		if
+			(e.t > newest or (more and e.t == newest)) and not logRecent(e, now)
+		then
+			fresh = true
+			break
+		end
+	end
+	if last and fresh then
 		pendingLog = math.min(pendingLog or newest, newest)
+		pendingLogAt = now
 		local asked = now
 		C_Timer.After(jitter(), function()
 			if heardLogAt > asked then
-				pendingLog = nil
+				-- someone answered; keep a request that came in after it
+				if heardLogAt > pendingLogAt then
+					pendingLog = nil
+				end
 				return
 			end
 			sendLog(HistorySync.Now())
