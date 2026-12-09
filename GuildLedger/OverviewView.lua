@@ -13,11 +13,36 @@ GL.OverviewView = OverviewView
 
 local CHART_DAYS, CHART_H = 30, 80
 local chartH = CHART_H
-local COL_W, ROW_H, BAR_MAX = 190, 16, 70
+local ROW_H = 16
 local STAT_W, STAT_H, STAT_GAP = 116, 44, 7
+local AXIS_W = 18 -- left gutter of the chart: the "0" label
+local DAY = 86400
+local colW = 190
 
 local ui = { stats = {}, bars = {}, cols = {} }
 local state = {}
+
+-- Column geometry for a panel width and text scale. A column is a third of
+-- the panel; the label keeps room for the longest class name at that text
+-- size, the bar takes what is left (36 to 110), then the count.
+function OverviewView.Metrics(w, scale)
+	scale = scale or 1
+	local col = math.floor(w / 3) - 12
+	local need = math.floor(66 * scale)
+	local count = math.floor(28 * scale) + 6
+	local bar = GL.Util.clamp(col - need - count - 10, 36, 110)
+	return {
+		colW = col,
+		count = count,
+		bar = bar,
+		label = col - bar - count - 10,
+	}
+end
+
+local function textScale()
+	local s = GL.Settings and GL.Settings.Get()
+	return s and tonumber(s.textScale) or 1
+end
 
 local function classColor(classFile)
 	return UI.ClassColorTable(classFile, T.textMuted)
@@ -53,11 +78,23 @@ function OverviewView.Model(list, now)
 	})
 	local attention, attentionTotal =
 		History.Attention(list, GL.Roster.OfficerRank(), Roster.BAD_DAYS, 3)
+	now = now or time()
+	local members = History.Series("total", CHART_DAYS, now)
+	local firstIdx
+	for i = 1, CHART_DAYS do
+		if members[i] then
+			firstIdx = i
+			break
+		end
+	end
 	return {
+		firstIdx = firstIdx,
+		firstLabel = firstIdx
+			and History.ShortDate(now - (CHART_DAYS - firstIdx) * DAY),
 		summary = s,
 		joined = weekly.joined,
 		left = weekly.left,
-		members = History.Series("total", CHART_DAYS, now),
+		members = members,
 		online = History.Series("online", CHART_DAYS, now),
 		trend = History.Trend("total", CHART_DAYS, now),
 		breakdown = History.Breakdown(list, composed),
@@ -72,6 +109,11 @@ function OverviewView.Blocks()
 	return ui.blocks
 end
 
+-- The chart's legend, axis labels and line segments (for the tests).
+function OverviewView.Chart()
+	return ui.chart
+end
+
 function OverviewView.GetModel()
 	return state.model
 end
@@ -80,19 +122,64 @@ end
 -- Painting
 ------------------------------------------------------------------------
 
+-- Members is a stepped line: a flat segment per day with a reading and a
+-- riser to the previous reading; online is bars.
+local function paintLine(model, top)
+	local step, prev = state.step or 6, nil
+	for i, seg in ipairs(ui.chart.line) do
+		local total = model.members[i]
+		if total then
+			local y = math.max(1, math.floor(chartH * total / top))
+			local x = AXIS_W + (i - 1) * step
+			seg.h:ClearAllPoints()
+			seg.h:SetPoint("BOTTOMLEFT", ui.chart.frame, "BOTTOMLEFT", x, y - 1)
+			seg.h:SetSize(step, 2)
+			seg.h:Show()
+			if prev then
+				local lo, hi = math.min(prev, y), math.max(prev, y)
+				seg.v:ClearAllPoints()
+				seg.v:SetPoint(
+					"BOTTOMLEFT",
+					ui.chart.frame,
+					"BOTTOMLEFT",
+					x,
+					lo - 1
+				)
+				seg.v:SetSize(2, hi - lo + 2)
+				seg.v:Show()
+			else
+				seg.v:Hide()
+			end
+			prev = y
+		else
+			seg.h:Hide()
+			seg.v:Hide()
+		end
+	end
+end
+
+local function paintAxis(model, days, w)
+	local c = ui.chart
+	if days < 2 or not model.firstIdx then
+		c.axisFirst:SetText("")
+		c.axisLast:SetText("")
+		return
+	end
+	local x = AXIS_W + (model.firstIdx - 1) * (state.step or 6)
+	x = math.min(x, math.max(AXIS_W, (w or UI.CONTENT_W) - 90))
+	c.axisFirst:ClearAllPoints()
+	c.axisFirst:SetPoint("TOPLEFT", c.frame, "BOTTOMLEFT", x, -3)
+	c.axisFirst:SetText(model.firstLabel)
+	c.axisLast:SetText("today")
+end
+
 local function paintChart(model)
 	local top = 1
 	for i = 1, CHART_DAYS do
 		top = math.max(top, model.members[i] or 0, model.online[i] or 0)
 	end
 	for i, bar in ipairs(ui.bars) do
-		local total, online = model.members[i], model.online[i]
-		if total then
-			bar.total:SetHeight(math.max(1, chartH * total / top))
-			bar.total:Show()
-		else
-			bar.total:Hide()
-		end
+		local online = model.online[i]
 		if online then
 			bar.online:SetHeight(math.max(1, chartH * online / top))
 			bar.online:Show()
@@ -100,12 +187,14 @@ local function paintChart(model)
 			bar.online:Hide()
 		end
 	end
+	paintLine(model, top)
 	local days = 0
 	for i = 1, CHART_DAYS do
 		if model.members[i] then
 			days = days + 1
 		end
 	end
+	paintAxis(model, days, state.w)
 	local text
 	if days < 2 then
 		text = "The chart fills in as you log in: one reading per day."
@@ -119,7 +208,7 @@ local function paintChart(model)
 		)
 	end
 	ui.chartNote:SetText(text)
-	ui.chartTop:SetText(tostring(top))
+	ui.chartTop:SetText("peak " .. top)
 end
 
 local function fillColumn(col, rows, colourFor)
@@ -132,7 +221,7 @@ local function fillColumn(col, rows, colourFor)
 		if r then
 			row.label:SetText(r.label)
 			row.count:SetText(tostring(r.count))
-			row.fill:SetWidth(math.max(1, BAR_MAX * r.count / top))
+			row.fill:SetWidth(math.max(1, (col.barW or 70) * r.count / top))
 			UI.Fill(row.fill, colourFor and colourFor(r) or T.accent)
 			row:Show()
 		else
@@ -140,6 +229,8 @@ local function fillColumn(col, rows, colourFor)
 		end
 	end
 end
+
+local placeBlocks
 
 local function paint()
 	local model = state.model
@@ -210,11 +301,19 @@ local function paint()
 		#away > 0 and table.concat(away, "\n")
 			or "Nobody has told you they are away."
 	)
+	if placeBlocks then
+		placeBlocks()
+	end
+end
+
+-- Paints a model (the tab's own, or one a test hands in).
+function OverviewView.Show(model)
+	state.model = model
+	paint()
 end
 
 function OverviewView.Reload()
-	state.model = OverviewView.Model(Roster.Scan())
-	paint()
+	OverviewView.Show(OverviewView.Model(Roster.Scan()))
 end
 
 ------------------------------------------------------------------------
@@ -229,30 +328,138 @@ local function buildColumn(panel, title, x, y, maxRows)
 	UI.SetColor(head, T.textMuted)
 	for i = 1, maxRows do
 		local row = CreateFrame("Frame", nil, panel)
-		row:SetSize(COL_W, ROW_H)
+		row:SetSize(colW, ROW_H)
 		row:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y - 18 - (i - 1) * ROW_H)
 		row.label =
 			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		row.label:SetPoint("LEFT", 0, 0)
-		row.label:SetWidth(56)
 		row.label:SetJustifyH("LEFT")
 		row.label:SetWordWrap(false)
 		row.bar = row:CreateTexture(nil, "BACKGROUND")
-		row.bar:SetPoint("LEFT", 60, 0)
-		row.bar:SetSize(BAR_MAX, 6)
+		row.bar:SetHeight(6)
 		UI.Fill(row.bar, UI.Alpha(UI.TW.gray700, 0.8))
 		row.fill = row:CreateTexture(nil, "ARTWORK")
-		row.fill:SetPoint("LEFT", 60, 0)
 		row.fill:SetSize(1, 6)
 		row.count =
 			row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.count:SetPoint("LEFT", 60 + BAR_MAX + 6, 0)
-		row.count:SetWidth(40)
 		row.count:SetJustifyH("LEFT")
 		UI.SetColor(row.count, T.textMuted)
 		col.rows[i] = row
 	end
 	return col
+end
+
+-- Sizes a column's rows for the current geometry.
+local function sizeColumn(col, m)
+	col.barW = m.bar
+	for _, row in ipairs(col.rows) do
+		row:SetSize(m.colW, ROW_H)
+		row.label:SetWidth(m.label)
+		row.bar:ClearAllPoints()
+		row.bar:SetPoint("LEFT", m.label + 4, 0)
+		row.bar:SetWidth(m.bar)
+		row.fill:ClearAllPoints()
+		row.fill:SetPoint("LEFT", m.label + 4, 0)
+		row.count:ClearAllPoints()
+		row.count:SetPoint("LEFT", m.label + 4 + m.bar + 6, 0)
+		row.count:SetWidth(m.count)
+	end
+end
+
+-- A legend entry: a swatch shaped like the series, then its name.
+local function legendEntry(panel, name, swatchW, swatchH, colour)
+	local e = {}
+	e.swatch = panel:CreateTexture(nil, "OVERLAY")
+	e.swatch:SetSize(swatchW, swatchH)
+	UI.Fill(e.swatch, colour)
+	e.label = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	e.label:SetText(name)
+	UI.SetColor(e.label, T.textMuted)
+	return e
+end
+
+-- The chart's header (title, legend, peak) and the pieces under it.
+local function buildChartHeader(panel)
+	local head = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	head:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -58)
+	head:SetText("Members and online, last 30 days")
+	UI.SetColor(head, T.textMuted)
+	ui.chartTop =
+		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.chartTop:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -58)
+	UI.SetColor(ui.chartTop, T.textFaint)
+	local lg = {
+		members = legendEntry(panel, "Members", 12, 2, T.text),
+		online = legendEntry(panel, "Online", 6, 10, T.accent),
+	}
+	lg.online.label:SetPoint("RIGHT", ui.chartTop, "LEFT", -14, 0)
+	lg.online.swatch:SetPoint("RIGHT", lg.online.label, "LEFT", -4, 0)
+	lg.members.label:SetPoint("RIGHT", lg.online.swatch, "LEFT", -14, 0)
+	lg.members.swatch:SetPoint("RIGHT", lg.members.label, "LEFT", -4, 0)
+	return lg
+end
+
+local function buildChart(panel)
+	ui.chart = { line = {}, bars = ui.bars, legend = buildChartHeader(panel) }
+	local c = ui.chart
+	local chart = CreateFrame("Frame", nil, panel)
+	chart:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -76)
+	UI.BoxAround(panel, chart, 1)
+	c.frame = chart
+	c.base = chart:CreateTexture(nil, "BACKGROUND")
+	c.base:SetPoint("BOTTOMLEFT", 0, 0)
+	UI.Fill(c.base, T.border)
+	for i = 1, CHART_DAYS do
+		ui.bars[i] = { online = chart:CreateTexture(nil, "ARTWORK") }
+		UI.Fill(ui.bars[i].online, T.accent)
+		c.line[i] = {
+			h = chart:CreateTexture(nil, "OVERLAY"),
+			v = chart:CreateTexture(nil, "OVERLAY"),
+		}
+		UI.Fill(c.line[i].h, T.text)
+		UI.Fill(c.line[i].v, T.text)
+	end
+	local function small(point, to, x, y)
+		local f =
+			panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		f:SetPoint(point, chart, to, x, y)
+		UI.SetColor(f, T.textFaint)
+		return f
+	end
+	c.axisZero = small("BOTTOMLEFT", "BOTTOMLEFT", 3, 3)
+	c.axisZero:SetText("0")
+	c.axisFirst = small("TOPLEFT", "BOTTOMLEFT", AXIS_W, -3)
+	c.axisLast = small("TOPRIGHT", "BOTTOMRIGHT", 0, -3)
+	ui.chartNote =
+		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ui.chartNote:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -20)
+	UI.SetColor(ui.chartNote, T.textMuted)
+	return chart
+end
+
+local function buildTextBlock(frame, title)
+	local head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+	head:SetText(title)
+	UI.SetColor(head, T.textMuted)
+	local text =
+		frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	text:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -18)
+	text:SetWidth(colW)
+	text:SetJustifyH("LEFT")
+	text:SetJustifyV("TOP")
+	UI.SetColor(text, T.text)
+	return text
+end
+
+-- Height of a text block: measured when the client can, else by lines.
+local function textHeight(fs, scale)
+	local h = fs.GetStringHeight and fs:GetStringHeight()
+	if type(h) == "number" and h > 0 then
+		return math.ceil(h)
+	end
+	local _, lines = (fs:GetText() or ""):gsub("\n", "\n")
+	return math.ceil((lines + 1) * 12 * scale)
 end
 
 function OverviewView.Build(parent)
@@ -270,35 +477,8 @@ function OverviewView.Build(parent)
 		defs[i] = { label = caption, colour = T.text }
 	end
 	ui.stats = UI.MakeStatRow(panel, defs, STAT_W, STAT_H, STAT_GAP, nil)
-
-	local chartHead =
-		panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	chartHead:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -58)
-	chartHead:SetText("Members and online, last 30 days")
-	UI.SetColor(chartHead, T.textMuted)
-	ui.chartTop =
-		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.chartTop:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -58)
-	UI.SetColor(ui.chartTop, T.textFaint)
-
-	local chart = CreateFrame("Frame", nil, panel)
-	chart:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -76)
-	UI.BoxAround(panel, chart, 1)
-	local base = chart:CreateTexture(nil, "BACKGROUND")
-	base:SetPoint("BOTTOMLEFT", 0, 0)
-	UI.Fill(base, T.border)
-	for i = 1, CHART_DAYS do
-		local bar = {}
-		bar.total = chart:CreateTexture(nil, "ARTWORK")
-		UI.Fill(bar.total, UI.Alpha(UI.TW.gray600, 0.9))
-		bar.online = chart:CreateTexture(nil, "OVERLAY")
-		UI.Fill(bar.online, T.accent)
-		ui.bars[i] = bar
-	end
-	ui.chartNote =
-		panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.chartNote:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -6)
-	UI.SetColor(ui.chartNote, T.textMuted)
+	local chart = buildChart(panel)
+	local base = ui.chart.base
 
 	-- The five lower blocks hang straight off the panel (no zero-size
 	-- container), and Relayout moves them under the chart.
@@ -313,30 +493,54 @@ function OverviewView.Build(parent)
 	ui.cols.classes = buildColumn(classesF, "Classes", 0, 0, 9)
 	ui.cols.roles = buildColumn(rolesF, "Roles (active)", 0, 0, 3)
 	ui.cols.levels = buildColumn(levelsF, "Levels", 0, 0, 7)
+	ui.attention = buildTextBlock(attF, "Needs a look")
+	ui.away = buildTextBlock(awayF, "Away, next 14 days")
 
-	local attHead = attF:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	attHead:SetPoint("TOPLEFT", attF, "TOPLEFT", 0, 0)
-	attHead:SetText("Needs a look")
-	UI.SetColor(attHead, T.textMuted)
-	ui.attention =
-		attF:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.attention:SetPoint("TOPLEFT", attF, "TOPLEFT", 0, -18)
-	ui.attention:SetWidth(COL_W)
-	ui.attention:SetJustifyH("LEFT")
-	ui.attention:SetJustifyV("TOP")
-	UI.SetColor(ui.attention, T.text)
-
-	local awayHead =
-		awayF:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	awayHead:SetPoint("TOPLEFT", awayF, "TOPLEFT", 0, 0)
-	awayHead:SetText("Away, next 14 days")
-	UI.SetColor(awayHead, T.textMuted)
-	ui.away = awayF:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ui.away:SetPoint("TOPLEFT", awayF, "TOPLEFT", 0, -18)
-	ui.away:SetWidth(COL_W)
-	ui.away:SetJustifyH("LEFT")
-	ui.away:SetJustifyV("TOP")
-	UI.SetColor(ui.away, T.text)
+	-- Moves the lower blocks: the text blocks sit under the column above
+	-- them and are as tall as their text.
+	function placeBlocks()
+		local w = state.w or UI.CONTENT_W
+		local scale = textScale()
+		local m = OverviewView.Metrics(w, scale)
+		colW = m.colW
+		for _, col in pairs(ui.cols) do
+			sizeColumn(col, m)
+		end
+		ui.attention:SetWidth(colW)
+		ui.away:SetWidth(colW)
+		local colX = math.floor(w / 3)
+		local rolesH = 18 + 3 * ROW_H
+		local levelsH = 18 + 7 * ROW_H
+		local blocks = {
+			{ classesF, 6, 0, 18 + 9 * ROW_H },
+			{ rolesF, colX + 6, 0, rolesH },
+			{ levelsF, 2 * colX + 6, 0, levelsH },
+			{
+				attF,
+				colX + 6,
+				rolesH + 12,
+				18 + textHeight(ui.attention, scale),
+			},
+			{
+				awayF,
+				2 * colX + 6,
+				levelsH + 12,
+				18 + textHeight(ui.away, scale),
+			},
+		}
+		for _, b in ipairs(blocks) do
+			b[1]:ClearAllPoints()
+			b[1]:SetPoint(
+				"TOPLEFT",
+				panel,
+				"TOPLEFT",
+				b[2],
+				-(state.top + b[3])
+			)
+			b[1]:SetSize(colW, b[4])
+		end
+		ui.blocks = blocks
+	end
 
 	-- Spreads everything over the panel's current size.
 	function OverviewView.Relayout()
@@ -347,6 +551,7 @@ function OverviewView.Build(parent)
 		if type(h) ~= "number" or h <= 0 then
 			h = 424
 		end
+		state.w = w
 		local statW = math.floor((w - 4 * STAT_GAP) / 5)
 		for i, t in ipairs(ui.stats) do
 			t:SetWidth(statW)
@@ -362,32 +567,18 @@ function OverviewView.Build(parent)
 		chartH = GL.Util.clamp(CHART_H + math.floor((h - 424) * 0.45), 60, 200)
 		chart:SetSize(w, chartH)
 		base:SetSize(w, 1)
-		local step = math.floor(w / CHART_DAYS)
+		local step = math.max(2, math.floor((w - AXIS_W) / CHART_DAYS))
+		state.step = step
 		local barW = math.max(4, step - 6)
 		for i, bar in ipairs(ui.bars) do
-			local x = (i - 1) * step + math.floor((step - barW) / 2)
-			bar.total:ClearAllPoints()
-			bar.total:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x, 1)
-			bar.total:SetWidth(barW)
+			local x = AXIS_W + (i - 1) * step + math.floor((step - barW) / 2)
 			bar.online:ClearAllPoints()
-			bar.online:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x + 3, 1)
-			bar.online:SetWidth(math.max(2, barW - 6))
+			bar.online:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x, 1)
+			bar.online:SetWidth(barW)
 		end
-		local top = 106 + chartH
-		local colX = math.floor(w / 3)
-		local blocks = {
-			{ classesF, 6, 0, 162 },
-			{ rolesF, colX + 6, 0, 66 },
-			{ levelsF, 2 * colX + 6, 0, 130 },
-			{ attF, colX + 6, 90, 60 },
-			{ awayF, 2 * colX + 6, 148, 60 },
-		}
-		for _, b in ipairs(blocks) do
-			b[1]:ClearAllPoints()
-			b[1]:SetPoint("TOPLEFT", panel, "TOPLEFT", b[2], -(top + b[3]))
-			b[1]:SetSize(COL_W, b[4])
-		end
-		ui.blocks = blocks
+		-- title row, chart, axis dates, note, then the blocks
+		state.top = 76 + chartH + 38
+		placeBlocks()
 		if state.model then
 			paintChart(state.model)
 		end
@@ -396,6 +587,7 @@ function OverviewView.Build(parent)
 		"OnSizeChanged",
 		UI.Guard("Overview layout", OverviewView.Relayout)
 	)
+	GL.Settings.Subscribe(UI.Guard("Overview text size", OverviewView.Relayout))
 	OverviewView.Relayout()
 
 	OverviewView.panel = panel
