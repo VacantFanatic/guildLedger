@@ -173,5 +173,10 @@ function RunDesignTests()
 	check(count == 1, "the main window closes with Escape (registered once)")
 	local box = U.MakeEditBox(UIParent, 120)
 	check(box:GetText() == "", "flat edit boxes start empty")
+
+	check(
+		U.TOKENS.hover and U.TOKENS.hover[4] and U.TOKENS.hover[4] < 0.2,
+		"the hover token is a faint overlay"
+	)
 end
 RunDesignTests()
