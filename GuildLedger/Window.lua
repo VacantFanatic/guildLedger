@@ -12,6 +12,7 @@ local MIN_W, MIN_H, MAX_W, MAX_H = 700 + UI.NAV_W, 440, 1100 + UI.NAV_W, 860
 local DEFAULT_TAB = "roster"
 local GROUP_W, GROUP_GAP = 110, 4
 local NAV_BUTTON_H, NAV_GAP = UI.BTN_H, 4
+local CHIP_W = 150
 local GEAR_GLYPH = "Interface\\AddOns\\GuildLedger\\Media\\" .. "ui-gear.tga"
 local frame, navFrame
 local panels = {}
@@ -242,10 +243,10 @@ local function build()
 	end)
 	frame.gear = gear
 
-	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
-	frame.pill = UI.MakeButton(frame, 80, function()
-		GL.Report.Open()
-	end, UI.BTN_H)
+	-- who else has the addon ("3 guildmates synced"): a plain status label,
+	-- not a button; the troubleshooting report lives in Settings
+	frame.pill = CreateFrame("Frame", nil, frame)
+	frame.pill:SetSize(CHIP_W, UI.BTN_H)
 	frame.pill:SetPoint(
 		"TOPRIGHT",
 		frame,
@@ -253,6 +254,13 @@ local function build()
 		headerX - size - gap,
 		headerY - (size - UI.BTN_H) / 2
 	)
+	frame.pill:EnableMouse(true)
+	frame.pill.label =
+		frame.pill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.pill.label:SetAllPoints()
+	frame.pill.label:SetJustifyH("RIGHT")
+	UI.SetColor(frame.pill.label, UI.TOKENS.textMuted)
+	frame.pill.label:SetText(GL.Craft.PeerText())
 	frame.pill:SetScript("OnEnter", function(self)
 		local lines = {}
 		for i, text in ipairs(GL.Craft.PeerTip()) do
@@ -262,7 +270,7 @@ local function build()
 	end)
 	frame.pill:SetScript("OnLeave", UI.HideTooltip)
 	GL.Craft.Subscribe(function()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 	end)
 
 	panels.overview = GL.OverviewView.Build(frame)
@@ -293,7 +301,7 @@ end
 function Window.Refresh()
 	if frame then
 		GL.Settings.Apply()
-		frame.pill:SetText(GL.Craft.PeerText())
+		frame.pill.label:SetText(GL.Craft.PeerText())
 		layoutTabs()
 		selectTab(GL.db.ui.tab or DEFAULT_TAB)
 		GL.ScheduleView.ApplyPermissions()

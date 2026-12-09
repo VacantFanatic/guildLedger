@@ -285,21 +285,27 @@ ch.Handle(Comm.Pack("H", "0.26.0"), "Zed", time())
 ch.Handle(Comm.Pack("H", "0.26.0"), "Zed-Realm", time())
 check(ch.Peers(600) == before + 1, "a peer is counted once")
 check(
-	C.PeerText():find("peer", 1, true)
-		and not C.PeerText():find("online", 1, true),
-	"the header pill reads as a plain peer count"
+	C.PeerText():find("guildmate", 1, true)
+		and not C.PeerText():find("peer", 1, true),
+	"the header chip speaks of guildmates, not peers"
 )
 check(
-	C.PeerText():match("^%d+ peers?$") or C.PeerText() == "No peers",
-	"the pill label is N peers"
+	C.PeerText():match("^%d+ guildmates? synced$")
+		or C.PeerText() == "No guildmates online",
+	"the chip label is N guildmates synced"
+)
+check(
+	C.PeerText() == "1 guildmate synced" or ch.Peers(600) ~= 1,
+	"one guildmate reads in the singular"
 )
 local tip = table.concat(C.PeerTip(), " ")
 check(
 	tip:find("running GuildLedger", 1, true)
-		and tip:find("troubleshooting report", 1, true),
-	"the pill tooltip says what it shows and that a click opens the report"
+		and tip:find("Settings", 1, true)
+		and not tip:find("Click", 1, true),
+	"the chip tooltip says what it counts and where the report moved"
 )
-check(#C.PeerText() <= 10, "the pill label is short enough for a narrow pill")
+check(#C.PeerText() <= 24, "the chip label is short enough for its width")
 ch.Handle(Comm.Pack("H", "0.26.0"), "Zed", time() - 5000)
 check(ch.Peers(60) >= 1, "a late old beacon does not age the peer")
 

@@ -42,6 +42,14 @@ function RunSpacingTests()
 		"chip sits 6px left of the gear (x " .. tostring(pa[4]) .. ")"
 	)
 	check(
+		pill.scripts.OnMouseUp == nil and pill.scripts.OnClick == nil,
+		"the status chip has no click action"
+	)
+	check(
+		pill.label ~= nil and pill.label:GetText() ~= "",
+		"the status chip carries its label"
+	)
+	check(
 		ga[5] - gear:GetHeight() / 2 == ca[5] - close:GetHeight() / 2
 			and ga[5] - gear:GetHeight() / 2 == pa[5] - pill:GetHeight() / 2,
 		"close, gear and chip share a vertical centre"

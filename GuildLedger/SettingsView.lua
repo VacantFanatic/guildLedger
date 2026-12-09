@@ -657,6 +657,24 @@ local function buildReview()
 	})
 end
 
+local function buildHelp()
+	heading(
+		"Troubleshooting",
+		"Something not working? Copy a report to share when you ask for help."
+	)
+	buttons({
+		{
+			key = "report",
+			text = "Troubleshooting report",
+			width = 180,
+			tip = "Opens a copyable report (version, build, rank, recent errors). It never includes character, guild or member names.",
+			onClick = function()
+				GL.Report.Open()
+			end,
+		},
+	})
+end
+
 local function subscribeAll()
 	local function again()
 		SettingsView.Refresh()
@@ -694,6 +712,7 @@ local function build()
 	buildAttendance()
 	buildRoleFit()
 	buildReview()
+	buildHelp()
 
 	scroll:SetContentHeight(-y + 16)
 	scroll.onResize = layoutRows

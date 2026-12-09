@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The header peer count is now a plain status label, not a button: "3 guildmates synced" / "1 guildmate synced" / "No guildmates online". Clicking it no longer opens the troubleshooting report; use the new "Troubleshooting report" button in Settings (or `/gl report`) (#63).
 - The header close and settings gear buttons are now 28x28 (were 32 and 24) with 6px between the status chip, the gear and the close button, so they are harder to mis-click. The fit is unverified in game (#64).
 - Buttons now come in two heights: `UI.BTN_H` (24, primary) and `UI.BTN_H_SMALL` (20, list rows and Export). The left-menu tab buttons were 26 and are now 24 (#70).
 - The "Bank & gold" tab is now "Bank and gold", like the other tab labels (#70).
