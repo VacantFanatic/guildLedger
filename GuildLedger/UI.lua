@@ -8,9 +8,12 @@ GL.UI = UI
 local unpack = table.unpack or unpack -- luacheck: ignore 143
 
 -- Spacing system: a 16px gutter around everything, and gaps taken from
--- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window is
--- 640 wide, so content is 608 wide, starting 80px below the top (title and
--- tab row take the first 68, leaving a 12px gap).
+-- 4 / 8 / 12 / 16. Rows are 20 or 24 high, buttons 24. The main window
+-- (Window.lua WIDTH) is 740 + NAV_W (132) = 872 wide; the left menu takes
+-- NAV_W, so each tab's content panel is 872 - 2 * GUTTER - NAV_W = 708 wide.
+-- CONTENT_W (608) is the base width views size their lists and notes from,
+-- not the panel width. Content starts 80px below the top (title and tab row
+-- take the first 68, leaving a 12px gap).
 UI.GUTTER = 16
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
@@ -679,10 +682,11 @@ local COLORS = {
 	bgDown = alpha(TW.gray900, 0.95),
 	border = TW.gray700,
 	borderStrong = TW.gray600,
+	borderControl = hex("#7b8494"), -- edges of buttons and inputs, 3:1
 	borderActive = TW.amber500,
 	text = TW.gray200,
 	textActive = TW.amber300,
-	textDisabled = TW.gray600,
+	textDisabled = TW.gray500,
 	primary = alpha(TW.amber500, 0.95),
 	primaryHover = alpha(TW.amber400, 0.95),
 	primaryDown = alpha(TW.amber600, 0.95),
@@ -713,6 +717,7 @@ UI.LOOKS = {
 			bgHover = { 0.16, 0.16, 0.16, 1 },
 			border = { 0.75, 0.75, 0.75, 1 },
 			borderStrong = { 1, 1, 1, 1 },
+			borderControl = { 1, 1, 1, 1 },
 			text = { 1, 1, 1, 1 },
 		},
 		tokens = {
@@ -732,10 +737,11 @@ UI.LOOKS = {
 			bgDown = alpha(hex("#17100e"), 0.95),
 			border = hex("#3a2a24"),
 			borderStrong = hex("#6b5246"),
+			borderControl = hex("#8a7062"),
 			borderActive = hex("#c0352e"),
 			text = hex("#e9dfcf"),
 			textActive = hex("#f2c98a"),
-			textDisabled = hex("#5c4c42"),
+			textDisabled = hex("#8a7868"),
 			primary = alpha(hex("#b3291f"), 0.97),
 			primaryHover = alpha(hex("#d2423a"), 0.97),
 			primaryDown = alpha(hex("#8a1d16"), 0.97),
@@ -765,6 +771,7 @@ UI.LOOKS = {
 			bgHover = alpha(hex("#334155"), 0.95),
 			border = hex("#334155"),
 			borderStrong = hex("#475569"),
+			borderControl = hex("#6b7d96"),
 			borderActive = hex("#38bdf8"),
 			primary = alpha(hex("#0ea5e9"), 0.95),
 			primaryHover = alpha(hex("#38bdf8"), 0.95),
@@ -796,7 +803,7 @@ local function paintButton(b)
 	local c = COLORS
 	local bg, border, text
 	if not b:IsEnabled() then
-		bg, border, text = c.bg, c.border, c.textDisabled
+		bg, border, text = c.bgDown, c.border, c.textDisabled
 	elseif b.style == "primary" then
 		bg = b.down and c.primaryDown
 			or (b.hover and c.primaryHover or c.primary)
@@ -806,7 +813,7 @@ local function paintButton(b)
 		border, text = T.danger, c.dangerText
 	else
 		bg = b.down and c.bgDown or (b.hover and c.bgHover or c.bg)
-		border = (b.active or b.hover) and c.borderActive or c.border
+		border = (b.active or b.hover) and c.borderActive or c.borderControl
 		text = b.active and c.textActive or c.text
 	end
 	b.bg:SetColorTexture(unpack(bg))
@@ -832,10 +839,14 @@ function UI.MakeButton(parent, width, onClick, height, style)
 	b:HookScript("OnEnter", function()
 		b.hover = true
 		paintButton(b)
+		UI.ShowDisabledReason(b)
 	end)
 	b:HookScript("OnLeave", function()
 		b.hover, b.down = false, false
 		paintButton(b)
+		if b.disabledReason then
+			UI.HideTooltip()
+		end
 	end)
 	b:HookScript("OnMouseDown", function()
 		b.down = true
@@ -858,6 +869,21 @@ function UI.MakeButton(parent, width, onClick, height, style)
 	return b
 end
 
+-- Says why a button is disabled (nil clears it). The reason shows as a
+-- tooltip on hover, and only while the button is disabled.
+function UI.SetDisabledReason(b, reason)
+	b.disabledReason = reason
+end
+
+-- Shows the disabled reason of a button; true when a tooltip was shown.
+function UI.ShowDisabledReason(b)
+	if b.disabledReason and not b:IsEnabled() then
+		UI.ShowTooltip(b, "ANCHOR_RIGHT", { { b.disabledReason, nil, true } })
+		return true
+	end
+	return false
+end
+
 -- Changes a button's style: nil, "primary" or "danger".
 function UI.SetButtonStyle(b, style)
 	b.style = style
@@ -878,12 +904,16 @@ end
 local function styleInput(box)
 	local border = box:CreateTexture(nil, "BACKGROUND")
 	border:SetAllPoints()
-	UI.Fill(border, COLORS.border)
+	UI.Fill(border, COLORS.borderControl)
 	local bg = box:CreateTexture(nil, "BORDER")
 	bg:SetPoint("TOPLEFT", 1, -1)
 	bg:SetPoint("BOTTOMRIGHT", -1, 1)
 	UI.Fill(bg, alpha(TW.gray950, 0.6))
 	box:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	if GL.Settings then
+		-- a box built after a font change still uses the chosen face and size
+		GL.Settings.ApplyTo(box)
+	end
 	box:SetTextColor(T.text[1], T.text[2], T.text[3])
 	box:SetAutoFocus(false)
 	-- Focus ring: the edge turns the active colour and grows to 2px.
@@ -897,7 +927,7 @@ local function styleInput(box)
 		ring(UI.FOCUS_RING, COLORS.borderActive)
 	end)
 	box:HookScript("OnEditFocusLost", function()
-		ring(1, COLORS.border)
+		ring(1, COLORS.borderControl)
 	end)
 end
 
