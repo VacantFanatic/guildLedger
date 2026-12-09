@@ -214,18 +214,19 @@ local function build()
 
 	GL.Chrome.Dress(frame, navFrame)
 
-	-- header buttons: both 24 high on one y, 8px apart, clear of the close
-	-- button (TOPRIGHT -2,-2, 32 wide)
-	local headerX = -(2 * UI.GUTTER + 8)
-	local headerY = -(UI.GUTTER - 4)
-	local gear = UI.MakeButton(frame, 24, function()
+	-- header: close (28, TOPRIGHT -2,-2), gear (28) and the status chip, 6px
+	-- apart and centred on the close button's line
+	local size, gap = UI.HEADER_BTN, UI.HEADER_GAP
+	local headerX = -(2 + size + gap)
+	local headerY = -2
+	local gear = UI.MakeButton(frame, size, function()
 		GL.SettingsView.Toggle()
-	end, UI.BTN_H)
+	end, size)
 	frame.gear = gear
 	gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", headerX, headerY)
 	gear.icon = gear:CreateTexture(nil, "OVERLAY")
-	gear.icon:SetPoint("TOPLEFT", 3, -3)
-	gear.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	gear.icon:SetPoint("TOPLEFT", 4, -4)
+	gear.icon:SetPoint("BOTTOMRIGHT", -4, 4)
 	gear.icon:SetTexture(GEAR_GLYPH)
 	local function tintGear(color)
 		gear.icon:SetVertexColor(color[1], color[2], color[3])
@@ -249,8 +250,8 @@ local function build()
 		"TOPRIGHT",
 		frame,
 		"TOPRIGHT",
-		headerX - 24 - 8,
-		headerY
+		headerX - size - gap,
+		headerY - (size - UI.BTN_H) / 2
 	)
 	frame.pill:SetScript("OnEnter", function(self)
 		local lines = {}

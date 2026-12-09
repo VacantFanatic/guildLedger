@@ -19,6 +19,39 @@ function RunSpacingTests()
 	)
 
 	local win = GuildLedgerWindow
+	-- header: close, gear and chip are 28 high, centred on one line and
+	-- 6px apart; the chip is 24 high
+	local gear, pill, close = win.gear, win.pill, win.close
+	check(gear ~= nil and pill ~= nil, "header gear and status chip exist")
+	check(
+		close ~= nil and close:GetWidth() == 28 and close:GetHeight() == 28,
+		"the close button is 28x28"
+	)
+	check(
+		gear:GetWidth() == 28 and gear:GetHeight() == 28,
+		"the gear button is 28x28"
+	)
+	local ga, pa, ca =
+		rawget(gear, "anchor"), rawget(pill, "anchor"), rawget(close, "anchor")
+	check(
+		ga[4] == ca[4] - close:GetWidth() - 6,
+		"gear sits 6px left of the close button (x " .. tostring(ga[4]) .. ")"
+	)
+	check(
+		pa[4] == ga[4] - gear:GetWidth() - 6,
+		"chip sits 6px left of the gear (x " .. tostring(pa[4]) .. ")"
+	)
+	check(
+		ga[5] - gear:GetHeight() / 2 == ca[5] - close:GetHeight() / 2
+			and ga[5] - gear:GetHeight() / 2 == pa[5] - pill:GetHeight() / 2,
+		"close, gear and chip share a vertical centre"
+	)
+	local ia = rawget(gear.icon, "anchors")
+	check(
+		ia ~= nil and ia[1][4] == 4 and ia[1][5] == -4 and ia[2][4] == -4,
+		"the gear icon keeps 4px padding in the 28px button"
+	)
+
 	-- one primary and one compact button height
 	check(
 		U.BTN_H == 24 and U.BTN_H_SMALL == 20,

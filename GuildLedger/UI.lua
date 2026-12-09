@@ -17,6 +17,8 @@ local unpack = table.unpack or unpack -- luacheck: ignore 143
 UI.GUTTER = 16
 -- Button heights: one primary, one compact (list rows, Export).
 UI.BTN_H, UI.BTN_H_SMALL = 24, 20
+-- Header buttons (close, gear) are 28 square, 6px apart.
+UI.HEADER_BTN, UI.HEADER_GAP = 28, 6
 UI.CONTENT_W = 608
 UI.CONTENT_TOP = -80
 -- Width in pixels of the ring around a focused text box.
@@ -1184,7 +1186,9 @@ function UI.MakePanel(name, width, height, opts)
 		UI.NotifySidecar()
 	end)
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetSize(UI.HEADER_BTN, UI.HEADER_BTN)
 	close:SetPoint("TOPRIGHT", -2, -2)
+	frame.close = close
 	if name then
 		tinsert(UISpecialFrames, name)
 	end
