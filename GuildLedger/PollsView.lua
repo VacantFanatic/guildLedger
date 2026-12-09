@@ -125,6 +125,7 @@ local function paintList()
 	UI.SetColor(ui.comm, colour)
 	local me = Polls.MyGuid()
 	local officer = me and Polls.IsOfficer(me)
+	UI.SetDisabledReason(ui.newBtn, "Only officers can create polls.")
 	if officer then
 		ui.newBtn:Enable()
 	else
@@ -181,6 +182,11 @@ function PollsView.PaintDetail()
 		local text = poll.options[i]
 		if text then
 			row.button:SetText(text)
+			UI.SetDisabledReason(
+				row.button,
+				status == "open" and "You cannot vote in this poll."
+					or "This poll is closed."
+			)
 			if canVote then
 				row.button:Enable()
 			else

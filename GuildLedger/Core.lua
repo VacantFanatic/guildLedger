@@ -2,7 +2,6 @@
 local ADDON_NAME, GL = ...
 
 GL.name = ADDON_NAME
-GL.prefix = "|cff33ff99GuildLedger|r"
 
 local LAUNCHER_DEFAULTS = {
 	point = "CENTER",
@@ -13,8 +12,17 @@ local LAUNCHER_DEFAULTS = {
 	hidden = false,
 }
 
+-- Chat prefix in the accent colour (plain until the UI has loaded).
+function GL.Prefix()
+	local UI = GL.UI
+	if UI and UI.TOKENS then
+		return UI.ColorCode(UI.TOKENS.accent) .. "GuildLedger|r"
+	end
+	return "GuildLedger"
+end
+
 function GL.Print(...)
-	print(GL.prefix, ...)
+	print(GL.Prefix(), ...)
 end
 
 local function readVersion()

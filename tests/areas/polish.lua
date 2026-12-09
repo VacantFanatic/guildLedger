@@ -280,3 +280,33 @@ check(
 )
 GuildLedger_OnAddonCompartmentClick(nil, "LeftButton")
 check(not GuildLedgerWindow.shown, "clicking again closes it")
+
+-- the settings gear is a flat bundled glyph, tinted, not a painted item icon
+do
+	local gear = GuildLedgerWindow.gear
+	check(gear ~= nil and gear.icon ~= nil, "the window has a settings gear")
+	local path = gear.icon.texPath or ""
+	check(
+		path:find("AddOns\\GuildLedger\\Media\\ui-gear.tga", 1, true),
+		"the gear uses the bundled Media glyph, not an item icon"
+	)
+	check(not path:find("Interface\\Icons", 1, true), "no painted item icon")
+	local muted, accent = ns.UI.TOKENS.textMuted, ns.UI.TOKENS.accent
+	gear.scripts.OnLeave(gear) -- repaints from the current look
+	check(
+		gear.icon.tint
+			and gear.icon.tint[1] == muted[1]
+			and gear.icon.tint[3] == muted[3],
+		"the gear rests in the muted text colour"
+	)
+	gear.scripts.OnEnter(gear)
+	check(
+		gear.icon.tint[1] == accent[1] and gear.icon.tint[3] == accent[3],
+		"the gear turns accent on hover"
+	)
+	gear.scripts.OnLeave(gear)
+	check(
+		gear.icon.tint[1] == muted[1],
+		"and back to muted when the pointer leaves"
+	)
+end
