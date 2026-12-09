@@ -105,7 +105,9 @@ end
 -- The "click twice to confirm" pattern. confirm:Ask(key) is false the first
 -- time (it remembers the key) and true on a second call with the same key
 -- within `seconds`; confirm:Pending(key) says whether the next click will
--- confirm; confirm:Reset() forgets.
+-- confirm; confirm:Reset() forgets. A first Ask(key, onExpire) also calls
+-- onExpire once the window passes unanswered (not if it was confirmed, reset
+-- or re-armed meanwhile), so the view can drop its "click again" label.
 function UI.MakeConfirm(seconds)
 	local c = { window = seconds or 5 }
 	function c:Pending(key)
@@ -113,12 +115,21 @@ function UI.MakeConfirm(seconds)
 			and self.at ~= nil
 			and GetTime() - self.at <= self.window
 	end
-	function c:Ask(key)
+	function c:Ask(key, onExpire)
 		if self:Pending(key) then
 			self.key, self.at = nil, nil
 			return true
 		end
-		self.key, self.at = key, GetTime()
+		local at = GetTime()
+		self.key, self.at = key, at
+		if onExpire and C_Timer and C_Timer.After then
+			C_Timer.After(self.window + 0.1, function()
+				if self.at == at and GetTime() - at > self.window then
+					self.key, self.at = nil, nil
+					onExpire()
+				end
+			end)
+		end
 		return false
 	end
 	function c:Reset()
@@ -906,6 +917,13 @@ end
 function UI.SetButtonStyle(b, style)
 	b.style = style
 	paintButton(b)
+end
+
+-- The look of a click-twice button: while a confirmation is pending it shows
+-- `armedText` in the danger style, otherwise `idleText` in its own style.
+function UI.PaintConfirmButton(b, pending, idleText, armedText)
+	b:SetText(pending and armedText or idleText)
+	UI.SetButtonStyle(b, pending and "danger" or nil)
 end
 
 -- Marks a button as selected or switched on (gold edge and text).

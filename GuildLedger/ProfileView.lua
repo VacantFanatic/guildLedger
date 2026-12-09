@@ -83,6 +83,18 @@ function ProfileView.RankMessage()
 	return rankMessage
 end
 
+-- The pending ask ran out: drop the prompt and the red buttons.
+local function expireRank()
+	rankMessage = ""
+	if frame and frame:IsShown() then
+		ProfileView.Refresh()
+	end
+end
+
+function ProfileView.RankButtons()
+	return ui.promoteBtn, ui.demoteBtn
+end
+
 -- Two clicks: the first asks, the second sends the change to the game.
 function ProfileView.ChangeRank(direction)
 	local state = ProfileView.RankState()
@@ -92,7 +104,7 @@ function ProfileView.ChangeRank(direction)
 	local entry = current and GL.db.members[current]
 	if not (entry and allowed) then
 		rankMessage = state.reason or "That change is not possible."
-	elseif rankConfirm:Ask(direction .. current) then
+	elseif rankConfirm:Ask(direction .. current, expireRank) then
 		local ok, err = GL.Roster.ChangeRank(entry.name, direction)
 		if ok then
 			rankMessage = string.format(
@@ -125,11 +137,19 @@ end
 
 local function paintRank()
 	local state = ProfileView.RankState()
-	ui.promoteBtn:SetText(
-		state.promoteTo and ("Promote: " .. state.promoteTo) or "Promote"
+	local pending = current and rankConfirm:Pending("promote" .. current)
+	UI.PaintConfirmButton(
+		ui.promoteBtn,
+		pending,
+		state.promoteTo and ("Promote: " .. state.promoteTo) or "Promote",
+		"Confirm: " .. tostring(state.promoteTo)
 	)
-	ui.demoteBtn:SetText(
-		state.demoteTo and ("Demote: " .. state.demoteTo) or "Demote"
+	pending = current and rankConfirm:Pending("demote" .. current)
+	UI.PaintConfirmButton(
+		ui.demoteBtn,
+		pending,
+		state.demoteTo and ("Demote: " .. state.demoteTo) or "Demote",
+		"Confirm: " .. tostring(state.demoteTo)
 	)
 	UI.SetDisabledReason(ui.promoteBtn, state.reason)
 	UI.SetDisabledReason(ui.demoteBtn, state.reason)

@@ -271,7 +271,6 @@ local function build()
 		tintGear(UI.TOKENS.textMuted)
 		UI.HideTooltip()
 	end)
-	frame.gear = gear
 
 	-- who else has the addon ("3 peers"); a click opens the troubleshooting report
 	frame.pill = UI.MakeButton(frame, 80, function()

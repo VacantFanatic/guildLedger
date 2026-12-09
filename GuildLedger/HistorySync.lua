@@ -46,7 +46,7 @@ local ch = Comm.New(HistorySync.PREFIX)
 local jitter = function()
 	return math.random() * 8
 end
-local pendingDays, pendingLog = {}, nil
+local pendingDays, pendingLog, pendingLogAt = {}, nil, 0
 local heardDay, sentDay = {}, {}
 local heardLogAt, sentLog = 0, {}
 local budget = { minute = 0, used = 0 }
@@ -69,7 +69,7 @@ function HistorySync.Enabled()
 end
 
 function HistorySync.ResetSync()
-	pendingDays, pendingLog = {}, nil
+	pendingDays, pendingLog, pendingLogAt = {}, nil, 0
 	heardDay, sentDay = {}, {}
 	heardLogAt, sentLog = 0, {}
 	budget = { minute = 0, used = 0 }
@@ -205,36 +205,56 @@ end
 
 ch.On("D", onDigest)
 
+local function logKey(e)
+	return e.t .. ":" .. tostring(e.guid) .. ":" .. tostring(e.kind)
+end
+
+local function logRecent(e, now)
+	local at = sentLog[logKey(e)]
+	return at and now - at < RESEND_HOLD
+end
+
 local function sendLog(now)
 	local from = pendingLog
 	pendingLog = nil
 	if not from then
 		return
 	end
-	local group, count = {}, 0
+	local group, count, entries = {}, 0, 0
+	local function flush()
+		if #group > 0 then
+			ch.Send(Comm.Pack("L", unpack(group)))
+		end
+		group, entries = {}, 0
+	end
 	for _, e in ipairs(GL.Changelog.Shareable()) do
-		if e.t > from and count < MAX_ENTRIES_PER_ROUND then
-			count = count + 1
-			sentLog[from] = now
-			for _, v in ipairs({
-				e.t,
-				e.kind,
-				e.guid,
-				e.name,
-				e.from or "",
-				e.to or "",
-			}) do
-				group[#group + 1] = v
+		if
+			e.t >= from
+			and count < MAX_ENTRIES_PER_ROUND
+			and not logRecent(e, now)
+		then
+			local vals =
+				{ e.t, e.kind, e.guid, e.name, e.from or "", e.to or "" }
+			local joined = { unpack(group) }
+			for _, v in ipairs(vals) do
+				joined[#joined + 1] = v
 			end
-			if count % ENTRIES_PER_MESSAGE == 0 then
-				ch.Send(Comm.Pack("L", unpack(group)))
-				group = {}
+			-- an entry too long on its own would be cut by Comm.Fit: skip it
+			if #Comm.Pack("L", unpack(vals)) <= Comm.MAX then
+				local full = entries >= ENTRIES_PER_MESSAGE
+				local size = #Comm.Pack("L", unpack(joined))
+				if entries > 0 and (full or size > Comm.MAX) then
+					flush()
+					joined = vals
+				end
+				count = count + 1
+				entries = entries + 1
+				sentLog[logKey(e)] = now
+				group = joined
 			end
 		end
 	end
-	if #group > 0 then
-		ch.Send(Comm.Pack("L", unpack(group)))
-	end
+	flush()
 end
 
 local function onLogDigest(f, sender)
@@ -248,13 +268,27 @@ local function onLogDigest(f, sender)
 	local shared = GL.Changelog.Shareable()
 	local last = shared[#shared]
 	local now = HistorySync.Now()
-	local recent = sentLog[newest] and now - sentLog[newest] < RESEND_HOLD
-	if last and last.t > newest and not recent then
+	local theirs = tonumber(f[3]) or 0
+	local more = last and last.t == newest and #shared > theirs
+	local fresh = false
+	for _, e in ipairs(shared) do
+		if
+			(e.t > newest or (more and e.t == newest)) and not logRecent(e, now)
+		then
+			fresh = true
+			break
+		end
+	end
+	if last and fresh then
 		pendingLog = math.min(pendingLog or newest, newest)
+		pendingLogAt = now
 		local asked = now
 		C_Timer.After(jitter(), function()
 			if heardLogAt > asked then
-				pendingLog = nil
+				-- someone answered; keep a request that came in after it
+				if heardLogAt > pendingLogAt then
+					pendingLog = nil
+				end
 				return
 			end
 			sendLog(HistorySync.Now())

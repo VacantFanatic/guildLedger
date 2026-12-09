@@ -4,6 +4,7 @@ local _, GL = ...
 
 local Settings = GL.Settings
 local UI = GL.UI
+local L = GL.L
 local T = UI.TOKENS
 
 local SettingsView = {}
@@ -34,6 +35,25 @@ local function setToggle(btn, on)
 end
 
 local confirm = UI.MakeConfirm()
+
+-- Buttons that cycle through values on each click.
+local CHOOSERS = {
+	"look",
+	"lootQuality",
+	"rank",
+	"window",
+	"size",
+	"active",
+	"level",
+	"rvFrom",
+	"rvActive",
+	"rvLevel",
+	"rvPct",
+	"rvTenure",
+	"rvWindow",
+	"rvInactive",
+	"rvLow",
+}
 
 local function paint()
 	local s = Settings.Get()
@@ -97,9 +117,16 @@ local function paint()
 	)
 	ui.buttons.rvInactive:SetText("Away " .. rv.inactiveDays .. " days")
 	ui.buttons.rvLow:SetText("Low under " .. rv.lowPct .. "%")
-	ui.buttons.reset:SetText(
-		confirm:Pending("reset") and "Click again to reset"
-			or "Reset appearance"
+	-- a button that steps through values ends in an arrow, so it reads as
+	-- something to click and not as a label
+	for _, key in ipairs(CHOOSERS) do
+		ui.buttons[key]:SetText(ui.buttons[key]:GetText() .. " >")
+	end
+	UI.PaintConfirmButton(
+		ui.buttons.reset,
+		confirm:Pending("reset"),
+		"Reset appearance",
+		"Click again to reset"
 	)
 	ui.message:SetText(SettingsView.message or "")
 end
@@ -269,7 +296,7 @@ end
 -- Two clicks: the first asks, the second resets fonts, sizes and looks.
 function SettingsView.ResetAppearance()
 	SettingsView.message = ""
-	if confirm:Ask("reset") then
+	if confirm:Ask("reset", paint) then
 		Settings.Reset()
 	end
 	paint()
@@ -307,7 +334,10 @@ local function buildText()
 end
 
 local function buildWindows()
-	heading("Windows", "How windows look and move. A new look needs /reload.")
+	heading(
+		L["Windows"],
+		L["How windows look and move. A new look needs a UI reload."]
+	)
 	sliderRow("Window size", "window", "windowScale")
 	opacityRow()
 	buttons({
@@ -337,7 +367,7 @@ local function buildWindows()
 			onClick = function()
 				Settings.CycleLook()
 				SettingsView.message =
-					"The new look reaches every window after /reload."
+					L["Reload the UI to give every window the new look."]
 				paint()
 			end,
 		},

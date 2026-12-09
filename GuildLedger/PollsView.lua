@@ -135,7 +135,12 @@ local function paintList()
 		"Officers: " .. Polls.RankName(Polls.OfficerRank()) .. "+"
 	)
 	ui.hint:SetText(
-		officer and "" or "Only officers can create polls. Everyone can vote."
+		officer and ""
+			or (
+				"Only "
+				.. GL.Permissions.RankNeeded()
+				.. " can create polls. Everyone can vote."
+			)
 	)
 end
 
@@ -269,7 +274,12 @@ function PollsView.Delete()
 	if not poll then
 		return
 	end
-	if state.confirm:Ask("delete") then
+	if
+		state.confirm:Ask("delete", function()
+			state.message = ""
+			PollsView.PaintDetail()
+		end)
+	then
 		local ok, err = Polls.Delete(state.pollId)
 		if ok then
 			detail:Hide()

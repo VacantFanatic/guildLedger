@@ -231,6 +231,24 @@ check(#db.prices[9000] == 1, "samples older than two weeks are dropped")
 prices[9000] = nil
 check(P.Smoothed(9000) == nil, "no scan price means no price")
 
+-- plain reads do not record; login prunes every list
+prices[9100] = 500
+check(
+	P.Auction(9100) == 500 and db.prices[9100] == nil,
+	"a plain read records nothing"
+)
+db.prices = {
+	[1] = { { d = day - 20, p = 5 }, { d = day, p = 6 } },
+	[2] = { { d = day - 30, p = 5 } },
+	[3] = {},
+}
+P.Prune()
+check(
+	#db.prices[1] == 1 and db.prices[1][1].p == 6,
+	"prune drops stale samples"
+)
+check(db.prices[2] == nil and db.prices[3] == nil, "prune drops empty lists")
+
 -- the market uses the median unless asked for the latest scan
 db.crafting.members[BOB].profs.Blacksmithing.recipes = { 1000 }
 db.crafting.members[BOB].profs.Alchemy = nil

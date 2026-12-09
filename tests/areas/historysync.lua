@@ -224,6 +224,118 @@ check(
 S.ResetSync()
 ch.Handle(Comm.Pack("K", NOW - 200, 2), "Peer-Realm")
 check(#drain() == 0, "log answer: a peer who is up to date gets nothing")
+-- long names ("%" escapes to three bytes): flush early, skip oversize
+reset()
+local long = string.rep("%", 30)
+C.Add("joined", "G1", long .. "a", nil, nil, NOW - 300)
+C.Add("joined", "G2", long .. "b", nil, nil, NOW - 200)
+C.Add("joined", "G3", string.rep("%", 100), nil, nil, NOW - 150)
+C.Add("joined", "G4", "Cy", nil, nil, NOW - 100)
+drain()
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-Realm")
+local names, fit = {}, true
+for _, m in ipairs(drain()) do
+	if m:sub(1, 1) == "L" then
+		fit = fit and #m <= Comm.MAX
+		local u = Comm.Unpack(m)
+		for i = 2, #u, 6 do
+			names[#names + 1] = u[i + 3]
+		end
+	end
+end
+check(fit, "log answer: every message fits the limit")
+check(
+	#names == 3
+		and names[1] == long .. "a"
+		and names[2] == long .. "b"
+		and names[3] == "Cy",
+	"log answer: names arrive whole; an entry too long on its own is skipped"
+)
+
+-- entries sharing the peer's newest second are still sent
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 100)
+C.Add("joined", "G2", "Bob", nil, nil, NOW - 100)
+C.Add("joined", "G3", "Cid", nil, nil, NOW - 100)
+drain()
+ch.Handle(Comm.Pack("K", NOW - 100, 1), "Peer-Realm")
+local same = {}
+for _, m in ipairs(drain()) do
+	if m:sub(1, 1) == "L" then
+		same[#same + 1] = Comm.Unpack(m)
+	end
+end
+check(
+	#same == 2 and #same[1] + #same[2] == 2 + 6 * 3,
+	"log answer: entries sharing the peer's newest time are sent"
+)
+S.ResetSync()
+ch.Handle(Comm.Pack("K", NOW - 100, 3), "Peer-Realm")
+check(#drain() == 0, "log answer: same newest time and count gets nothing")
+
+-- overlapping log digests inside the jitter window
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 300)
+C.Add("left", "G2", "Bob", nil, nil, NOW - 200)
+C.Add("note", "G1", "Ann", "a", "b", NOW - 100)
+drain()
+local realAfter, queued, clock = C_Timer.After, {}, NOW
+C_Timer.After = function(_, fn)
+	queued[#queued + 1] = fn
+end
+S.Now = function()
+	return clock
+end
+local function flush()
+	local q = queued
+	queued = {}
+	for _, fn in ipairs(q) do
+		fn()
+	end
+end
+local function entriesSent()
+	local n = 0
+	for _, m in ipairs(drain()) do
+		if m:sub(1, 1) == "L" then
+			n = n + (#Comm.Unpack(m) - 1) / 6
+		end
+	end
+	return n
+end
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-A")
+ch.Handle(Comm.Pack("K", NOW - 250, 1), "Peer-B")
+flush()
+check(
+	entriesSent() == 2,
+	"log overlap: two digests in one window are answered once, from the oldest"
+)
+ch.Handle(Comm.Pack("K", NOW - 250, 1), "Peer-C")
+flush()
+check(
+	entriesSent() == 0,
+	"log answer: entries just sent are held per entry, not per request"
+)
+-- a request that arrives after someone else's answer is not dropped by it
+reset()
+C.Add("joined", "G1", "Ann", nil, nil, NOW - 300)
+drain()
+clock = NOW
+ch.Handle(Comm.Pack("K", 0, 0), "Peer-A")
+clock = NOW + 1
+ch.Handle(Comm.Pack("L", NOW - 300, "joined", "G1", "Ann", "", ""), "Peer-X")
+clock = NOW + 2
+ch.Handle(Comm.Pack("K", NOW - 400, 0), "Peer-B")
+clock = NOW + 3
+flush()
+check(
+	entriesSent() == 1,
+	"log overlap: a later request survives an earlier one's cancel"
+)
+C_Timer.After = realAfter
+S.Now = function()
+	return NOW
+end
+
 reset()
 local packed = Comm.Pack(
 	"L",
