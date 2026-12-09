@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Disabled buttons are easier to tell apart: the text is lighter (3:1 contrast in every look, was about 2:1) and the face sits darker than an enabled button. Buttons disabled for a reason (poll voting and creation, promote and demote, link to main, edit and delete event) now say why in a tooltip. New `UI.SetDisabledReason` helper.
 - Colours that bypassed the design tokens now use them: the chat prefix, launcher tooltips (accent, no longer a second green), the schedule warning, the blocklist join alert, sign-up tooltip text, and one new `hover` token for row hover overlays and the roster scrollbar track. A test fails if a view adds a raw colour literal.
 - The header peer pill now reads "3 peers" / "1 peer" / "No peers" instead of a long sentence, and is narrower. Its tooltip says it counts other online GuildLedger users and that clicking opens the troubleshooting report.
+- The settings gear in the window title is now a flat glyph tinted to the look's muted text colour (accent on hover) instead of the painted item icon.
 
 ### Fixed
 
