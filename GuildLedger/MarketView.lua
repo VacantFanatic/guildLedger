@@ -494,6 +494,7 @@ local function buildControls(panel)
 		ui.views[i] = b
 	end
 	ui.search = UI.MakeEditBox(panel, 200, "Search items")
+	panel.searchBox = ui.search -- Ctrl+F target (Window.lua)
 	ui.search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60 - TOP)
 	ui.search:SetScript("OnTextChanged", function(self)
 		MarketView.SetSearch(self:GetText())

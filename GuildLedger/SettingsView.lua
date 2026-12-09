@@ -582,7 +582,7 @@ local function buildAttendance()
 end
 
 local function buildRoleFit()
-	heading("Role fit", "How the Roles tab judges a group.")
+	heading("Role fit", "How the Role fit tab judges a group.")
 	buttons({
 		{ key = "size", width = 120, onClick = GL.Roles.CycleSize },
 		{ key = "active", width = 150, onClick = GL.Roles.CycleActive },
@@ -609,7 +609,7 @@ end
 local function buildReview()
 	heading(
 		"Review rules",
-		"When the Review tab suggests promotions or removals."
+		"When the Member review tab suggests promotions or removals."
 	)
 	buttons({
 		{

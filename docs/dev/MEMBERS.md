@@ -4,10 +4,10 @@ Version history lives in `CHANGELOG.md`.
 
 - **Roster/Alts/Profile**: roster, alt linking, change log, member profile; member key `Name-Surname`. Header row: Search left; freshness label (`View.FreshnessText`: "Updated just now / N min ago / N h ago / N d ago" from the last `View.Reload` scan, "Not scanned yet" before the first; refreshed by an `OnUpdate` tick every 15 s), Refresh and Export grouped top right; filters on row 2. Export opens CSV or text (`UI.OpenTextWindow`). Layout and live ticking unverified in game. `Roster.IsActive/RankOf/OfficerRank`.
 - **Ranks**: profile Promote/Demote (two clicks, `ProfileView.ChangeRank/RankState`) over `Roster.RankChange` (pure: only members below your rank, to ranks below yours, never guild master), `Roster.ChangeRank` (one rank at a time, honours `CanGuildPromote/Demote`), `Roster.RankName/MaxRankIndex`. Result shows in the Log on next scan. Unverified in game.
-- **Roles**: Role column/filter; Roles tab compares active members to a target group, role tags stored as profile tags.
-- **Attendance**: Raids tab, Start raid in sign-up panel, auto-record 10 min after start, raid panel for fixes.
+- **Roles**: Role column/filter; Role fit tab (key `roles`) compares active members to a target group, role tags stored as profile tags.
+- **Attendance**: Attendance tab (key `raids`, after Schedule in Events), Start raid in sign-up panel, auto-record 10 min after start, raid panel for fixes.
 - **Overview**: first tab. `History.lua` daily snapshot from `Roster.Scan`; `OverviewView.lua` stat tabs, 30-day chart, splits, officers needing a look.
-- **Review**: officer-only. `Review.lua` (pure `Candidates`), `ReviewView.lua`; suggests promotions and conversations, 30-day Dismiss; rules are Settings cycle buttons.
+- **Member review** (key `review`): officer-only. `Review.lua` (pure `Candidates`), `ReviewView.lua`; suggests promotions and conversations, 30-day Dismiss; rules are Settings cycle buttons.
 - **Absences**: `Absences.lua`/`AbsenceView.lua` (profile Away, row menu; feature `absences`). Away members are skipped in sign-up missing list, role fit (`skipAway`) and attendance; shown on profile, roster Last column, Overview.
 - **Recruits**: `Recruits.lua`/`RecruitsView.lua`, prospects by status, shortfall from Roles targets. `Recruits.AddQuick/AddFromUnit` (officers, `tabRecruits`). Entry points: roster row menu, game player menus via Menu system (`Recruits.InitMenus`, unverified), `/gl prospect`.
 - **Blocklist**: `Blocklist.lua`/`BlocklistView.lua` (feature `blocklist`); warns in chat and Log when a listed name or linked alt/main joins; second Save asked in the recruit form.

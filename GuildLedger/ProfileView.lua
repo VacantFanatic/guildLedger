@@ -350,6 +350,12 @@ local function build()
 	end)
 	ui.awayBtn:SetText("Away...")
 	ui.awayBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 44)
+	ui.attendBtn = UI.MakeButton(frame, 90, ProfileView.ShowAttendance)
+	ui.attendBtn:SetText("Attendance")
+	ui.attendBtn:SetPoint("LEFT", ui.awayBtn, "RIGHT", 6, 0)
+	ui.altsBtn = UI.MakeButton(frame, 54, ProfileView.ShowAlts)
+	ui.altsBtn:SetText("Alts")
+	ui.altsBtn:SetPoint("LEFT", ui.attendBtn, "RIGHT", 6, 0)
 	ui.unlinkBtn = UI.MakeButton(frame, 110, function()
 		Alts.Unlink(current)
 	end)
@@ -365,6 +371,21 @@ end
 ------------------------------------------------------------------------
 -- Public actions
 ------------------------------------------------------------------------
+
+-- Cross-links: open the Attendance or Alts tab on the open member.
+function ProfileView.ShowAttendance()
+	if current then
+		GL.Window.OpenTab("raids")
+		GL.AttendanceView.FocusMember(current)
+	end
+end
+
+function ProfileView.ShowAlts()
+	if current then
+		GL.Window.OpenTab("alts")
+		GL.AltsView.FocusMember(current)
+	end
+end
 
 function ProfileView.Open(guid)
 	if not frame then

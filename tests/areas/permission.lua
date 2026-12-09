@@ -17,8 +17,8 @@ function RunPermissionTests()
 		return me
 	end
 	check(Pm.Enabled() == true, "hiding by rank starts on")
-	check(not Pm.Can("tabRoles"), "members do not get the Roles tab")
-	check(not Pm.Can("tabRaids"), "members do not get the Raids tab")
+	check(not Pm.Can("tabRoles"), "members do not get the Role fit tab")
+	check(not Pm.Can("tabRaids"), "members do not get the Attendance tab")
 	check(not Pm.Can("tabRecruits"), "members do not get the Recruits tab")
 	check(
 		not Pm.Can("blocklist"),
@@ -130,8 +130,8 @@ function RunPermissionTests()
 	)
 	check(menuButton("Alts").shown == true, "the Members menu lists Alts")
 	check(
-		menuButton("Roles").shown == false,
-		"members do not see the Roles tab"
+		menuButton("Role fit").shown == false,
+		"members do not see the Role fit tab"
 	)
 	check(
 		menuButton("Overview").shown == false,
@@ -155,8 +155,8 @@ function RunPermissionTests()
 	click(mainButton("Events"))
 	check(db.ui.tab == "schedule", "Events opens Schedule first")
 	check(
-		menuButton("Raids").shown == false,
-		"members do not see the Raids tab"
+		menuButton("Attendance").shown == false,
+		"members do not see the Attendance tab"
 	)
 	click(menuButton("Polls"))
 	click(mainButton("Guild"))
@@ -171,9 +171,12 @@ function RunPermissionTests()
 	ns.Window.Toggle()
 	me = "OFF"
 	ns.Window.Toggle()
-	check(menuButton("Roles").shown == true, "officers see the Roles tab")
+	check(menuButton("Role fit").shown == true, "officers see the Role fit tab")
 	click(mainButton("Events"))
-	check(menuButton("Raids").shown == true, "officers see the Raids tab")
+	check(
+		menuButton("Attendance").shown == true,
+		"officers see the Attendance tab"
+	)
 	ns.Window.Toggle()
 	db.members = savedMembers
 end
