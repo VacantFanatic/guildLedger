@@ -307,6 +307,26 @@ function Loot.Rows(filter)
 	return out
 end
 
+-- A raid night: drops no more than this many seconds apart.
+local NIGHT_GAP = 6 * 3600
+
+-- Splits newest-first drops into raid nights. Each night has its newest and
+-- oldest drop times (its key is the oldest), its count and its rows.
+function Loot.Nights(rows)
+	local out = {}
+	local last
+	for _, r in ipairs(rows) do
+		if not last or last.oldest - r.at > NIGHT_GAP then
+			last = { newest = r.at, oldest = r.at, count = 0, rows = {} }
+			out[#out + 1] = last
+		end
+		last.oldest = r.at
+		last.count = last.count + 1
+		last.rows[last.count] = r
+	end
+	return out
+end
+
 function Loot.Prune(at)
 	at = at or time()
 	local s = store()

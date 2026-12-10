@@ -60,6 +60,39 @@ check(not made and why:find("item", 1, true), "a bad item says what to enter")
 ns.Commands.Run("loot")
 check(db.ui.tab == "loot", "/gl loot opens the tab")
 db.ui.tab = "roster"
+-- raid nights: a header per night, and a filter to view one night
+local DAY = 86400
+Loot.Record("Bob receives loot: " .. EPIC .. ".", NOW - 3 * DAY)
+V.SetMode("history")
+V.SetSearch("")
+V.SetNight(nil)
+local function headers()
+	local n = 0
+	for _, r in ipairs(V.GetState().display) do
+		if r.header then
+			n = n + 1
+		end
+	end
+	return n
+end
+check(#V.GetState().list == 2, "the history holds both drops")
+check(#V.GetState().nights == 2, "drops days apart are two raid nights")
+check(headers() == 2, "each raid night has a header")
+local top = V.GetState().display[1]
+check(
+	top.header and top.count == 1 and top.label ~= "",
+	"a header names its night and counts its drops"
+)
+check(not V.GetState().display[2].header, "the drops follow their header")
+V.SetNight(V.GetState().nights[2].oldest)
+check(#V.GetState().list == 1, "a raid night filter keeps its drops")
+check(V.GetState().list[1].at == NOW - 3 * DAY, "the filter picks that night")
+check(headers() == 1, "a filtered history has one header")
+V.SetNight(nil)
+check(#V.GetState().list == 2, "all raid nights shows every drop")
+V.SetMode("wishlist")
+check(headers() == 0, "the wishlist has no night headers")
+V.SetMode("history")
 UnitGUID = realGUID
 db.members[ME], db.members[BOB] = nil, nil
 db.loot = nil
