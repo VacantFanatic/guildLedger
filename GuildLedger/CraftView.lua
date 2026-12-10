@@ -329,19 +329,37 @@ function CraftView.ToggleHeading(h)
 	refresh()
 end
 
--- The item's tooltip at the cursor; headings have none.
-function CraftView.RowTooltip(r, row)
-	if r.header or state.mode ~= "recipes" then
-		return
+-- The item's tooltip as plain lines, read from a hidden tooltip so that
+-- nothing shows under the cursor. Without an id, or before the client has
+-- the item, the lines are the recipe name and its heading.
+local scanTip
+function CraftView.ItemLines(r)
+	local lines = {}
+	if r.key > 0 then
+		scanTip = scanTip
+			or CreateFrame(
+				"GameTooltip",
+				"GuildLedgerItemScan",
+				UIParent,
+				"GameTooltipTemplate"
+			)
+		scanTip:SetOwner(UIParent, "ANCHOR_NONE")
+		scanTip:ClearLines()
+		scanTip:SetItemByID(r.key)
+		local n = scanTip:NumLines()
+		for i = 1, type(n) == "number" and n or 0 do
+			local line = _G["GuildLedgerItemScanTextLeft" .. i]
+			local text = line and line:GetText()
+			if text and text ~= "" then
+				lines[#lines + 1] = text
+			end
+		end
 	end
-	GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
-	if r.key > 0 and GameTooltip.SetItemByID then
-		GameTooltip:SetItemByID(r.key)
-	else
-		GameTooltip:AddLine(r.name, 1, 1, 1)
-		GameTooltip:AddLine(r.prof .. " - " .. r.heading, 0.7, 0.7, 0.7)
+	if #lines == 0 then
+		lines =
+			{ r.name or Craft.RecipeName(r.key), r.prof .. " - " .. r.heading }
 	end
-	GameTooltip:Show()
+	return lines
 end
 
 function CraftView.SetMode(mode)
@@ -438,6 +456,27 @@ local function openMaterials(r)
 	UI.OpenSidecar(ui.materials)
 end
 
+-- A small window with the item's tooltip text. It docks beside the main
+-- window like the other side panels, and the user can drag it elsewhere.
+local function openItem(r)
+	if not ui.item then
+		ui.item =
+			UI.MakePanel("GuildLedgerItem", 340, 300, { resizable = false })
+		ui.itemHead = UI.PanelTitle(ui.item, "")
+		ui.itemScroll, ui.itemBody = UI.MakeScrollBody(ui.item, 52, 16)
+		ui.itemText =
+			ui.itemBody:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		ui.itemText:SetPoint("TOPLEFT", ui.itemBody, "TOPLEFT", 0, 0)
+		ui.itemText:SetWidth(300)
+		ui.itemText:SetJustifyH("LEFT")
+	end
+	ui.itemHead:SetText(r.name or Craft.RecipeName(r.key))
+	ui.itemText:SetText(table.concat(CraftView.ItemLines(r), "\n"))
+	local h = ui.itemText:GetStringHeight()
+	ui.itemScroll:SetContentHeight(type(h) == "number" and h or 0)
+	UI.OpenSidecar(ui.item)
+end
+
 -- The Requests button: what waits on me, else every open request.
 function CraftView.RequestsLabel()
 	local mine = Craft.ForMeCount()
@@ -495,6 +534,12 @@ function CraftView.OpenCrafters(r, _, button)
 			} or {
 				text = "Materials not known yet",
 				onClick = function() end,
+			},
+			{
+				text = "View item",
+				onClick = function()
+					openItem(r)
+				end,
 			},
 		})
 		return
@@ -635,7 +680,6 @@ function CraftView.Build(parent)
 		headerY = -116,
 		ruleY = -132,
 		onClick = CraftView.OpenCrafters,
-		onEnter = CraftView.RowTooltip,
 	})
 	ui.empty = UI.EmptyMessage(panel, tbl.holder, CraftView.EmptyText())
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Crafting: hovering a recipe no longer shows the item tooltip at the cursor, so it stops covering the rows beneath. Right-click a recipe and choose "View item" to read it in a small window that stays where you put it (#94).
+
 ## [0.36.0] - 2026-12-09
 
 ### Added

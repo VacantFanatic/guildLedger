@@ -110,29 +110,14 @@ check(
 )
 C_Item = realInfo
 
--- hover tooltip at the cursor
-local owner, anchor, shown
-GameTooltip = {
-	SetOwner = function(_, o, a)
-		owner, anchor = o, a
-	end,
-	SetItemByID = function(_, id)
-		shown = id
-	end,
-	AddLine = function() end,
-	Show = function() end,
-	Hide = function() end,
-}
-local rowFrame = {}
-V.RowTooltip({ key = 1000, name = "Iron Sword", heading = "Weapons" }, rowFrame)
-check(
-	owner == rowFrame and anchor == "ANCHOR_CURSOR",
-	"the tooltip sits at the cursor"
-)
-check(shown == 1000, "the tooltip shows the item")
-shown = nil
-V.RowTooltip({ header = true, label = "Helms" }, rowFrame)
-check(shown == nil, "a heading row has no tooltip")
+-- hovering a recipe shows nothing; the item opens from the right-click menu
+check(V.RowTooltip == nil, "hovering a recipe row shows no tooltip")
+check(#V.ItemLines({
+	key = -5,
+	name = "Tea",
+	prof = "Cooking",
+	heading = "Food",
+}) == 2, "an item without an id falls back to its name and heading")
 
 -- right click
 local rc
@@ -146,12 +131,21 @@ ns.Market.Mats = function(key)
 end
 V.OpenCrafters(V.GetState().list[2], nil, "RightButton")
 check(
-	rc and #rc == 1 and rc[1].text:find("materials", 1, true),
+	rc and #rc == 2 and rc[1].text:find("materials", 1, true),
 	"right click offers the materials"
 )
+check(rc[2].text == "View item", "right click also offers the item")
+local shownFrame
+local realSidecar = ns.UI.OpenSidecar
+ns.UI.OpenSidecar = function(f)
+	shownFrame = f
+end
+rc[2].onClick()
+check(shownFrame == GuildLedgerItem, "View item opens the item window")
+ns.UI.OpenSidecar = realSidecar
 rc = nil
 V.OpenCrafters(V.GetState().list[1], nil, "RightButton")
-check(rc and #rc == 1, "right click on an unknown recipe still answers")
+check(rc and #rc == 2, "right click on an unknown recipe still answers")
 rc = nil
 V.OpenCrafters(V.GetState().display[1], nil, "LeftButton")
 check(rc == nil, "clicking a heading opens no menu")
