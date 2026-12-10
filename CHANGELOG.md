@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Loot: the history is grouped by raid night. Drops no more than six hours apart form one night (a raid that runs past midnight stays together), each night has a header with its day, time span and drop count, and a "Raid night" dropdown shows just one night. Search still works within it.
+
 ### Fixed
 
 - Popup menus grow to fit their longest entry, so crafter entries such as "Ask <name>: I bring materials" and "Whisper <name>" no longer run past the popup's edge (#93).

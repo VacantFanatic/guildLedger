@@ -15,7 +15,14 @@ local MODES = { "history", "wishlist" }
 local QUALITY_COLOUR =
 	{ [2] = "ff1eff00", [3] = "ff0070dd", [4] = "ffa335ee", [5] = "ffff8000" }
 
-local state = { mode = "history", list = {}, search = "" }
+local state = {
+	mode = "history",
+	list = {},
+	display = {},
+	nights = {},
+	night = nil,
+	search = "",
+}
 local ui = {}
 local tbl
 
@@ -89,8 +96,21 @@ local function itemText(name, quality)
 	return colour and ("|c" .. colour .. name .. "|r") or name
 end
 
+local function fillHeader(row, h)
+	local c = row.cells
+	c.c1:SetText(h.label)
+	c.c2:SetText(h.span)
+	c.c3:SetText(GL.Util.plural(h.count, "drop"))
+	c.c4:SetText("")
+	UI.SetColor(c.c1, T.accent)
+	UI.SetColor(c.c3, T.textMuted)
+end
+
 local function fill(row, r)
 	local c = row.cells
+	if r.header then
+		return fillHeader(row, r)
+	end
 	if state.mode == "wishlist" then
 		c.c1:SetText(tostring(r.count))
 		c.c2:SetText(r.price and GL.Prices.Money(r.price) or "-")
@@ -107,6 +127,31 @@ local function fill(row, r)
 	c.c4:SetText(r.wanted)
 end
 
+-- "Fri 11 Dec", the day the night's first drop fell on.
+local function nightLabel(night)
+	return date("%a %d %b", night.oldest)
+end
+
+local function nightText(night)
+	return nightLabel(night) .. " - " .. GL.Util.plural(night.count, "drop")
+end
+
+local function selectedNight()
+	for _, night in ipairs(state.nights) do
+		if night.oldest == state.night then
+			return night
+		end
+	end
+end
+
+local function nightItems()
+	local items = { { text = L["All raid nights"], value = nil } }
+	for i, night in ipairs(state.nights) do
+		items[i + 1] = { text = nightText(night), value = night.oldest }
+	end
+	return items
+end
+
 local function paint()
 	ui.tabs[1].number:SetText(tostring(#Loot.Rows("")))
 	ui.tabs[2].number:SetText(tostring(#Loot.WishRows()))
@@ -116,20 +161,80 @@ local function paint()
 	for i, key in ipairs({ "c1", "c2", "c3", "c4" }) do
 		tbl.headers[key]:SetText(HEADERS[state.mode][i])
 	end
-	tbl:Paint(state.list, fill)
+	tbl:Paint(state.display, fill)
+	local night = selectedNight()
+	ui.night:SetText(night and nightText(night) or L["All raid nights"])
+	ui.night.selectedValue = night and night.oldest or nil
+	ui.night:SetShown(state.mode == "history")
 	ui.search:SetShown(state.mode == "history")
 	ui.new:SetShown(state.mode == "wishlist")
 	ui.empty:SetShown(#state.list == 0)
 	ui.note:SetText(LootView.Summary())
 end
 
+-- The drops of the chosen raid night, newest first (all of them if none).
+local function inNight(rows)
+	local night = selectedNight()
+	if not night then
+		return rows
+	end
+	local out = {}
+	for _, r in ipairs(rows) do
+		if r.at >= night.oldest and r.at <= night.newest then
+			out[#out + 1] = r
+		end
+	end
+	return out
+end
+
+-- Rows under a header per raid night. Nights come from the whole history,
+-- so a search does not split one night in two.
+local function buildDisplay(rows)
+	local out, i = {}, 1
+	for _, night in ipairs(state.nights) do
+		local mine = {}
+		while rows[i] and rows[i].at >= night.oldest do
+			if rows[i].at <= night.newest then
+				mine[#mine + 1] = rows[i]
+			end
+			i = i + 1
+		end
+		if #mine > 0 then
+			out[#out + 1] = {
+				header = true,
+				label = nightLabel(night),
+				span = date("%H:%M", night.oldest)
+					.. " - "
+					.. date("%H:%M", night.newest),
+				count = #mine,
+			}
+			for _, r in ipairs(mine) do
+				out[#out + 1] = r
+			end
+		end
+	end
+	return out
+end
+
 local function refresh()
 	if state.mode == "wishlist" then
 		state.list = Loot.WishRows()
+		state.display = state.list
 	else
-		state.list = Loot.Rows(state.search)
+		state.nights = Loot.Nights(Loot.Rows(""))
+		if not selectedNight() then
+			state.night = nil
+		end
+		state.list = inNight(Loot.Rows(state.search))
+		state.display = buildDisplay(state.list)
 	end
 	paint()
+end
+
+function LootView.SetNight(key)
+	state.night = key
+	tbl.offset = 0
+	refresh()
 end
 
 function LootView.SetMode(mode)
@@ -159,6 +264,10 @@ function LootView.Build(parent)
 			LootView.SetMode(MODES[i])
 		end
 	)
+	ui.night = UI.MakeDropdown(panel, 170, nightItems, function(item)
+		LootView.SetNight(item.value)
+	end)
+	ui.night:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -208, -8)
 	ui.search = UI.MakeEditBox(panel, 200, "Search")
 	panel.searchBox = ui.search -- Ctrl+F target (Window.lua)
 	ui.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
@@ -187,7 +296,9 @@ function LootView.Build(parent)
 		headerY = -76,
 		ruleY = -92,
 		onClick = function(r)
-			UI.OpenMenu(LootView.RowMenu(r))
+			if not r.header then
+				UI.OpenMenu(LootView.RowMenu(r))
+			end
 		end,
 	})
 	ui.empty = UI.EmptyMessage(

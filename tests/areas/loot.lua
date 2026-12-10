@@ -287,6 +287,37 @@ dropMsg(NOW - 2, OLGA, 782, 2, 1, "Bob")
 check(#Loot.Rows("thing") == 1, "below my minimum quality is ignored")
 C_Timer.After = realAfter
 
+-- raid nights: drops no more than six hours apart are one night
+local H = 3600
+local function drop(at)
+	return { at = at }
+end
+check(#Loot.Nights({}) == 0, "no drops, no nights")
+local nights = Loot.Nights({ drop(8 * H), drop(7 * H), drop(H), drop(0) })
+check(
+	#nights == 1 and nights[1].count == 4,
+	"drops within six hours share a night"
+)
+check(
+	nights[1].newest == 8 * H and nights[1].oldest == 0,
+	"a night spans its first and last drop"
+)
+check(#nights[1].rows == 4, "a night keeps its drops, newest first")
+check(
+	#Loot.Nights({ drop(6 * H), drop(0) }) == 1,
+	"six hours apart is one night"
+)
+check(
+	#Loot.Nights({ drop(7 * H), drop(0) }) == 2,
+	"over six hours starts a night"
+)
+nights = Loot.Nights({ drop(20 * H), drop(8 * H), drop(0) })
+check(#nights == 3, "each long gap starts a new night")
+check(
+	#Loot.Nights({ drop(H), drop(-4 * H) }) == 1,
+	"a raid that runs past midnight is one night"
+)
+
 UnitGUID = realGUID
 db.members[ME], db.members[BOB], db.members[OLGA] = nil, nil, nil
 db.loot = nil
