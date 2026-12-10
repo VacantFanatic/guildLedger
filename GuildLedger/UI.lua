@@ -1535,19 +1535,23 @@ end
 ------------------------------------------------------------------------
 
 local MENU_W, ITEM_H = 190, 22
+-- space each side of a label: 6 px inside its button plus the button's 6 px
+-- inset from the popup edge
+local MENU_SIDE = 12
 local menu
 local menuButtons = {}
 
 -- items: array of { text = string, onClick = function }
+-- The popup is at least MENU_W wide and grows to fit its widest label.
 function UI.OpenMenu(items)
 	if not menu then
 		menu = popupFrame("GuildLedgerPopupMenu", MENU_W, 40)
 	end
+	local widest = 0
 	for i, item in ipairs(items) do
 		local b = menuButtons[i]
 		if not b then
 			b = CreateFrame("Button", nil, menu)
-			b:SetSize(MENU_W - 12, ITEM_H)
 			b:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, -6 - (i - 1) * ITEM_H)
 			b:SetHighlightTexture(
 				"Interface\\QuestFrame\\UI-QuestTitleHighlight"
@@ -1558,16 +1562,21 @@ function UI.OpenMenu(items)
 			menuButtons[i] = b
 		end
 		b.text:SetText(item.text)
+		widest = math.max(widest, b.text:GetStringWidth())
 		b:SetScript("OnClick", function()
 			closePopup()
 			item.onClick()
 		end)
 		b:Show()
 	end
+	local width = math.max(MENU_W, math.ceil(widest) + 2 * MENU_SIDE)
+	for i = 1, #items do
+		menuButtons[i]:SetSize(width - 12, ITEM_H)
+	end
 	for i = #items + 1, #menuButtons do
 		menuButtons[i]:Hide()
 	end
-	menu:SetSize(MENU_W, 12 + #items * ITEM_H)
+	menu:SetSize(width, 12 + #items * ITEM_H)
 	local x, y = GetCursorPosition()
 	local scale = UIParent:GetEffectiveScale()
 	menu:ClearAllPoints()

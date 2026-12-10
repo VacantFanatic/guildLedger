@@ -112,6 +112,10 @@ end
 function Frame:GetText()
 	return rawget(self, "text") or ""
 end
+-- a rough text width (six pixels a character) for the popup sizing checks
+function Frame:GetStringWidth()
+	return #(rawget(self, "text") or "") * 6
+end
 RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.5, b = 0.04 } }
 function Frame:HasFocus()
 	return false
@@ -4320,6 +4324,8 @@ RunArea("permission")
 RunArea("poll")
 
 RunArea("nav")
+
+RunArea("menu")
 
 print(failures == 0 and "ALL PASSED" or (failures .. " FAILED"))
 os.exit(failures == 0 and 0 or 1)
