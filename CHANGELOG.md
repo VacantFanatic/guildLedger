@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Popup menus grow to fit their longest entry, so crafter entries such as "Ask <name>: I bring materials" and "Whisper <name>" no longer run past the popup's edge (#93).
+
 ## [0.36.0] - 2026-12-09
 
 ### Added
