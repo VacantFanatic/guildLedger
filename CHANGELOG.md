@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Market: with the consumables filter on, every consumable recipe you can craft is listed, including ones with no price yet. Those show "no price" under Sells for and sort last; the profit, margin and cost filters leave them out. Prices still come only from your Auctionator scans, and nothing new is sent to the guild (#25).
+
 ### Fixed
 
 - Popup menus grow to fit their longest entry, so crafter entries such as "Ask <name>: I bring materials" and "Whisper <name>" no longer run past the popup's edge (#93).

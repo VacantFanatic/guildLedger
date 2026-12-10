@@ -252,9 +252,9 @@ function MarketView.Summary()
 	end
 	if MarketView.Active() > 0 then
 		return string.format(
-			"Showing %d of %d priced items.",
+			"Showing %d of %d items.",
 			shown,
-			#Market.Ideas({ priceMode = state.priceMode })
+			#Market.Ideas({ priceMode = state.priceMode, kind = state.kind })
 		)
 	end
 	return Market.Summary(state.priceMode)
@@ -300,11 +300,15 @@ local FILL = {}
 
 function FILL.craft(c, r)
 	c.c1:SetText(r.name)
-	c.c2:SetText(Prices.Money(r.sell))
-	c.c3:SetText(Prices.Money(r.cost))
-	c.c4:SetText(signed(r.profit))
-	UI.SetColor(c.c4, r.profit > 0 and T.success or T.danger)
-	c.c5:SetText(r.margin >= 9999 and "-" or r.margin .. "%")
+	c.c2:SetText(r.sell and Prices.Money(r.sell) or "no price")
+	c.c3:SetText(money(r.cost))
+	c.c4:SetText(r.profit and signed(r.profit) or "-")
+	local color = T.textMuted
+	if r.profit then
+		color = r.profit > 0 and T.success or T.danger
+	end
+	UI.SetColor(c.c4, color)
+	c.c5:SetText(r.margin and r.margin < 9999 and r.margin .. "%" or "-")
 end
 
 function FILL.bank(c, r)
@@ -544,6 +548,7 @@ function MarketView.Build(parent)
 		end,
 	})
 	ui.empty = UI.EmptyMessage(panel, tbl.holder)
+	ui.tbl = tbl -- the rows, for tests
 	panel:SetScript("OnShow", refresh)
 	local function again()
 		if panel:IsShown() then

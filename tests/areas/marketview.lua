@@ -175,6 +175,39 @@ UnitGUID = realGUID
 db.members[ME] = nil
 db.market = nil
 
+-- the consumables view shows a recipe with no price as "no price"
+local realItemInfo = C_Item
+C_Item = {
+	GetItemInfoInstant = function(id)
+		return id,
+			"type",
+			"sub",
+			"",
+			0,
+			(id >= 1002 and id <= 1004) and 0 or 4,
+			0
+	end,
+}
+db.crafting.members[BOB].profs.Alchemy.recipes = { 1002, 1003 }
+db.crafting.names["1003"] = "Plain Elixir"
+V.Reset()
+V.Cycle("kind")
+local rows = V.GetUI().tbl.rows
+check(#V.GetState().list == 2, "the consumables view lists the unpriced recipe")
+check(
+	rows[1].cells.c2:GetText() == "30g"
+		and rows[2].cells.c2:GetText() == "no price",
+	"a price shows as money and an unknown one as no price"
+)
+check(
+	rows[2].cells.c3:GetText() == "-" and rows[2].cells.c4:GetText() == "-",
+	"costs and profit with no price show a dash"
+)
+V.Reset()
+db.crafting.members[BOB].profs.Alchemy.recipes = { 1002 }
+db.crafting.names["1003"] = nil
+C_Item = realItemInfo
+
 Auctionator = nil
 V.Reset()
 check(
