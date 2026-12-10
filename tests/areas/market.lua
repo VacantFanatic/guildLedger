@@ -277,6 +277,61 @@ check(
 time = realTime
 db.prices = {}
 
+-- the consumables filter also lists recipes with no price yet, last
+local realItemInfo = C_Item
+C_Item = {
+	GetItemInfoInstant = function(id)
+		return id,
+			"type",
+			"sub",
+			"",
+			0,
+			(id >= 1002 and id <= 1004) and 0 or 4,
+			0
+	end,
+}
+c.members[BOB].profs.Alchemy =
+	{ skill = 200, max = 300, recipes = { 1002, 1003, 1004 }, at = 1 }
+c.names["1003"] = "Plain Elixir"
+c.names["1004"] = "Bare Flask"
+c.mats["1003"] = { { id = 2003, n = 1 } }
+prices[1003] = nil
+prices[1004] = 50000
+local cons = M.Ideas({ kind = "consumable" })
+check(
+	names(cons) == "Frost Potion,Bare Flask,Plain Elixir",
+	"unpriced consumables are listed after the priced ones"
+)
+check(
+	cons[2].sell == 50000 and cons[2].cost == nil,
+	"a consumable with a price but no known reagents shows its price"
+)
+check(cons[3].sell == nil, "a consumable with no price has no price")
+check(
+	names(M.Ideas({ kind = "consumable", sort = "sell" }))
+		== "Frost Potion,Bare Flask,Plain Elixir",
+	"sorting by price puts unpriced consumables last"
+)
+check(
+	names(M.Ideas({ kind = "consumable", sort = "cost" }))
+		== "Frost Potion,Bare Flask,Plain Elixir",
+	"sorting by cost puts unknown costs last"
+)
+check(#M.Ideas() == 3, "other kinds still hide recipes with no price")
+check(
+	names(M.Ideas({ kind = "consumable", minProfit = 1 })) == "Frost Potion",
+	"a profit filter drops unpriced consumables"
+)
+check(
+	names(M.Ideas({ kind = "consumable", maxCost = 1000000 })) == "Frost Potion",
+	"a cost filter drops consumables with no known cost"
+)
+C_Item = realItemInfo
+c.members[BOB].profs.Alchemy = nil
+c.names["1003"], c.names["1004"] = nil, nil
+c.mats["1003"] = nil
+prices[1003], prices[1004] = nil, nil
+
 Auctionator = realAuc
 db.crafting = oldCrafting
 db.members[BOB] = nil

@@ -117,19 +117,26 @@ local function costOf(list, mode)
 	return total
 end
 
+-- Orders ideas by one field (best first when desc). An idea with no value
+-- for the field goes last.
+local function byField(field, desc)
+	return function(a, b)
+		local x, y = a[field], b[field]
+		if x == nil or y == nil then
+			return x ~= nil and y == nil
+		end
+		if desc then
+			return x > y
+		end
+		return x < y
+	end
+end
+
 local SORTS = {
-	profit = function(a, b)
-		return a.profit > b.profit
-	end,
-	margin = function(a, b)
-		return a.margin > b.margin
-	end,
-	sell = function(a, b)
-		return a.sell > b.sell
-	end,
-	cost = function(a, b)
-		return a.cost < b.cost
-	end,
+	profit = byField("profit", true),
+	margin = byField("margin", true),
+	sell = byField("sell", true),
+	cost = byField("cost", false),
 }
 
 local function craftable(idea, filter)
@@ -151,9 +158,43 @@ local function craftable(idea, filter)
 	return true
 end
 
+-- Sale price and reagent cost of a recipe, nil when unknown. Only items with
+-- known reagents are priced, or any item for the consumables filter, so the
+-- other kinds read no prices they do not show.
+local function quote(row, filter)
+	if row.key <= 0 then
+		return nil, nil
+	end
+	local list = mats()[tostring(row.key)]
+	if not list and filter.kind ~= "consumable" then
+		return nil, nil
+	end
+	local sell = Prices.Smoothed(row.key, filter.priceMode)
+	return sell, sell and list and costOf(list, filter.priceMode)
+end
+
+-- The idea for a recipe. Profit and margin are nil without a cost.
+local function ideaOf(row, sell, cost)
+	local profit = cost and math.floor(sell * (1 - AH_CUT)) - cost
+	return {
+		key = row.key,
+		name = row.name,
+		prof = row.prof,
+		sell = sell,
+		cost = cost,
+		profit = profit,
+		margin = profit
+			and (cost > 0 and math.floor(profit * 100 / cost) or 9999),
+		crafters = row.crafters,
+	}
+end
+
 -- Does the idea pass every filter that is set?
 local function passes(idea, f)
 	if f.kind == "consumable" and Craft.ItemClass(idea.key) ~= 0 then
+		return false
+	end
+	if not idea.profit and (f.minProfit or f.minMargin or f.maxCost) then
 		return false
 	end
 	return (not f.minProfit or idea.profit >= f.minProfit)
@@ -178,21 +219,11 @@ function Market.Ideas(filter)
 			Craft.RecipeRows(filter.online or {}, filter.search, filter.prof)
 		)
 	do
-		local list = row.key > 0 and mats()[tostring(row.key)]
-		local sell = list and Prices.Smoothed(row.key, filter.priceMode)
-		local cost = sell and costOf(list, filter.priceMode)
-		if cost then
-			local profit = math.floor(sell * (1 - AH_CUT)) - cost
-			local idea = {
-				key = row.key,
-				name = row.name,
-				prof = row.prof,
-				sell = sell,
-				cost = cost,
-				profit = profit,
-				margin = cost > 0 and math.floor(profit * 100 / cost) or 9999,
-				crafters = row.crafters,
-			}
+		local sell, cost = quote(row, filter)
+		-- Consumables are listed even when unpriced ("no price"); other
+		-- kinds need a cost to show a profit.
+		if cost or filter.kind == "consumable" then
+			local idea = ideaOf(row, sell, cost)
 			if passes(idea, filter) then
 				out[#out + 1] = idea
 			end
