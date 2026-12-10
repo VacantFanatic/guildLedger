@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Popup menus grow to fit their longest entry, so crafter entries such as "Ask <name>: I bring materials" and "Whisper <name>" no longer run past the popup's edge (#93).
+
 ### Changed
 
 - Crafting: hovering a recipe no longer shows the item tooltip at the cursor, so it stops covering the rows beneath. Right-click a recipe and choose "View item" to read it in a small window that stays where you put it (#94).
